@@ -22,6 +22,9 @@ metadata:
 
 ## Install or update a mod
 
+Before an update, check if the mod is enabled or disabled in Vortex. Keep
+that state unless the user asks to change it.
+
 1. **Check the game version.** Find the game folder in Vortex game settings.
    For Steam games, you can also find the Steam library in
    `libraryfolders.vdf`. Read the game executable's file version.
@@ -40,17 +43,21 @@ metadata:
    Ask again if the file differs from the request or lacks a tag for the
    installed game version. Ask again if Nexus Mods shows a warning such as
    **Some suspicious files**.
-5. **Send the file to Vortex.** Start Vortex. For a Nexus Mods Premium
-   account with automatic downloads enabled, use the game domain from the
-   Nexus Mods URL:
+5. **Send the file to Vortex.** Start Vortex. If the update must stay
+   disabled, do not use a method that enables it automatically. In that case,
+   download the archive and use **Install From File** in Vortex. If Vortex
+   prompts you to enable the mod, decline.
+
+   For other installs or updates, use the Nexus Mods domain in this command
+   if the account has Premium and automatic downloads are enabled:
 
    ```powershell
    Start-Process "nxm://<gameDomain>/mods/<modId>/files/<fileId>"
    ```
 
    Otherwise, use **Mod Manager Download** on the **Files** tab. Follow the
-   Nexus Mods and Vortex prompts. If Vortex does not enable or deploy the
-   mod automatically, use the controls in Vortex for the approved change.
+   Nexus Mods and Vortex prompts. If the mod must be enabled but Vortex does
+   not enable or deploy it automatically, use the controls in Vortex.
 6. **Check the result.** Do not report completion until you check the
    archive, the staging folder, and the deployed files.
 
@@ -94,7 +101,7 @@ game folder or mod type folders if the staging folder does not contain them.
 
 | Requested state | Evidence |
 |---|---|
-| Installed or updated | The correct archive and staged copy exist. The manifest and game folder contain files from that copy. |
+| Installed or updated | The correct archive and staged copy exist. If enabled, the manifest and game folder contain files from that copy. If disabled, no deployed files come from that copy. |
 | Enabled | The staged copy exists. The manifest and game folder contain files from that copy. |
 | Disabled | The staged copy still exists. No deployed files come from that copy. |
 | Removed | The staged copy does not exist. No deployed files come from that copy. The archive can remain. |
