@@ -34,7 +34,7 @@ Do the steps in order. Do not start a step before the step above it is done.
 
 5. **Add the environment values.**
    - Choose the file for each value with [references/choosing-features.md](../references/choosing-features.md).
-   - Add `mise.local.toml`, `mise.*.local.toml`, `mise.local.lock`, and `.env` to `.gitignore`.
+   - Add `mise.local.toml`, `mise.*.local.toml`, `.miserc.local.toml`, `mise.local.lock`, and `.env` to `.gitignore`. The check script fails on a local config that git does not ignore.
    - Done when `git check-ignore mise.local.toml` exits 0, and no tracked file holds a secret value.
 
 6. **Add the tasks.**

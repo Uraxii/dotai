@@ -65,6 +65,7 @@ Each placeholder starts with `REPLACE_WITH_`. Replace each one, and delete the t
 The work is done when both commands exit 0.
 
 - The script only reads. It does not trust a config, install a tool, or run a task. Its last line gives the number of failures.
+- The script checks a copy of the files that git does not ignore, so the repository must be a git work tree. Run `git init` first in a new repository. Exit 2 means the script could not run. Read the message on stderr.
 - In a monorepo, run the script for the root and for each project.
 - Do not use `mise doctor` as the check. It fails in each shell that has no mise activation.
 
