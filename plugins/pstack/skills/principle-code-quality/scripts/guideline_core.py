@@ -206,8 +206,11 @@ class State:
     sent: dict[str, int] = field(default_factory=dict)
     notices: list[str] = field(default_factory=list)
     pending: list[str] = field(default_factory=list)
-    # Per file, the hits of each guideline before the last checked edit.
-    baseline: dict[str, dict[str, int]] = field(default_factory=dict)
+    # Per file and detector that ran, the hits of each guideline before
+    # the last checked edit.
+    baseline: dict[str, dict[str, dict[str, int]]] = field(
+        default_factory=dict
+    )
 
 
 def read_json(path: Path) -> object:
@@ -226,9 +229,11 @@ def load_state(path: Path) -> State:
             isinstance(key, str) and isinstance(value, int)
             for key, value in state.sent.items()
         ) and all(
-            isinstance(counts, dict) and all(
-                isinstance(count, int) for count in counts.values()
-            ) for counts in state.baseline.values()
+            isinstance(tools, dict) and all(
+                isinstance(counts, dict) and all(
+                    isinstance(count, int) for count in counts.values()
+                ) for counts in tools.values()
+            ) for tools in state.baseline.values()
         ) and all(
             isinstance(item, str)
             for item in state.languages + state.notices + state.pending
@@ -491,8 +496,9 @@ class Engine:
 
     def scan(
         self, file: CodeFile, content: str, quiet: bool = False
-    ) -> tuple[list[Hit], set[str]]:
-        """Run the file's detectors; return hits and the tools that failed."""
+    ) -> tuple[list[Hit], set[str], set[str]]:
+        """Run the file's detectors; return hits, the tools that failed and
+        the tools that ran."""
         codes: dict[str, set[str]] = {}
         for guideline in file.guidelines:
             for tool, code in guideline.detectors:
@@ -503,7 +509,7 @@ class Engine:
         )
         frozen = {tool: frozenset(found) for tool, found in codes.items()}
         results = detect(Detection(target, frozen, self.deadline, self.probes))
-        hits, failed = [], set()
+        hits, failed, ran = [], set(), set()
         lines = content.split("\n")
         for tool, result in results.items():
             if result.problem and not quiet:
@@ -512,20 +518,21 @@ class Engine:
                 if result.problem != NO_RUNNER:
                     failed.add(tool)
                 continue
+            ran.add(tool)
             for finding in result.findings:
                 owner = guideline_for(finding, file.guidelines)
                 if owner is not None:
                     line = finding.line
                     text = lines[line - 1] if 0 < line <= len(lines) else ""
                     hits.append(Hit(owner, finding, file.rel, text.strip()))
-        return hits, failed
+        return hits, failed, ran
 
     def pre_write(self, change: FileChange) -> None:
         file = self.code_file(change)
         if file is None or change.after is None:
             return
         self.note_language(file.language, file.guidelines)
-        hits, unchecked = self.scan(file, change.after)
+        hits, _, ran = self.scan(file, change.after)
         old: list[Hit] = []
         failed: set[str] = set()
         if change.before is not None and hits:
@@ -535,16 +542,17 @@ class Engine:
                 change._replace(path=change.source, after=change.before)
             ) if moved else file
             if source is not None:
-                old, failed = self.scan(source, change.before, quiet=True)
+                old, failed, ran_before = self.scan(
+                    source, change.before, quiet=True
+                )
+                ran &= ran_before
         # With no hits now, any hit after the write is new, such as one
-        # that a lint setting this edit also changes turns on. A detector
-        # that did not run leaves the counts unknown.
-        if unchecked or failed:
-            self.state.baseline.pop(file.rel, None)
-        else:
-            self.state.baseline[file.rel] = dict(Counter(
-                hit.guideline.id for hit in old
-            ))
+        # that a lint setting this edit also changes turns on.
+        self.state.baseline[file.rel] = {
+            tool: dict(Counter(
+                hit.guideline.id for hit in old if hit.finding.tool == tool
+            )) for tool in ran
+        }
         fresh = new_hits(hits, old)
         blocking = [
             hit for hit in fresh
@@ -629,7 +637,7 @@ class Engine:
         self.note_language(file.language, file.guidelines)
         if change.after is None or self.event.kind == "post_read":
             return
-        hits, _ = self.scan(file, change.after)
+        hits, _, _ = self.scan(file, change.after)
         if self.event.kind == "check":
             hits = [
                 hit._replace(severity=hit.guideline.severity)
@@ -645,13 +653,14 @@ class Engine:
         """Hits of a guideline the agent did not get yet, or of one that
         the edit breaks more often than before it. Old findings of a
         guideline the agent has give nothing."""
-        baseline = self.state.baseline.pop(rel, None)
-        counts = Counter(hit.guideline.id for hit in hits)
+        baseline = self.state.baseline.pop(rel, {})
+        counts = Counter((hit.finding.tool, hit.guideline.id) for hit in hits)
         return [
             hit for hit in hits
             if not self.suppressed(hit.guideline.id) or (
-                baseline is not None
-                and counts[hit.guideline.id] > baseline.get(hit.guideline.id, 0)
+                hit.finding.tool in baseline
+                and counts[(hit.finding.tool, hit.guideline.id)]
+                > baseline[hit.finding.tool].get(hit.guideline.id, 0)
             )
         ]
 
