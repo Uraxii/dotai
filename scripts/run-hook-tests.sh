@@ -1,10 +1,11 @@
 #!/bin/bash
-# Lints every hook manifest, runs every plugin hook test and the shunt evals,
-# and checks that the files each plugin carries its own copy of have not
-# drifted apart.
+# Lints every hook manifest, runs every plugin hook test, every skill script
+# test and the shunt evals, and checks that the files each plugin carries its
+# own copy of have not drifted apart.
 #
 # Usage: scripts/run-hook-tests.sh
-# Needs bash and jq for the tests; the hooks themselves need only bash and awk.
+# Needs bash and jq for the shell tests, and Python 3.11 or later for the
+# Python tests (mise.toml installs it).
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 failed=0
@@ -22,9 +23,14 @@ for shared in hook-json.awk run-hook.cmd; do
   done
 done
 
-for test in "$root"/plugins/*/hooks/tests/*.test.sh; do
+for test in "$root"/plugins/*/hooks/tests/*.test.sh "$root"/plugins/*/skills/*/scripts/*.test.sh; do
   bash "$test" || failed=1
 done
+for test in "$root"/plugins/*/hooks/tests/*.test.py; do
+  python3 "$test" || failed=1
+done
+(cd "$root/plugins/pstack/skills/principle-code-quality/scripts" \
+  && python3 -m unittest -q) || failed=1
 bash "$root/plugins/shunt/evals/run.sh" 2>&1 | grep -E 'FAIL|^Total'
 [ "${PIPESTATUS[0]}" = 0 ] || failed=1
 exit "$failed"
