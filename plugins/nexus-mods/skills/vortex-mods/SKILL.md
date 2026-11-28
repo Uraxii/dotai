@@ -19,9 +19,12 @@ metadata:
   asks to enable, disable, or remove an installed mod.
 - To check if a mod is enabled or disabled, read its status in Vortex
   **Mods** for the named profile. Use the active profile if the user does
-  not name one. If the named profile is not active, ask the user to activate
-  it before you check. Report [deployment](#check-the-result) separately.
-  Do not deploy during a read-only check.
+  not name one. Do not switch profiles during a read-only check. If Vortex
+  cannot show the named profile's status without a switch, report that status
+  as unknown. Explain that a switch can deploy files. Before any switch, the
+  game must be closed and the user must approve.
+  Report [deployment](#check-the-result) separately. Do not deploy during a
+  read-only check.
 - For other read-only requests, go to [Check the result](#check-the-result).
 - If the requested change is unclear, ask which state or version the user wants.
 
