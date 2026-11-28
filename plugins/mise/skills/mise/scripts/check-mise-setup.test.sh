@@ -9,11 +9,12 @@ SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$SKILL_DIR/../../../../scripts/hook-test-assertions.sh"
 
 check="$SKILL_DIR/scripts/check-mise-setup.sh"
-# A CI variable makes mise trust each config and print color, so the tests
-# run with the same variables on a CI runner as on a workstation.
+# A CI variable makes mise trust each config and print color, and a CI runner
+# can set a mise setting, such as MISE_TRUSTED_CONFIG_PATHS. So the tests run
+# with the same variables on a CI runner as on a workstation.
 for name in $(compgen -e); do
   case $name in
-    PATH | HOME | USER | LOGNAME | SHELL | TMPDIR | TERM | LANG | LC_* | XDG_* | MISE_* | GIT_* | SSL_CERT_* | \
+    PATH | HOME | USER | LOGNAME | SHELL | TMPDIR | TERM | LANG | LC_* | XDG_* | GIT_* | SSL_CERT_* | \
       http_proxy | https_proxy | all_proxy | no_proxy | HTTP_PROXY | HTTPS_PROXY | ALL_PROXY | NO_PROXY) ;;
     *) unset "$name" 2>/dev/null ;;
   esac
