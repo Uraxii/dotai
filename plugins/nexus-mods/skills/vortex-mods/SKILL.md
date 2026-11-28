@@ -106,8 +106,8 @@ game folder or mod type folders if the staging folder does not contain them.
 |---|---|
 | Installed or updated | The correct archive and staged copy exist. If enabled, the manifest and game folder contain files from that copy. If disabled, no deployed files come from that copy. |
 | Enabled | The staged copy exists. The manifest and game folder contain files from that copy. |
-| Disabled | The staged copy still exists. No deployed files come from that copy. |
-| Removed | The staged copy does not exist. No deployed files come from that copy. The archive can remain. |
+| Disabled (including removal from one profile) | The staged copy still exists. No files from that copy are deployed in the active profile. |
+| Removed from all profiles | The staged copy does not exist. No deployed files come from that copy. The archive can remain. |
 
 A missing manifest or a script result of **not found** does not prove removal.
 If you cannot check the actual locations or files, report deployment as unknown.
