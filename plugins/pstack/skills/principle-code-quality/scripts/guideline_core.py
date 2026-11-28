@@ -27,7 +27,7 @@ from guideline_files import (
 )
 import guideline_runners
 from guideline_runners import (
-    SKIPPED_FOR_BUDGET, Detection, Finding, Target, detect, glob_matches,
+    NO_RUNNER, SKIPPED_FOR_BUDGET, Detection, Finding, Target, detect, glob_matches,
     matches_code, runs_on, setting_tools,
 )
 
@@ -42,12 +42,17 @@ DENY_HEADER = (
     "Blocked: this edit adds code that breaks a block guideline. "
     f"Fix it, then retry the edit.\n{OVERRIDE_LINE}"
 )
-UNAVAILABLE_LABEL = "warn (detector unavailable)"
+REPEAT_LINE = (
+    "Change each line above to follow this guideline, and do not repeat "
+    "this problem in later edits."
+)
 RESEND_AFTER_PROMPTS = 20
 MAX_TEXT_CHARS = 9000
 DROPPED_NOTICE_CHARS = 600
 NOTICE_COUNT_CHARS = 60
 DROPPED_FILES_NAMED = 3
+MAX_PLACES_SHOWN = 10
+MAX_BASELINE_FILES = 100
 MAX_CONTENT_CHARS = 1_000_000
 MAX_PROMPT_CHARS = 100_000
 MAX_FILES_PER_EVENT = 50
@@ -201,6 +206,11 @@ class State:
     sent: dict[str, int] = field(default_factory=dict)
     notices: list[str] = field(default_factory=list)
     pending: list[str] = field(default_factory=list)
+    # Per file and detector that ran, the hits of each guideline before
+    # the last checked edit.
+    baseline: dict[str, dict[str, dict[str, int]]] = field(
+        default_factory=dict
+    )
 
 
 def read_json(path: Path) -> object:
@@ -218,6 +228,12 @@ def load_state(path: Path) -> State:
         valid = isinstance(state.prompt, int) and all(
             isinstance(key, str) and isinstance(value, int)
             for key, value in state.sent.items()
+        ) and all(
+            isinstance(tools, dict) and all(
+                isinstance(counts, dict) and all(
+                    isinstance(count, int) for count in counts.values()
+                ) for counts in tools.values()
+            ) for tools in state.baseline.values()
         ) and all(
             isinstance(item, str)
             for item in state.languages + state.notices + state.pending
@@ -386,6 +402,8 @@ class Engine:
         self.blocked = False
         self.cap = sys.maxsize if event.kind == "check" else MAX_TEXT_CHARS
         self.issued: list[str] = []
+        # Notices only the user gets, once: the agent cannot act on them.
+        self.user_notices: list[str] = []
 
     def classify(self, raw: str, content: str | None) -> CodeFile | str:
         """Describe a payload path, or say why no guideline covers it."""
@@ -471,25 +489,16 @@ class Engine:
                 f"was spent{later}"
             )
             return
-        affected = [
-            guideline for guideline in file.guidelines
-            if any(owner == tool for owner, _ in guideline.detectors)
-        ]
-        codes = sorted(
-            f"{owner}:{code}" for guideline in affected
-            for owner, code in guideline.detectors if owner == tool
-        )
-        self.notices.append(
-            f"Notice: {tool} {problem}, so detectors {', '.join(codes)} did "
-            "not run. Their guidelines apply as warnings."
-        )
-        for guideline in affected:
-            self.fulls[guideline.id] = UNAVAILABLE_LABEL
+        if problem != NO_RUNNER:
+            self.user_notices.append(
+                f"Notice: {tool} {problem}, so it did not check {file.rel}."
+            )
 
     def scan(
         self, file: CodeFile, content: str, quiet: bool = False
-    ) -> tuple[list[Hit], set[str]]:
-        """Run the file's detectors; return hits and the tools that failed."""
+    ) -> tuple[list[Hit], set[str], set[str]]:
+        """Run the file's detectors; return hits, the tools that failed and
+        the tools that ran."""
         codes: dict[str, set[str]] = {}
         for guideline in file.guidelines:
             for tool, code in guideline.detectors:
@@ -500,28 +509,30 @@ class Engine:
         )
         frozen = {tool: frozenset(found) for tool, found in codes.items()}
         results = detect(Detection(target, frozen, self.deadline, self.probes))
-        hits, failed = [], set()
+        hits, failed, ran = [], set(), set()
         lines = content.split("\n")
         for tool, result in results.items():
             if result.problem and not quiet:
                 self.report_problem(file, tool, result.problem)
             if result.findings is None:
-                failed.add(tool)
+                if result.problem != NO_RUNNER:
+                    failed.add(tool)
                 continue
+            ran.add(tool)
             for finding in result.findings:
                 owner = guideline_for(finding, file.guidelines)
                 if owner is not None:
                     line = finding.line
                     text = lines[line - 1] if 0 < line <= len(lines) else ""
                     hits.append(Hit(owner, finding, file.rel, text.strip()))
-        return hits, failed
+        return hits, failed, ran
 
     def pre_write(self, change: FileChange) -> None:
         file = self.code_file(change)
         if file is None or change.after is None:
             return
         self.note_language(file.language, file.guidelines)
-        hits, _ = self.scan(file, change.after)
+        hits, _, ran = self.scan(file, change.after)
         old: list[Hit] = []
         failed: set[str] = set()
         if change.before is not None and hits:
@@ -531,9 +542,18 @@ class Engine:
                 change._replace(path=change.source, after=change.before)
             ) if moved else file
             if source is not None:
-                old, failed = self.scan(source, change.before, quiet=True)
+                old, failed, _ = self.scan(source, change.before, quiet=True)
+                ran -= failed
+        # With no hits now, any hit after the write is new, such as one
+        # that a lint setting this edit also changes turns on.
+        self.state.baseline[file.rel] = {
+            tool: dict(Counter(
+                hit.guideline.id for hit in old if hit.finding.tool == tool
+            )) for tool in ran
+        }
+        fresh = new_hits(hits, old)
         blocking = [
-            hit for hit in new_hits(hits, old)
+            hit for hit in fresh
             if hit.guideline.severity == "block" and hit.finding.blocks
         ]
         added = [hit for hit in blocking if hit.finding.tool not in failed]
@@ -601,7 +621,7 @@ class Engine:
             self.blocked = True
             self.hits += [
                 hit._replace(severity="block") if hit in added else hit
-                for hit in hits
+                for hit in fresh
             ]
         lowered = change.after.lower()
         for guideline in file.guidelines:
@@ -615,7 +635,7 @@ class Engine:
         self.note_language(file.language, file.guidelines)
         if change.after is None or self.event.kind == "post_read":
             return
-        hits, _ = self.scan(file, change.after)
+        hits, _, _ = self.scan(file, change.after)
         if self.event.kind == "check":
             hits = [
                 hit._replace(severity=hit.guideline.severity)
@@ -623,7 +643,24 @@ class Engine:
                 for hit in hits
             ]
             self.blocked |= any(hit.severity == "block" for hit in hits)
+        else:
+            hits = self.relevant(file.rel, hits)
         self.hits += hits
+
+    def relevant(self, rel: str, hits: list[Hit]) -> list[Hit]:
+        """Hits of a guideline the agent did not get yet, or of one that
+        the edit breaks more often than before it. Old findings of a
+        guideline the agent has give nothing."""
+        baseline = self.state.baseline.pop(rel, {})
+        counts = Counter((hit.finding.tool, hit.guideline.id) for hit in hits)
+        return [
+            hit for hit in hits
+            if not self.suppressed(hit.guideline.id) or (
+                hit.finding.tool in baseline
+                and counts[(hit.finding.tool, hit.guideline.id)]
+                > baseline[hit.finding.tool].get(hit.guideline.id, 0)
+            )
+        ]
 
     def prompt(self) -> None:
         if self.event.agent == MAIN_AGENT:
@@ -654,19 +691,12 @@ class Engine:
         age = self.state.prompt - self.state.sent[guideline_id]
         return self.event.agent != MAIN_AGENT or age < RESEND_AFTER_PROMPTS
 
-    @staticmethod
-    def hit_head(hit: Hit) -> str:
-        finding = hit.finding
-        return (
-            f"[{hit.guideline.id}] {hit.severity}: {finding.tool}:"
-            f"{finding.code} at {hit.rel}:{finding.line}"
-        )
-
-    def hit_item(self, hit: Hit) -> str:
-        head = self.hit_head(hit)
-        if self.suppressed(hit.guideline.id):
-            return f"{head} (guidance sent earlier)"
-        return f"{head}\n{hit.guideline.body}"
+    def hit_head(self, guideline_id: str, hits: list[Hit]) -> str:
+        """The guideline, its severity and the lines that break it."""
+        blocks = any(hit.severity == "block" for hit in hits)
+        severity = "block" if blocks else "warn"
+        places = dict.fromkeys(f"{hit.rel}:{hit.finding.line}" for hit in hits)
+        return f"[{guideline_id}] {severity} at {', '.join(places)}"
 
     def add(
         self, items: list[str], text: str, reserve: int = 0,
@@ -707,23 +737,30 @@ class Engine:
         return new
 
     def add_hits(self, items: list[str], reserve: int = 0) -> None:
-        """Add each hit in full, or as its rule and line when the full
-        text does not fit; keep `reserve` characters free after them."""
-        ordered = sorted(self.hits, key=lambda hit: (
+        """Add one item per broken guideline: its lines and its text, which
+        is given again each time, or only its lines when the text does
+        not fit; keep `reserve` characters free after them."""
+        groups: dict[str, list[Hit]] = {}
+        for hit in sorted(self.hits, key=lambda hit: (
             hit.severity != "block", hit.rel, hit.finding.line,
             hit.guideline.id,
-        ))
+        )):
+            groups.setdefault(hit.guideline.id, []).append(hit)
         dropped: dict[str, int] = {}
-        for hit in ordered:
-            repeated = self.suppressed(hit.guideline.id)
-            kept = DROPPED_NOTICE_CHARS + reserve
-            issues = None if repeated else hit.guideline.id
-            if self.add(items, self.hit_item(hit), kept, issues):
-                if not repeated:
-                    self.state.sent[hit.guideline.id] = self.state.prompt
-                    self.issued.append(hit.guideline.id)
-            elif not self.add(items, self.hit_head(hit), kept):
+        kept = DROPPED_NOTICE_CHARS + reserve
+        for guideline_id, hits in groups.items():
+            shown = hits[:MAX_PLACES_SHOWN] if self.cap != sys.maxsize else hits
+            for hit in hits[len(shown):]:
                 dropped[hit.rel] = dropped.get(hit.rel, 0) + 1
+            head = self.hit_head(guideline_id, shown)
+            body = hits[0].guideline.body
+            text = f"{head}\n{body}\n{REPEAT_LINE}"
+            if self.add(items, text, kept, guideline_id):
+                self.state.sent[guideline_id] = self.state.prompt
+                self.issued.append(guideline_id)
+            elif not self.add(items, head, kept):
+                for hit in shown:
+                    dropped[hit.rel] = dropped.get(hit.rel, 0) + 1
         if dropped:
             self.add(items, dropped_notice(dropped), reserve)
 
@@ -754,22 +791,30 @@ class Engine:
 
     def result(self) -> Result:
         kind = self.event.kind
+        if kind == "check":
+            self.notices += self.user_notices
+            self.user_notices = []
+        told = list(dict.fromkeys(
+            notice for notice in self.user_notices
+            if notice not in self.state.notices
+        ))
+        self.state.notices += told
         if self.blocked and kind == "pre_write":
             self.queue_fulls()
             items = [DENY_HEADER]
             self.add_hits(items, NOTICE_COUNT_CHARS * bool(self.notices))
             self.add_notices(items)
             self.announce(items)
-            return Result(deny="\n\n".join(items))
+            return Result("\n\n".join(items), notice="\n".join(told) or None)
         if not self.event.channel:
             self.queue_fulls()
-            return Result()
+            return Result(notice="\n".join(told) or None)
         if kind == "pre_write":
             self.hits = []
         items = [] if kind == "check" else [CONTEXT_HEADER]
         if kind != "check" and self.notices:
             self.cap -= NOTICE_COUNT_CHARS
-        notices = self.add_notices(
+        notices = told + self.add_notices(
             items, DROPPED_NOTICE_CHARS * bool(self.hits)
         )
         self.add_hits(items)
@@ -777,10 +822,11 @@ class Engine:
         if kind == "check":
             text = "\n\n".join([*items, OVERRIDE_LINE])
             return Result(text if self.blocked else None, text)
+        notice = "\n".join(notices) or None
         if len(items) == 1:
-            return Result()
+            return Result(notice=notice)
         self.announce(items)
-        return Result(None, "\n\n".join(items), "\n".join(notices) or None)
+        return Result(None, "\n\n".join(items), notice)
 
     def announce(self, items: list[str]) -> None:
         """Ask the agent to tell the user which guidelines this call
@@ -813,6 +859,8 @@ class Engine:
                 self.post_write(change)
         result = self.result()
         del self.state.notices[:-MAX_NOTICES_KEPT]
+        for rel in list(self.state.baseline)[:-MAX_BASELINE_FILES]:
+            del self.state.baseline[rel]
         write_json(self.state_path, asdict(self.state))
         write_json(self.probes_path, self.probes)
         return result

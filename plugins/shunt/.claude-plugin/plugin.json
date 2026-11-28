@@ -1,6 +1,6 @@
 {
   "name": "shunt",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Delegate large reads to subagents to save main-agent context.",
   "author": {
     "name": "Uraxii",

@@ -47,6 +47,7 @@ EDITORCONFIG_LINE_LENGTH = re.compile(
     r"^\s*max_line_length\s*=\s*(\d+)\s*$", re.MULTILINE
 )
 SKIPPED_FOR_BUDGET = "budget"
+NO_RUNNER = "has no runner yet"
 ESLINT_ERROR = 2
 
 
@@ -761,7 +762,7 @@ def locate(tool: str, path: Path, root: Path) -> str | None:
 def probe(runner: Runner, executable: str | None, root: Path) -> tuple[str, str]:
     """Return (executable, problem); problem is empty when usable."""
     if runner.run is None:
-        return "", "has no runner yet"
+        return "", NO_RUNNER
     if not runner.probe:
         return runner.tool, ""
     if executable is None:
@@ -792,7 +793,7 @@ class Detection(NamedTuple):
 def run_one(tool: str, detection: Detection) -> RunResult:
     runner = RUNNERS.get(tool)
     if runner is None:
-        return RunResult(None, "has no runner yet")
+        return RunResult(None, NO_RUNNER)
     if time.monotonic() >= detection.deadline:
         return RunResult(None, SKIPPED_FOR_BUDGET)
     found = locate(tool, detection.target.path, detection.target.root)
