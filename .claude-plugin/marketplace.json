@@ -8,7 +8,7 @@
     {
       "name": "pstack",
       "source": "./plugins/pstack",
-      "version": "3.3.0",
+      "version": "3.4.0",
       "description": "If you want to go fast, go deep first. pstack helps you write less, but higher quality code. rigorous agent workflows you can parallelize with confidence. Ported from cursor/plugins/pstack to Claude Code. Original pstack by Lauren Tan (poteto)."
     },
     {
@@ -89,7 +89,7 @@
     {
       "name": "shunt",
       "source": "./plugins/shunt",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Delegate large reads to subagents to save main-agent context."
     },
     {
