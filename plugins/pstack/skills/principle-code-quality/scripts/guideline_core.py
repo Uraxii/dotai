@@ -535,10 +535,11 @@ class Engine:
             ) if moved else file
             if source is not None:
                 old, failed = self.scan(source, change.before, quiet=True)
-        if change.before is None or hits:
-            self.state.baseline[file.rel] = dict(Counter(
-                hit.guideline.id for hit in old
-            ))
+        # With no hits now, any hit after the write is new, such as one
+        # that a lint setting this edit also changes turns on.
+        self.state.baseline[file.rel] = dict(Counter(
+            hit.guideline.id for hit in old
+        ))
         fresh = new_hits(hits, old)
         blocking = [
             hit for hit in fresh

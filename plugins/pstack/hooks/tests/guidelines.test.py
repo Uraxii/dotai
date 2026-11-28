@@ -1018,6 +1018,12 @@ expect_contains("an edit that repeats the violation gets the guideline again",
 expect_contains("and announces it again", announce("py.comprehension.no-nested-call"), c.context())
 c.hook(c.tool("PostToolUse", "Write", "pages.py"))
 expect_equal("a later call without an edit gives nothing", "", c.stdout)
+c.file("clean.py", "z = 1\n")
+c.hook(c.write("clean.py", "z = 2\n"))
+c.file("clean.py", ONE_CALL)
+c.hook(c.tool("PostToolUse", "Write", "clean.py"))
+expect_contains("a finding the pre-write check did not see gets the guideline again",
+                f"[py.comprehension.no-nested-call] warn at clean.py:1\n{NESTED_CALL}", c.context())
 
 c = Case("keyword")
 c.hook(c.prompt("flatten the lists in parser.py"))
