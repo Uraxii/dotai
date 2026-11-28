@@ -116,6 +116,17 @@ for inner in "$outer/examples/skills/inner" "$outer/examples/local"; do
   expect_contains "the nested skill's shape failure is reported" "FAIL  references/p.md: playbook has no Reply label" "$(context)"
 done
 
+printf 'Read [setup](examples/local/references/setup.md) when a widget breaks.\n' >>"$outer/SKILL.md"
+printf 'Read [install](references/install.md) when a widget breaks.\n' >>"$inner/SKILL.md"
+cp "$inner/references/p.md" "$inner/references/install.md"
+patch=$(printf '*** Begin Patch\n*** Update File: %s\n*** Move to: %s\n*** End Patch' \
+  "$inner/references/setup.md" "$inner/references/install.md")
+run_hook "$hook" --harness codex --lint <<<"$(jq -cn --arg p "$patch" '{session_id: "s-inner-move", tool_input: {command: $p}}')"
+expect_equal "a nested move reports the outer skill's broken link once" 1 \
+  "$(context | grep -Fc 'FAIL  SKILL.md: link to examples/local/references/setup.md does not resolve')"
+expect_equal "a nested move also reports the inner skill's shape failure once" 1 \
+  "$(context | grep -Fc 'FAIL  references/install.md: playbook has no Reply label')"
+
 for wiring in "claude hooks/claude-hooks.json PostToolUse" "codex hooks/codex-hooks.json PostToolUse" "copilot hooks.json postToolUse"; do
   read -r harness config event <<<"$wiring"
   command=$(wiring_commands "$harness" "$PLUGIN_ROOT_DIR/$config" "$event")

@@ -128,7 +128,12 @@ while IFS= read -r path; do
   while [ "$lint_dir" != "$dir" ] && [ ! -f "$lint_dir/SKILL.md" ]; do
     lint_dir=${lint_dir%/*}
   done
-  [[ " ${all_dirs[*]} " == *" $lint_dir "* ]] || all_dirs+=("$lint_dir")
+  for candidate in "$lint_dir" "$dir"; do
+    for queued in "${all_dirs[@]}"; do
+      [ "$candidate" != "$queued" ] || continue 2
+    done
+    all_dirs+=("$candidate")
+  done
   if [[ " ${dirs[*]} " != *" $dir "* ]] && new_marker "" "$dir"; then dirs+=("$dir"); fi
   if [[ " ${pointer_dirs[*]} " != *" $dir "* ]] && has_procedure "$path" "$raw" &&
     new_marker pointer- "$dir"; then

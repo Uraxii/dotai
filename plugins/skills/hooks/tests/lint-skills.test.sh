@@ -224,6 +224,27 @@ dir=$(shaped playbook $'1) Retry until the test passes.\n2) Retry at most 2 time
 run_hook "$shape" "$dir"
 expect_contains "parenthesized steps are separate when checking loop limits" "WARN  references/p.md: line 5 has a loop with no limit" "$STDOUT"
 
+ordered_steps=$(printf '%s) Check the widget.\n' $(seq 1 11))
+for indent in ' ' '  ' '   '; do
+  dir=$(shaped playbook $'- Prepare the widget.\n## Steps\n\n'"$(sed "s/^/$indent/" <<<"$ordered_steps")"$'\n\nDone when the checks pass.\n\nReply: result.')
+  run_hook "$shape" "$dir"
+  expect_contains "top-level steps indented by ${#indent} spaces count" "playbook has 11 steps, over 10" "$STDOUT"
+done
+dir=$(shaped playbook "$playbook"$'\n\n- Prepare the widget.\n\n  Use these checks:\n\n'"$(sed 's/^/  /' <<<"$ordered_steps")")
+run_hook "$shape" "$dir"
+expect_equal "steps nested under a bullet do not count" "0 " "$STATUS $STDOUT"
+dir=$(shaped playbook "$playbook"$'\n\n3. Prepare the widget.\n\n'"$(sed 's/^/   /' <<<"$ordered_steps")")
+run_hook "$shape" "$dir"
+expect_equal "steps nested under an ordered item do not count" "0 " "$STATUS $STDOUT"
+dir=$(shaped playbook "$playbook"$'\n\n'"$(sed 's/^/    /' <<<"$ordered_steps")")
+run_hook "$shape" "$dir"
+expect_equal "steps in indented code do not count" "0 " "$STATUS $STDOUT"
+for false_close in '~~~' '```' '    ~~~~'; do
+  dir=$(shaped playbook "$playbook"$'\n\n~~~~\n'"$false_close"$'\n'"$ordered_steps"$'\n~~~~')
+  run_hook "$shape" "$dir"
+  expect_equal "steps after '$false_close' inside a fence do not count" "0 " "$STATUS $STDOUT"
+done
+
 router=$'- Use for "fix": read [fix](fix.md).\n- Use for "ship": read `references/ship.md`.\n\nDefault: ask which one.'
 dir=$(shaped router "$router")
 printf '# Fix\n' >"$dir/references/fix.md"

@@ -3,7 +3,7 @@
 # `shape: router`, at the top level or under `metadata:`. Other files are
 # skipped. references/playbook-building-blocks.md states the same rules.
 # - playbook: fails with no Reply label. Warns with no stop predicate, on a
-#   loop with no limit, and on more than 10 numbered steps.
+#   loop with no limit, and on more than 10 top-level numbered steps.
 # - router: fails with no Default label, and on a list item that links to a
 #   .md file that does not exist.
 
@@ -35,6 +35,37 @@ items() {
     text == "" || body ~ /^[ \t]*([-*+]|[0-9]+[.)])[ \t]/ { flush(); start = $0; sub(/\t.*/, "", start); text = body; next }
     { sub(/^[ \t]+/, "", body); text = text " " body }
     END { flush() }'
+}
+
+step_count() {
+  awk '
+    { sub(/\r$/, "") }
+    NR == 1 && /^---$/ { front = 1; next }
+    front { if (/^---$/) front = 0; next }
+    /^[ \t]*$/ { blank = 1; next }
+    {
+      gap = blank; blank = 0
+      match($0, /^ */); indent = RLENGTH
+      body = substr($0, indent + 1)
+    }
+    fence != "" {
+      if (indent <= 3 && match(body, /^(```+|~~~+)/) &&
+          substr(body, 1, length(fence)) == fence && substr(body, RLENGTH + 1) ~ /^[ \t]*$/)
+        fence = ""
+      next
+    }
+    indent > 3 || body ~ /^\t/ || (child_column && indent >= child_column) { next }
+    match(body, /^(```+|~~~+)/) { fence = substr(body, 1, RLENGTH); child_column = 0; next }
+    match(body, /^([-*+]|[0-9]+[.)])([ \t]+|$)/) {
+      width = RLENGTH
+      marker = substr(body, 1, width); sub(/[ \t]+$/, "", marker)
+      padding = width - length(marker)
+      child_column = indent + length(marker) + (padding >= 1 && padding <= 4 ? padding : 1)
+      if (marker ~ /^[0-9]/ && length(marker) <= 10 && substr(body, width + 1) != "") steps++
+      next
+    }
+    gap || body ~ /^(#{1,6}([ \t]|$)|>)/ { child_column = 0 }
+    END { print steps + 0 }' "$1"
 }
 
 stop_words='stop|stops|done|exit|exits|finish|finished|complete|completed|end|ends'
@@ -90,7 +121,7 @@ for file in "${files[@]}"; do
       tr '\n' ' ' <<<"$text" | sed -E 's/\*\*|__//g' |
         grep -qiE "(^|[^a-z])($stop_words)[[:space:]]+(when|if|once|after)([^a-z]|$)" ||
         warn "$file" "playbook has no stop predicate" "add 'Done when <check>.'"
-      steps=$(grep -cE '^[0-9]+[.)][[:space:]]' <<<"$text")
+      steps=$(step_count "$file")
       [ "$steps" -le 10 ] || warn "$file" "playbook has $steps steps, over 10" "split it, or move detail to a reference"
       while IFS=$'\t' read -r line body; do
         body=$(sed -E 's/"[^"]*"//g' <<<"$body") # quoted user words are not steps
