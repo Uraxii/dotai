@@ -292,9 +292,10 @@ label: `**Reply:**`, `**Reply**:`, `- Reply:`, `## Reply`, `> **Reply:**`.
   hold. A limit is at most, no more than, up to, max, or maximum before a
   count, or a count before times, rounds, tries, or attempts. Once or twice
   is also a limit at the end of a clause, that is, before `.`, `,`, `;`, `:`,
-  `)`, or the end of the item. More or again can come after it. "Retry
-  once." has a limit. "Retry once and report." has no limit. "At least once"
-  and "all at once" are not limits. A count is a number, a number word up to
-  ten, or a `<placeholder>`.
+  `)`, or the end of the item. The end of the item includes the end of a
+  paragraph. More or again can come after it. Bold or code marks between the
+  word and the dot break the match. "Retry once." has a limit. "Retry once and
+  report." has no limit. "At least once" and "all at once" are not limits. A
+  count is a number, a number word up to ten, or a `<placeholder>`.
 - WARN: a playbook has more than 10 numbered steps.
 - WARN: the shape is not `playbook` or `router`.
