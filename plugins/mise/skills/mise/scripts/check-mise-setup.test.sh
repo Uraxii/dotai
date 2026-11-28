@@ -362,6 +362,11 @@ for file in "$root/mise.local.toml" "$root/apps/mise.local.toml"; do
     "0 check-mise-setup.sh: $dir: 0 failed" "$STATUS ${STDOUT%$'\n'}"
   rm "$file"
 done
+printf '  monorepo_root = true\n\n[monorepo]\nconfig_roots = ["apps/web"]\n' >"$root/mise.toml"
+(cd "$root" && mise trust -q --untrust </dev/null)
+run_hook "$check" -C "$dir"
+expect_equal "an untrusted root with an indented monorepo_root fails a project" 1 "$STATUS"
+(cd "$root" && mise trust -q </dev/null)
 
 dir="$WORK/override-filenames"
 cp -R "$WORK/fuzzy-latest" "$dir"
