@@ -9,6 +9,15 @@ SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$SKILL_DIR/../../../../scripts/hook-test-assertions.sh"
 
 check="$SKILL_DIR/scripts/check-mise-setup.sh"
+# A CI variable makes mise trust each config and print color, so the tests
+# run with the same variables on a CI runner as on a workstation.
+for name in $(compgen -e); do
+  case $name in
+    PATH | HOME | USER | LOGNAME | SHELL | TMPDIR | TERM | LANG | LC_* | XDG_* | MISE_* | GIT_* | SSL_CERT_* | \
+      http_proxy | https_proxy | all_proxy | no_proxy | HTTP_PROXY | HTTPS_PROXY | ALL_PROXY | NO_PROXY) ;;
+    *) unset "$name" 2>/dev/null ;;
+  esac
+done
 # The real path: mise and the check print real paths, and a temp root can be a symlink.
 WORK=$(cd -P "$(mktemp -d)" && pwd) || exit 1
 : "${WORK:?}"
@@ -138,6 +147,8 @@ expect_equal "an untrusted config fails" 1 "$STATUS"
 expect_contains "the untrusted config is named" "FAIL  .: config is not trusted" "$STDOUT"
 in_repo "$dir" mise trust --show
 expect_contains "the check does not trust the config" "$dir: untrusted" "$STDOUT"
+capture env CI=true GITHUB_ACTIONS=true bash "$check" -C "$dir"
+expect_equal "on a CI runner, an untrusted config still fails" 1 "$STATUS"
 
 ln -s "$dir" "$WORK/link-to-untrusted"
 run_hook "$check" -C "$WORK/link-to-untrusted"

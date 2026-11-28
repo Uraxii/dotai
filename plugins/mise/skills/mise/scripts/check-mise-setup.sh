@@ -39,6 +39,15 @@ while [ $# -gt 0 ]; do
     *) usage ;;
   esac
 done
+# A CI variable, such as CI or GITHUB_ACTIONS, makes mise trust each config.
+# The check keeps only the variables that say where things are.
+for name in $(compgen -e); do
+  case $name in
+    PATH | HOME | USER | LOGNAME | SHELL | TMPDIR | TERM | LANG | LC_* | XDG_* | MISE_* | GIT_* | SSL_CERT_* | \
+      http_proxy | https_proxy | all_proxy | no_proxy | HTTP_PROXY | HTTPS_PROXY | ALL_PROXY | NO_PROXY) ;;
+    *) unset "$name" 2>/dev/null ;;
+  esac
+done
 for tool in mise git tar; do
   command -v "$tool" >/dev/null || { echo "check-mise-setup.sh: $tool is not on PATH" >&2; exit 2; }
 done
