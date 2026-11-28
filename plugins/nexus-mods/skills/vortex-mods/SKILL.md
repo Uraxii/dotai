@@ -17,7 +17,12 @@ metadata:
   user asks to add a mod or change its version.
 - Read [Change a mod's state](references/change-mod-state.md) when the user
   asks to enable, disable, or remove an installed mod.
-- For a read-only request, go directly to [Check the result](#check-the-result).
+- To check if a mod is enabled or disabled, read its status in Vortex
+  **Mods** for the named profile. Use the active profile if the user does
+  not name one. If the named profile is not active, ask the user to activate
+  it before you check. Report [deployment](#check-the-result) separately.
+  Do not deploy during a read-only check.
+- For other read-only requests, go to [Check the result](#check-the-result).
 - If the requested change is unclear, ask which state or version the user wants.
 
 ## Before a change
