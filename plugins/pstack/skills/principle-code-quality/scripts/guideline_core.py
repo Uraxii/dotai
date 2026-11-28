@@ -542,10 +542,8 @@ class Engine:
                 change._replace(path=change.source, after=change.before)
             ) if moved else file
             if source is not None:
-                old, failed, ran_before = self.scan(
-                    source, change.before, quiet=True
-                )
-                ran &= ran_before
+                old, failed, _ = self.scan(source, change.before, quiet=True)
+                ran -= failed
         # With no hits now, any hit after the write is new, such as one
         # that a lint setting this edit also changes turns on.
         self.state.baseline[file.rel] = {

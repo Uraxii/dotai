@@ -1040,6 +1040,21 @@ c.file("star.py", "from os import *\nz = 1\n")
 c.hook(c.tool("PostToolUse", "Write", "star.py"), RUFF_JSON=F403_ROW)
 expect_lacks("a pre-write check that timed out does not resend an old violation", "py.import.no-star", c.stdout)
 
+c = Case("repeat-after-language-change")
+CALL_LINE = "x = [f(g(a)) for a in b]\n"
+c.file("seed.py", CALL_LINE)
+c.hook(c.tool("PostToolUse", "Write", "seed.py"))
+expect_contains("a finding gives its guideline", "[py.comprehension.no-nested-call] warn at seed.py:1", c.context())
+c.file("old.ts", "let y = 1;\n")
+move = ("*** Begin Patch\n*** Update File: old.ts\n*** Move to: new.py\n@@\n-let y = 1;\n"
+        f"+{CALL_LINE}*** End Patch")
+c.hook(c.patch("PreToolUse", move), harness="codex")
+(c.project / "old.ts").unlink()
+c.file("new.py", CALL_LINE)
+c.hook(c.patch("PostToolUse", move), harness="codex")
+expect_contains("a file moved to a new language gets a repeat's guideline again",
+                "[py.comprehension.no-nested-call] warn at new.py:1", c.context())
+
 c = Case("keyword")
 c.hook(c.prompt("flatten the lists in parser.py"))
 expect_contains("a keyword with a language context fires", f"[py.comprehension.one-for] warn\n{ONE_FOR}", c.context())
