@@ -75,6 +75,7 @@ NESTED_CALL = "Inside a comprehension, do not pass a call's result straight into
 DATACLASS = "Model a record with a `@dataclass`, not a `dict` with fixed string keys."
 NO_STAR = "Import names explicitly; do not use `from module import *`."
 NO_VAR = "Declare bindings with `const`, or `let` when reassigned; never `var`."
+REPEAT = "Change each line above to follow this guideline, and do not repeat this problem in later edits."
 guideline("py-comprehension-one-for.md", ONE_FOR, "id: py.comprehension.one-for",
           "languages: python", "scope: contextual", "severity: block", "enabled: true",
           "detectors: code_quality:CQ001", "keywords: list comprehension, flatten")
@@ -176,11 +177,13 @@ PAGES_REASON = f"""{BLOCKED}
 
 {announce("py.comprehension.one-for", "py.comprehension.no-nested-call")}
 
-[py.comprehension.one-for] block: code_quality:CQ001 at pages.py:2
+[py.comprehension.one-for] block at pages.py:2
 {ONE_FOR}
+{REPEAT}
 
-[py.comprehension.no-nested-call] warn: code_quality:CQ002 at pages.py:2
-{NESTED_CALL}"""
+[py.comprehension.no-nested-call] warn at pages.py:2
+{NESTED_CALL}
+{REPEAT}"""
 GLOBALS_CONTEXT = f"""Code-quality guidelines (pstack):
 {OVERRIDE}
 
@@ -312,7 +315,7 @@ c.hook(c.tool("PreToolUse", "Edit", "pages.py",
 expect_equal("an edit that leaves an old violation is not denied", "", c.decision())
 c.hook(c.tool("PostToolUse", "Edit", "pages.py"))
 expect_contains("the old violation arrives as a warning after the write",
-                "[py.comprehension.one-for] warn: code_quality:CQ001 at pages.py:2", c.context())
+                "[py.comprehension.one-for] warn at pages.py:2", c.context())
 
 c = Case("adds")
 c.file("pages.py", EXPLICIT_LOOP)
@@ -320,7 +323,7 @@ c.hook(c.tool("PreToolUse", "Edit", "pages.py", {
     "old_string": "    return tuple(found)", "new_string": "    return tuple(p for q in found for p in q)"}))
 expect_equal("an edit that adds the violation is denied", "deny", c.decision())
 expect_contains("the deny names the new line",
-                "[py.comprehension.one-for] block: code_quality:CQ001 at pages.py:7", c.reason())
+                "[py.comprehension.one-for] block at pages.py:7", c.reason())
 
 c = Case("replace-all")
 c.file("pages.py", "x = 1\nx = 1\n")
@@ -330,10 +333,9 @@ expect_equal("replace_all blocks each added line and announces the guideline onc
 
 {announce("py.comprehension.one-for")}
 
-[py.comprehension.one-for] block: code_quality:CQ001 at pages.py:1
+[py.comprehension.one-for] block at pages.py:1, pages.py:2
 {ONE_FOR}
-
-[py.comprehension.one-for] block: code_quality:CQ001 at pages.py:2 (guidance sent earlier)""", c.reason())
+{REPEAT}""", c.reason())
 
 c = Case("refused")
 c.file("pages.py", "x = 1\n")
@@ -349,7 +351,7 @@ c.hook(c.tool("PreToolUse", "Edit", "pages.py", {
     "old_string": "def pages(paths):\n    return tuple(found)",
     "new_string": "def pages(paths):\n    return tuple(p for q in found for p in q)"}))
 expect_contains("an LF edit to a CRLF file is applied and denied",
-                "[py.comprehension.one-for] block: code_quality:CQ001 at pages.py:2", c.reason())
+                "[py.comprehension.one-for] block at pages.py:2", c.reason())
 
 c = Case("unreadable")
 c.file("pages.py", b"x = 1\n\xff\n")
@@ -395,7 +397,7 @@ c.hook(c.tool("PreToolUse", "MultiEdit", "pages.py", {"edits": [
     {"old_string": "x = 1", "new_string": "y = 2"},
     {"old_string": "y = 2", "new_string": "y = [a for b in c for a in b]"}]}))
 expect_contains("MultiEdit edits apply in order",
-                "[py.comprehension.one-for] block: code_quality:CQ001 at pages.py:1", c.reason())
+                "[py.comprehension.one-for] block at pages.py:1", c.reason())
 
 c = Case("exclude")
 c.hook(c.write("tests/test_app.py", "assert x\n"))
@@ -418,8 +420,9 @@ expect_equal("with no project config the default rule blocks", f"""{BLOCKED}
 
 {announce("py.import.no-star")}
 
-[py.import.no-star] block: ruff:F403 at src/app.py:1
-{NO_STAR}""", c.reason())
+[py.import.no-star] block at src/app.py:1
+{NO_STAR}
+{REPEAT}""", c.reason())
 
 c = Case("project-ignores")
 c.file("ruff.toml", '[lint]\nignore = ["F403"]\n')
@@ -436,9 +439,9 @@ expect_equal("ruff runs with the project config, without the ignored rule",
 c.hook(c.write("src/dist/app.py", "assert x\n"), RUFF_JSON=F403_ROW,
        RUFF_STDERR='DEBUG Ignored path via `exclude`: "src/dist"')
 expect_equal("a file ruff's config excludes does not deny", "", c.decision())
-expect_contains("and the user is told ruff skipped it",
-                "Notice: ruff skips this file under its exclude settings (the project's or ruff's defaults), so detectors ruff:F403, ruff:S101 did not run.",
-                c.context())
+expect_equal("and the user is told ruff skipped it",
+             "Notice: ruff skips this file under its exclude settings (the project's or ruff's defaults), so it did not check src/dist/app.py.",
+             c.message())
 c.hook(c.tool("PostToolUse", "Write", "src/app.py"))
 expect_lacks("the ignored rule stays quiet after the write", "py.import.no-star", c.stdout)
 two = WORK / "two-detectors"
@@ -448,7 +451,7 @@ no_star.write_text(no_star.read_text().replace("detectors: ruff:F403\n", "detect
 (two / "py-comprehension-one-for.md").unlink()
 c.hook(c.write("src/two.py", "x = [a for b in c for a in b]\n"), PSTACK_GUIDELINES_DIR=str(two))
 expect_contains("an ignored detector leaves the guideline's other detectors on",
-                "[py.import.no-star] block: code_quality:CQ001 at src/two.py:1", c.reason())
+                "[py.import.no-star] block at src/two.py:1", c.reason())
 expect_lacks("ruff is not asked to select the ignored detector", "F403", c.args().splitlines()[-1])
 
 c = Case("project-pyproject")
@@ -468,40 +471,41 @@ expect_contains("the project's line length replaces the default", "--line-length
 c = Case("missing-ruff")
 (BIN / "ruff").unlink()
 c.hook(c.write("src/app.py", "from os import *\n"))
-RUFF_NOTICE = "Notice: ruff is not installed, so detectors ruff:F403, ruff:S101 did not run. Their guidelines apply as warnings."
-expect_contains("a missing tool is named in the context", RUFF_NOTICE, c.context())
-expect_contains("its guideline follows as a warning", "[py.import.no-star] warn (detector unavailable)", c.context())
-expect_equal("the user sees the same notice", RUFF_NOTICE, c.message())
+RUFF_NOTICE = "Notice: ruff is not installed, so it did not check src/app.py."
+expect_equal("the user is told the tool is missing", RUFF_NOTICE, c.message())
+expect_lacks("the agent is not told", "ruff", c.context() or "")
+expect_lacks("a guideline whose detector did not run is not sent", "py.import.no-star", c.stdout)
 expect_equal("a missing tool never denies", "", c.decision())
 c.hook(c.write("src/app.py", "from os import *\n"))
-expect_contains("the notice repeats on each call the tool is missing", RUFF_NOTICE, c.context())
-expect_equal("the user is told only once", None, c.message())
+expect_equal("the user is told only once per file", None, c.message())
+c.hook(c.write("src/other.py", "from os import *\n"))
+expect_equal("and again for another file", "Notice: ruff is not installed, so it did not check src/other.py.", c.message())
 install_stub("ruff", RUFF_STUB)
 
 c = Case("wrong-program")
 c.hook(c.write("src/app.py", "x = 1\n"), RUFF_VERSION="Usage: sg group")
-expect_contains("another program under the tool's name is not run",
-                "Notice: ruff is not the expected program, so detectors", c.context())
+expect_equal("another program under the tool's name is not run",
+             "Notice: ruff is not the expected program, so it did not check src/app.py.", c.message())
 
 c = Case("timeout")
 started = time.monotonic()
 c.hook(c.write("src/app.py", "x = 1\n"), RUFF_SLEEP="5")
-expect_contains("a slow tool is cut off and named", "Notice: ruff timed out after 1.5 s, so detectors", c.context())
+expect_equal("a slow tool is cut off and named", "Notice: ruff timed out after 1.5 s, so it did not check src/app.py.", c.message())
 expect_equal("the hook returns before the slow tool ends", True, time.monotonic() - started < 5)
 
 c = Case("eslint-missing")
 (BIN / "eslint").unlink()
 c.hook(c.write("a.ts", "var x = 1\n"))
-expect_contains("missing eslint is named", "Notice: eslint is not installed", c.context())
-expect_contains("the TypeScript guideline follows as a warning", "[ts.binding.no-var] warn (detector unavailable)", c.context())
+expect_equal("missing eslint is named", "Notice: eslint is not installed, so it did not check a.ts.", c.message())
+expect_lacks("the TypeScript guideline is not sent for a detector that did not run", "ts.binding.no-var", c.stdout)
 expect_equal("missing eslint never denies", "", c.decision())
 install_stub("eslint", ESLINT_STUB)
 
 NO_VAR_ROW = '[{"messages":[{"ruleId":"no-var","line":1,"severity":2}]}]'
 c = Case("eslint-no-config")
 c.hook(c.write("a.ts", "var x = 1\n"), ESLINT_JSON=NO_VAR_ROW)
-expect_contains("eslint does not run without a project config",
-                "Notice: eslint has no project config, so detectors eslint:no-var did not run.", c.context())
+expect_equal("eslint does not run without a project config",
+             "Notice: eslint has no project config, so it did not check a.ts.", c.message())
 expect_equal("eslint was not started", "", c.args("eslint"))
 
 c = Case("eslint-package-config")
@@ -511,7 +515,7 @@ expect_equal("an eslintConfig in package.json is a project config", "deny", c.de
 c.file("package.json", '{"name": "demo"}\n')
 c.hook(c.write("b.ts", "var x = 1\n"), ESLINT_JSON=NO_VAR_ROW)
 expect_contains("a package.json without eslintConfig is not",
-                "eslint has no project config", c.context())
+                "eslint has no project config", c.message())
 
 c = Case("eslint-shared-config")
 c.file("packages/web/eslint.config.mjs", "import rules from '../../tools/rules.mjs';\nexport default [{ rules }];\n")
@@ -973,8 +977,9 @@ expect_equal("eslint runs with the project's config and its hit blocks", f"""{BL
 
 {announce("ts.binding.no-var")}
 
-[ts.binding.no-var] block: eslint:no-var at a.ts:1
-{NO_VAR}""", c.reason())
+[ts.binding.no-var] block at a.ts:1
+{NO_VAR}
+{REPEAT}""", c.reason())
 expect_equal("eslint gets no rule overrides", f"--stdin --stdin-filename {c.project}/a.ts -f json", c.args("eslint"))
 
 c = Case("dedupe")
@@ -986,15 +991,33 @@ for _ in range(19):
     c.hook(c.prompt("hello"))
 expect_equal("an unrelated prompt says nothing", "", c.stdout)
 c.hook(c.tool("PostToolUse", "Write", "pages.py"))
-expect_contains("inside the window the guidance is not repeated",
-                "[py.comprehension.no-nested-call] warn: code_quality:CQ002 at pages.py:1 (guidance sent earlier)", c.context())
-expect_lacks("and no guideline is announced again", "pstack code quality:", c.context())
+expect_equal("inside the window an old violation gives nothing", "", c.stdout)
 c.hook(c.prompt("hello SECRET-PROMPT-WORD"))
 c.hook(c.tool("PostToolUse", "Write", "pages.py"))
 expect_contains("after 20 prompts the guidance is sent again", f"at pages.py:1\n{NESTED_CALL}", c.context())
 expect_contains("and announced again", announce("py.comprehension.no-nested-call"), c.context())
 stored = [p for p in (WORK / "data").rglob("*") if p.is_file() and b"SECRET-PROMPT-WORD" in p.read_bytes()]
 expect_equal("state never stores prompt text", [], stored)
+
+c = Case("reinject")
+ONE_CALL = "x = [f(g(a)) for a in b]\n"
+c.file("pages.py", ONE_CALL)
+c.hook(c.tool("PostToolUse", "Write", "pages.py"))
+expect_contains("a lint finding gives its guideline, not raw output",
+                f"[py.comprehension.no-nested-call] warn at pages.py:1\n{NESTED_CALL}\n{REPEAT}", c.context())
+expect_lacks("and does not name the detector", "CQ002", c.context())
+c.hook(c.write("pages.py", ONE_CALL + "z = 1\n"))
+c.file("pages.py", ONE_CALL + "z = 1\n")
+c.hook(c.tool("PostToolUse", "Write", "pages.py"))
+expect_lacks("an edit that keeps the old violation gets no guidance again", "no-nested-call", c.stdout)
+c.hook(c.write("pages.py", ONE_CALL + "z = 1\n" + ONE_CALL))
+c.file("pages.py", ONE_CALL + "z = 1\n" + ONE_CALL)
+c.hook(c.tool("PostToolUse", "Write", "pages.py"))
+expect_contains("an edit that repeats the violation gets the guideline again",
+                f"[py.comprehension.no-nested-call] warn at pages.py:1, pages.py:3\n{NESTED_CALL}\n{REPEAT}", c.context())
+expect_contains("and announces it again", announce("py.comprehension.no-nested-call"), c.context())
+c.hook(c.tool("PostToolUse", "Write", "pages.py"))
+expect_equal("a later call without an edit gives nothing", "", c.stdout)
 
 c = Case("keyword")
 c.hook(c.prompt("flatten the lists in parser.py"))
@@ -1248,12 +1271,12 @@ c = Case("codex-update")
 c.file("pages.py", EXPLICIT_LOOP)
 c.hook(c.patch("PreToolUse", UPDATE), harness="codex")
 expect_contains("a Codex update hunk is applied in memory and denied",
-                "[py.comprehension.one-for] block: code_quality:CQ001 at pages.py:7", c.reason())
+                "[py.comprehension.one-for] block at pages.py:7", c.reason())
 expect_contains("and the Codex deny announces the guideline", announce("py.comprehension.one-for"), c.reason())
 c.file("pages.py", PAGES)
 c.hook(c.patch("PostToolUse", UPDATE), harness="codex")
 expect_contains("after a Codex patch the file's findings arrive as warnings",
-                "[py.comprehension.one-for] warn: code_quality:CQ001 at pages.py:2", c.context())
+                "[py.comprehension.one-for] warn at pages.py:2", c.context())
 
 c = Case("codex-no-apply")
 c.file("pages.py", "x = 1\n")
@@ -1273,7 +1296,7 @@ c.hook(c.patch("PreToolUse", """*** Begin Patch
 +    return tuple(p for q in found for p in q)
 *** End Patch"""), harness="codex")
 expect_contains("a Codex hunk matches past trailing whitespace and CRLF",
-                "[py.comprehension.one-for] block: code_quality:CQ001 at pages.py:2", c.reason())
+                "[py.comprehension.one-for] block at pages.py:2", c.reason())
 
 ANCHORED = """*** Begin Patch
 *** Update File: demo.py
@@ -1291,7 +1314,7 @@ expect_contains("a Codex anchor that is not in the file is named, not denied",
 c.file("demo.py", "x = 0\nx = 0\n")
 c.hook(c.patch("PreToolUse", "*** Begin Patch\n*** Update File: demo.py\n@@\n-x = 0\n+x = [a for b in c for a in b]\n"
                              "*** End of File\n*** End Patch"), harness="codex")
-expect_contains("an End of File hunk changes the last match", "code_quality:CQ001 at demo.py:2", c.reason())
+expect_contains("an End of File hunk changes the last match", "[py.comprehension.one-for] block at demo.py:2\n", c.reason())
 
 c.file("demo.py", '"""\n"""')
 c.hook(c.patch("PreToolUse", '*** Begin Patch\n*** Update File: demo.py\n@@\n-"""\n+from os import *\n+"""\n'
@@ -1678,7 +1701,7 @@ c.hook(c.write("flat.py", "x = [a for b in c for a in b]; n = 2\n"))
 expect_equal("a changed line that keeps its old finding is not denied", "", c.decision())
 c.hook(c.write("flat.py", "x = [a for b in c for a in b]; n = 2\ny = [a for b in c for a in b]\n"))
 expect_contains("an edit that raises a rule's count is denied, and names the new line",
-                "code_quality:CQ001 at flat.py:2", c.reason())
+                "flat.py:2\n", c.reason())
 
 c = Case("eslint-project-warns")
 c.file("eslint.config.js", "export default [];\n")
@@ -1686,7 +1709,7 @@ c.hook(c.write("a.ts", "var x = 1\n"), ESLINT_JSON=NO_VAR_ROW.replace('"severity
 expect_equal("a rule the project's eslint config sets to warn does not deny", "", c.decision())
 c.file("a.ts", "var x = 1\n")
 c.hook(c.tool("PostToolUse", "Write", "a.ts"), ESLINT_JSON=NO_VAR_ROW.replace('"severity":2', '"severity":1'))
-expect_contains("and arrives as a warning", "[ts.binding.no-var] warn: eslint:no-var at a.ts:1", c.context())
+expect_contains("and arrives as a warning", "[ts.binding.no-var] warn at a.ts:1", c.context())
 
 c.hook(c.write("b.ts", "var x = 1\n"), ESLINT_JSON='[{"messages":[{"ruleId":"no-var-requires","line":1,"severity":2}]}]')
 expect_equal("an eslint rule id matches exactly, not by prefix", ["", False],
@@ -1768,11 +1791,13 @@ c = Case("check")
 c.file("pages.py", PAGES)
 c.engine("check", "pages.py")
 expect_equal("check exits 1 on a block finding", 1, c.status)
-expect_equal("check prints findings and guidelines, with no announcement", f"""[py.comprehension.one-for] block: code_quality:CQ001 at pages.py:2
+expect_equal("check prints findings and guidelines, with no announcement", f"""[py.comprehension.one-for] block at pages.py:2
 {ONE_FOR}
+{REPEAT}
 
-[py.comprehension.no-nested-call] warn: code_quality:CQ002 at pages.py:2
+[py.comprehension.no-nested-call] warn at pages.py:2
 {NESTED_CALL}
+{REPEAT}
 
 [py.data.dataclass-over-dict] warn
 {DATACLASS}
@@ -1807,13 +1832,12 @@ c.hook(c.write("many.py", "\n".join(MANY)))
 expect_contains("findings past the size cap are counted",
                 "more findings did not fit in this message. Run the check command on many.py to see all of them.",
                 c.reason())
-expect_contains("a denial full of findings still names the detector that did not run",
-                "Notice: mypy has no runner yet, so detectors mypy:X did not run.", c.reason())
+expect_lacks("a detector with no runner is not named to the agent", "mypy", c.reason())
 expect_contains("and still announces the guidelines", announce("py.comprehension.one-for"), c.reason())
 expect_equal("the denial stays inside the size cap", True, len(c.reason()) < 9000)
 c.file("many.py", lines(*MANY))
 c.engine("check", "many.py")
-expect_equal("check shows every finding", 400, c.stdout.count("\n[py.comprehension.one-for] block") + c.stdout.startswith("[py.comprehension.one-for] block"))
+expect_equal("check shows every finding", 400, c.stdout.count("many.py:"))
 long = "n" * 160
 patch = "*** Begin Patch\n*** Update File: many.py\n@@\n-x1 = [a for b in c for a in b]\n+x1 = [a for b in c for a in b]"
 for i in range(1, 50):
@@ -1852,9 +1876,8 @@ guideline("py-comprehension-one-for.md", "x" * 8400, "id: py.comprehension.one-f
           "scope: contextual", "severity: block", "enabled: true", "detectors: code_quality:CQ001")
 c.hook(c.write("pages.py", PAGES))
 expect_contains("a denial whose guideline does not fit still names the rule and line",
-                "[py.comprehension.one-for] block: code_quality:CQ001 at pages.py:2", c.reason())
-expect_contains("a denial keeps the detector-unavailable notice",
-                "Notice: mypy has no runner yet, so detectors mypy:X did not run.", c.reason())
+                "[py.comprehension.one-for] block at pages.py:2", c.reason())
+expect_lacks("a denial does not name a detector with no runner", "mypy", c.reason())
 expect_equal("and stays inside the size cap", True, len(c.reason()) < 9000)
 (FIXTURES / "py-comprehension-one-for.md").write_text(saved)
 (FIXTURES / "py-types-mypy.md").unlink()

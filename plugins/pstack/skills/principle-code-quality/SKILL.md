@@ -4,7 +4,7 @@ description: Load before writing or changing code in any language, and before re
 user-invocable: false
 paths: ["**/*.py", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.cs", "**/*.gd", "**/*.go", "**/*.rs", "**/*.java", "**/*.kt", "**/*.swift", "**/*.c", "**/*.h", "**/*.cpp", "**/*.hpp", "**/*.rb", "**/*.php", "**/*.lua", "**/*.sh", "**/*.ps1"]
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   author: Uraxii
   homepage: https://github.com/Uraxii/dotai
 ---

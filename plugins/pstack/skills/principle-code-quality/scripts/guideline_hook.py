@@ -669,13 +669,18 @@ def codex_event(payload: Payload) -> Neutral | None:
 def hook_output(result: Result, event_name: str) -> Neutral | None:
     """Render a result in the output shape Claude Code and Codex share."""
     if result.deny is not None:
-        return {"hookSpecificOutput": {
+        denied: Neutral = {"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
             "permissionDecisionReason": result.deny,
         }}
+        if result.notice:
+            denied["systemMessage"] = fit_notice(result.notice, MAX_TEXT_CHARS)
+        return denied
     if result.context is None:
-        return None
+        if not result.notice:
+            return None
+        return {"systemMessage": fit_notice(result.notice, MAX_TEXT_CHARS)}
     output: Neutral = {"hookSpecificOutput": {
         "hookEventName": event_name, "additionalContext": result.context,
     }}
