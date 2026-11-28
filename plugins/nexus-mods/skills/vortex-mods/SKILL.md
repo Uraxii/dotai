@@ -56,12 +56,14 @@ metadata:
 
 ## Enable, disable, or remove a mod
 
-1. Open **Mods** in Vortex. Use the filter in the **Mod Name** column
+1. If the user names a profile, open **Profiles** in Vortex. Switch to that
+   profile if necessary. Check that Vortex shows it as the active profile.
+2. Open **Mods** in Vortex. Use the filter in the **Mod Name** column
    to find the mod.
-2. Select **Enabled** or **Disabled** to change its state. Use **Remove**
+3. Select **Enabled** or **Disabled** to change its state. Use **Remove**
    only with the user's approval. This action removes the staged copy.
-3. If Vortex does not deploy automatically, deploy the approved change.
-4. Check the result.
+4. If Vortex does not deploy automatically, deploy the approved change.
+5. Check the result.
 
 ## Use the Vortex window
 
