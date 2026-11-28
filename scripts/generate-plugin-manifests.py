@@ -229,7 +229,7 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "mpocock",
-        "version": "1.4.0",
+        "version": "1.4.1",
         "hooks": ["claude", "codex"],
         "description": (
             "Matt Pocock's handoff and wayfinder skills: compact a "
@@ -275,7 +275,7 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "codebase-memory",
-        "version": "2.3.0",
+        "version": "2.3.1",
         "hooks": ["claude", "copilot"],
         "agents": ["claude", "copilot"],
         "mcp_servers": {
@@ -366,7 +366,7 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "steer",
-        "version": "1.4.2",
+        "version": "1.4.3",
         "hooks": ["claude", "codex", "copilot", "devin"],
         "copilot_hook_path": "hooks/copilot-hooks.json",
         "devin_manifest": {
@@ -391,7 +391,7 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "shunt",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "marketplace_version": True,
         "hooks": ["claude", "codex", "copilot", "devin"],
         "copilot_hook_path": "hooks/copilot-hooks.json",
@@ -417,7 +417,7 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "personal-instructions",
-        "version": "1.0.9",
+        "version": "1.0.10",
         "hooks": ["claude", "codex", "copilot"],
         "copilot_hook_path": "hooks/copilot-hooks.json",
         "devin_manifest": {
