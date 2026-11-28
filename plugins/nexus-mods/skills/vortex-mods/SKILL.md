@@ -67,8 +67,11 @@ that state unless the user asks to change it.
    profile if necessary. Check that Vortex shows it as the active profile.
 2. Open **Mods** in Vortex. Use the filter in the **Mod Name** column
    to find the mod.
-3. Select **Enabled** or **Disabled** to change its state. Use **Remove**
-   only with the user's approval. This action removes the staged copy.
+3. Select **Enabled** or **Disabled** to change its state. If the user asks
+   to remove the mod from one profile, select **Disabled** in that profile.
+   **Remove** removes the staged copy for the game and affects all profiles.
+   Explain this effect to the user. Use **Remove** only if the user approves
+   removal from all profiles.
 4. If Vortex does not deploy automatically, deploy the approved change.
 5. Check the result.
 
