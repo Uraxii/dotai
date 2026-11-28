@@ -80,8 +80,10 @@ metadata:
 ## Check the result
 
 Run [get-vortex-mod-state.ps1](scripts/get-vortex-mod-state.ps1) with the
-Nexus Mods game domain and a name pattern. For example, pass
-`-Game <gameDomain> -Name '*<mod name>*'`.
+Vortex game ID and a name pattern. Use the game folder name in the Vortex
+staging path as the ID. This ID can differ from the Nexus Mods domain.
+For Skyrim Special Edition, use `-Game skyrimse -Name '*<mod name>*'`.
+The Nexus Mods domain for that game is `skyrimspecialedition`.
 
 The script looks in the default Vortex downloads and staging folders.
 It reports archives, staged copies, and staging-name matches in deployment

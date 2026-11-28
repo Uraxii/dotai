@@ -23,9 +23,15 @@ function Get-OccurrenceCount([string]$Text, [string]$Needle) {
     $count
 }
 
-"Game: $Game   Pattern: $Name"
-"Downloads: $downloadsDir $(if (-not (Test-Path -LiteralPath $downloadsDir)) { '(missing)' })"
-"Staging:   $stagingDir $(if (-not (Test-Path -LiteralPath $stagingDir)) { '(missing)' })"
+$hasDownloads = Test-Path -LiteralPath $downloadsDir -PathType Container
+$hasStaging = Test-Path -LiteralPath $stagingDir -PathType Container
+"Vortex game ID: $Game   Pattern: $Name"
+"Downloads: $downloadsDir $(if (-not $hasDownloads) { '(missing)' })"
+"Staging:   $stagingDir $(if (-not $hasStaging) { '(missing)' })"
+if (-not $hasDownloads -and -not $hasStaging) {
+    "No default Vortex folders for '$Game'. Check the Vortex game ID and folder paths in Vortex."
+    exit 1
+}
 
 $allArchives = Get-ChildrenSafe $downloadsDir -File
 $allStaging = Get-ChildrenSafe $stagingDir -Directory

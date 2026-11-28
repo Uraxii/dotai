@@ -18,7 +18,7 @@ printf '%s\n' '{"files":[{"source":"Example-Mod","relPath":"example.txt"}]}' >"$
 printf '\x81\xa6source\xabExample-Mod' >"$staging/vortex.deployment.msgpack"
 
 run_state() {
-  pwsh -NoProfile -NonInteractive -File "$scripts/get-vortex-mod-state.ps1" -Game testgame -Name "$1"
+  pwsh -NoProfile -NonInteractive -File "$scripts/get-vortex-mod-state.ps1" -Game "${2:-testgame}" -Name "$1"
 }
 
 expect_output() {
@@ -41,6 +41,11 @@ status=0
 output=$(run_state 'Missing-*') || status=$?
 test "$status" -eq 1
 expect_output "$output" "No mod matching 'Missing-*'"
+
+status=0
+output=$(run_state 'Example-*' 'test-game-domain') || status=$?
+test "$status" -eq 1
+expect_output "$output" "No default Vortex folders for 'test-game-domain'."
 
 status=0
 output=$(pwsh -NoProfile -NonInteractive -File "$scripts/focus-window.ps1" -ProcessName 'dotai-test-no-such-process' 2>&1) || status=$?
