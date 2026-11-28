@@ -298,4 +298,5 @@ label: `**Reply:**`, `**Reply**:`, `- Reply:`, `## Reply`, `> **Reply:**`.
   report." has no limit. "At least once" and "all at once" are not limits. A
   count is a number, a number word up to ten, or a `<placeholder>`.
 - WARN: a playbook has more than 10 numbered steps.
+  The shape check accepts both `1.` and `1)` as numbered list markers.
 - WARN: the shape is not `playbook` or `router`.

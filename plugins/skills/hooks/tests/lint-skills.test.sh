@@ -214,6 +214,15 @@ expect_contains "a playbook over 10 steps warns" "playbook has 11 steps, over 10
 dir=$(shaped playbook "$playbook"$'\n'"$(printf '%s. Step.\n' $(seq 3 10))")
 run_hook "$shape" "$dir"
 expect_equal "a playbook of 10 steps adds nothing" "0 " "$STATUS $STDOUT"
+paren_steps=$(printf '%s) Step.\n' $(seq 1 10))
+dir=$(shaped playbook "$paren_steps"$'\n11) Reply: result.\n\nDone when the tests pass.')
+run_hook "$shape" "$dir"
+expect_equal "parenthesized steps count and a parenthesized Reply label is valid" "0
+WARN  references/p.md: playbook has 11 steps, over 10" "$STATUS
+$(grep -E '^(FAIL|WARN)' <<<"$STDOUT")"
+dir=$(shaped playbook $'1) Retry until the test passes.\n2) Retry at most 2 times.\n\nDone when the test passes.\n\nReply: result.')
+run_hook "$shape" "$dir"
+expect_contains "parenthesized steps are separate when checking loop limits" "WARN  references/p.md: line 5 has a loop with no limit" "$STDOUT"
 
 router=$'- Use for "fix": read [fix](fix.md).\n- Use for "ship": read `references/ship.md`.\n\nDefault: ask which one.'
 dir=$(shaped router "$router")
@@ -232,6 +241,13 @@ printf '# Fix\n' >"$dir/references/fix.md"
 printf '\nSee [the notes](gone.md) for background.\n\n- Run `scripts/gone.sh` first.\n' >>"$dir/references/p.md"
 run_hook "$shape" "$dir"
 expect_equal "a paragraph link and a non-.md list target are not routes" "0 " "$STATUS $STDOUT"
+
+dir=$(shaped router $'1) Use for "fix": read [fix](fix.md).\n2) Use for "ship": read [ship](ship.md).\n\n3) Default: ask which one.')
+printf '# Fix\n' >"$dir/references/fix.md"
+run_hook "$shape" "$dir"
+expect_equal "parenthesized routes check the correct line and allow a parenthesized Default label" "1
+FAIL  references/p.md: line 6 routes to ship.md, which does not exist" "$STATUS
+$(grep -E '^(FAIL|WARN)' <<<"$STDOUT")"
 
 dir=$(shaped router "$router"$'\n\n- Update `CHANGELOG.md`. Write a route as `[name](name.md)`.\n- "two": read [two](my%20file.md).')
 printf '# Ref\n' >"$dir/references/fix.md"

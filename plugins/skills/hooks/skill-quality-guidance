@@ -45,7 +45,7 @@ fields=$(LC_ALL=C JSON_MODE= HARNESS=$harness awk -f "$hooks_dir/hook-json.awk" 
   IFS= read -r paths
   edit_text=$(cat)
 } <<<"$fields"
-[ "$harness" = codex ] && paths=$(sed -nE 's/^\*\*\* (Add File|Update File|Move to): (.*)$/\2/p' <<<"$edit_text")
+[ "$harness" = codex ] && paths=$(sed -nE 's/^\*\*\* (Add File|Update File|Delete File|Move to): (.*)$/\2/p' <<<"$edit_text")
 
 # new_marker NAME DIR: creates the once-per-session marker for NAME and DIR,
 # and fails if it exists. noclobber makes the check and the create one step,
@@ -74,8 +74,26 @@ has_procedure() {
     on' <<<"$edit_text")
   text=$({ [ -f "$1" ] && cat "$1"; printf '%s\n' "$text"; } 2>/dev/null)
   grep -qiE '^\+?[[:space:]]*shape:[[:space:]]*["'\'']?(playbook|router)' <<<"$text" ||
-    [ "$(grep -cE '^\+?[[:space:]]*[0-9]+\.[[:space:]]' <<<"$text")" -ge 3 ] ||
+    [ "$(grep -cE '^\+?[[:space:]]*[0-9]+[.)][[:space:]]' <<<"$text")" -ge 3 ] ||
     [ "$(grep -cE '^\+?[[:space:]]*[-*+][[:space:]].*\.md' <<<"$text")" -ge 3 ]
+}
+
+# Resolve the existing parent physically. Keep a missing suffix for new files
+# and directories, but do not guess what a missing component before .. means.
+resolve_edit_path() {
+  local parent=${1%/*} suffix=/${1##*/} resolved logical
+  while ! resolved=$(CDPATH= cd -P -- "${parent:-/}" 2>/dev/null && pwd -P); do
+    case "${parent##*/}" in '' | . | ..) return 1 ;; esac
+    [ ! -e "$parent" ] && [ ! -L "$parent" ] || return 1
+    suffix=/${parent##*/}$suffix
+    case "$parent" in */*) parent=${parent%/*} ;; *) return 1 ;; esac
+  done
+  physical_edit=${resolved%/}$suffix
+  [ ! -L "$physical_edit" ] || return 1
+  logical=$(CDPATH= cd -L -- "${parent:-/}" 2>/dev/null && pwd -L)
+  # Keep the name of a linked skill only if both paths reach the same parent.
+  [ "$logical" -ef "$resolved" ] && resolved=$logical
+  path=${resolved%/}$suffix
 }
 
 # Skill directories this edit touches: all of them for the lint, the ones
@@ -90,8 +108,8 @@ while IFS= read -r path; do
   case "$path" in /* | [A-Za-z]:[/\\]*) ;; *) path="${cwd:-.}/$path" ;; esac
   path=${path//\\//}
   case "$path" in *.md) ;; *) continue ;; esac
-  # A .. segment can leave the skill directory that the path names.
-  case "/$path/" in */../*) continue ;; esac
+  physical_edit=
+  case "/$path/" in */../*) resolve_edit_path "$path" || continue ;; esac
   # The outermost skills/NAME directory that holds a SKILL.md, or the one
   # whose SKILL.md this edit creates.
   dir=
@@ -101,7 +119,16 @@ while IFS= read -r path; do
     { [ -f "$rest/SKILL.md" ] || [ "$path" = "$rest/SKILL.md" ]; } && dir=$rest
   done
   [ -n "$dir" ] || continue
-  [[ " ${all_dirs[*]} " == *" $dir "* ]] || all_dirs+=("$dir")
+  if [ -n "$physical_edit" ] && [ -d "$dir" ]; then
+    physical_dir=$(CDPATH= cd -P -- "$dir" 2>/dev/null && pwd -P) || continue
+    [[ "$physical_edit" == "${physical_dir%/}/"* ]] || continue
+  fi
+  # Lint the nearest skill, including a nested skill outside a skills/ folder.
+  lint_dir=${path%/*}
+  while [ "$lint_dir" != "$dir" ] && [ ! -f "$lint_dir/SKILL.md" ]; do
+    lint_dir=${lint_dir%/*}
+  done
+  [[ " ${all_dirs[*]} " == *" $lint_dir "* ]] || all_dirs+=("$lint_dir")
   if [[ " ${dirs[*]} " != *" $dir "* ]] && new_marker "" "$dir"; then dirs+=("$dir"); fi
   if [[ " ${pointer_dirs[*]} " != *" $dir "* ]] && has_procedure "$path" "$raw" &&
     new_marker pointer- "$dir"; then

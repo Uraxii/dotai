@@ -22,7 +22,7 @@ shape_of() {
 # optional bold, with a colon inside or outside the bold. A label with no
 # colon must end its line.
 has_label() {
-  grep -qiE "^[[:space:]]*(>[[:space:]]*)*(([-*+]|[0-9]+\.)[[:space:]]+|#{1,6}[[:space:]]+)?(\*\*|__)?($1)(\*\*|__)?(:|[[:space:]]*$)"
+  grep -qiE "^[[:space:]]*(>[[:space:]]*)*(([-*+]|[0-9]+[.)])[[:space:]]+|#{1,6}[[:space:]]+)?(\*\*|__)?($1)(\*\*|__)?(:|[[:space:]]*$)"
 }
 
 # LINE<TAB>TEXT for each list item or paragraph of FILE, with its wrapped
@@ -32,7 +32,7 @@ items() {
     function flush() { if (text != "") print start "\t" text; text = "" }
     { body = $0; sub(/^[^\t]*\t/, "", body) }
     body ~ /^[ \t]*$/ || body ~ /^[ \t]*#/ { flush(); next }
-    text == "" || body ~ /^[ \t]*([-*+]|[0-9]+\.)[ \t]/ { flush(); start = $0; sub(/\t.*/, "", start); text = body; next }
+    text == "" || body ~ /^[ \t]*([-*+]|[0-9]+[.)])[ \t]/ { flush(); start = $0; sub(/\t.*/, "", start); text = body; next }
     { sub(/^[ \t]+/, "", body); text = text " " body }
     END { flush() }'
 }
@@ -49,6 +49,7 @@ limit="$limit|(^|[^a-z])(once|twice)([[:space:]]+(more|again))?[[:space:]]*([.,;
 # test, and run it until it passes", "poll until step 4 succeeds"); a WARN that
 # fires on gates and holds is worse. Upgrade if real playbooks hide loops so.
 not_loop_until="(^|[^a-z])(do not|don't|don’t|never|must not)[^a-z].*until([^a-z]|$)|until (step|steps) $count"
+list_item='^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]'
 
 # until_loop: true when a clause of the text on standard input has an "until"
 # that is a loop. Clauses end at a semicolon or the end of a sentence; a dot
@@ -89,7 +90,7 @@ for file in "${files[@]}"; do
       tr '\n' ' ' <<<"$text" | sed -E 's/\*\*|__//g' |
         grep -qiE "(^|[^a-z])($stop_words)[[:space:]]+(when|if|once|after)([^a-z]|$)" ||
         warn "$file" "playbook has no stop predicate" "add 'Done when <check>.'"
-      steps=$(grep -cE '^[0-9]+\.[[:space:]]' <<<"$text")
+      steps=$(grep -cE '^[0-9]+[.)][[:space:]]' <<<"$text")
       [ "$steps" -le 10 ] || warn "$file" "playbook has $steps steps, over 10" "split it, or move detail to a reference"
       while IFS=$'\t' read -r line body; do
         body=$(sed -E 's/"[^"]*"//g' <<<"$body") # quoted user words are not steps
@@ -104,7 +105,7 @@ for file in "${files[@]}"; do
       has_label 'default( route)?' <<<"$text" ||
         fail "$file" "router has no Default label" "add 'Default: <route for a request that matches no route>.'"
       while IFS=$'\t' read -r line body; do
-        [[ "$body" =~ ^[[:space:]]*([-*+]|[0-9]+\.)[[:space:]] ]] || continue
+        [[ "$body" =~ $list_item ]] || continue
         while IFS= read -r target; do
           [ -n "$(resolve "$file" "$target")" ] ||
             fail "$file" "line $line routes to $target, which does not exist" "fix the path, or add the procedure file"
