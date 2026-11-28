@@ -102,12 +102,12 @@ links, orphan references, playbook shape.
 ## Procedure smells
 
 Read `references/playbook-building-blocks.md` when skill holds numbered steps
-or routes, and nearest template when writing new one. Reference has chooser
-(regular skill or router), route-line rules, blocks to name in each step, and
-compose procedure. Playbook templates: `examples/build-and-verify.md`,
-`examples/diagnose-loop.md`, `examples/ordered-irreversible.md`,
-`examples/read-only-answer.md`, `examples/run-to-predicate.md`. Router
-template: `examples/router-entry.md`.
+or routes, and nearest template when writing new playbook or router.
+Reference has chooser (regular skill or router), route-line rules, blocks to
+name in each step, and compose procedure. Playbook templates:
+`examples/build-and-verify.md`, `examples/diagnose-loop.md`,
+`examples/ordered-irreversible.md`, `examples/read-only-answer.md`,
+`examples/run-to-predicate.md`. Router template: `examples/router-entry.md`.
 - No stop predicate. Unbounded loop. Gate without runnable check.
 - Compound branch: and/or in one condition. Step without expected state.
 - Critical item late: move it first. Oversize playbook: over 10 steps, split.

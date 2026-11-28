@@ -254,7 +254,7 @@ use the copy as the baseline in step 8. The Anthropic skill authoring guide
 uses the same trigger test and paired test.
 
 If you skip a step, for example because a user asked for the skill, record
-"skip: <step>, <reason>". Put each skip in the reply.
+"skip: <step>, <reason>". Put each skip in the reply. Do not skip step 9.
 
 Done when a person approves the playbook.
 
@@ -269,9 +269,9 @@ that fell from 18,282 tokens to 122 after a full rewrite.
 ## The shape check
 
 `scripts/checks/playbook-shape.sh` checks each file whose frontmatter has
-`shape: playbook` or `shape: router`, in any letter case. The frontmatter opens on line 1 and
-closes with `---`. In a `SKILL.md`, the line goes under `metadata:`. Text in
-code fences does not count.
+`shape: playbook` or `shape: router`. The value can be in any letter case.
+The frontmatter opens on line 1 and closes with `---`. In a `SKILL.md`, the
+line goes under `metadata:`. Text in code fences does not count.
 
 A label is a word at the start of a line. A blockquote marker, a list marker,
 a heading marker, and bold can come before it. The colon can be inside or
@@ -290,8 +290,11 @@ label: `**Reply:**`, `**Reply**:`, `- Reply:`, `## Reply`, `> **Reply:**`.
   trying. An `until` is a hold, not a loop, when do not, don't, never, or
   must not comes before it in the same clause. `until step <N>` is also a
   hold. A limit is at most, no more than, up to, max, or maximum before a
-  count, or a count before times, rounds, tries, or attempts. Once and twice
-  are also limits, but "at least once" and "all at once" are not. A count is
-  a number, a number word up to ten, or a `<placeholder>`.
+  count, or a count before times, rounds, tries, or attempts. Once or twice
+  is also a limit at the end of a clause, that is, before `.`, `,`, `;`, `:`,
+  `)`, or the end of the item. More or again can come after it. "Retry
+  once." has a limit. "Retry once and report." has no limit. "At least once"
+  and "all at once" are not limits. A count is a number, a number word up to
+  ten, or a `<placeholder>`.
 - WARN: a playbook has more than 10 numbered steps.
 - WARN: the shape is not `playbook` or `router`.
