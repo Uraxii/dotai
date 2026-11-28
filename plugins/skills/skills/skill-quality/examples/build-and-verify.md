@@ -15,9 +15,9 @@ The deliverable is working code for <feature> that passes a real check.
    pass.
 5. Ask a reviewer who did not write the code to check it and the step 4
    result against <criteria>. Expect a list of findings.
-6. If the review has an open finding, go back to step 2. Repeat steps 2 to
-   6 at most 2 times, until the review has no open finding. After that,
-   escalate with the findings.
+6. If the review has an open finding, go back to step 2. Otherwise, stop.
+   Repeat steps 2 to 6 at most 2 times, until the review has no open
+   finding. After that, escalate with the findings.
 
 Done when the review has no open finding.
 

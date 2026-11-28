@@ -241,7 +241,7 @@ baseline with no skill.
    queries. Half must trigger and half must not. Make the negative queries
    near misses. Use 60% of the queries to tune and 40% to test. Tune at most
    5 rounds, until the test score stops rising. Select the wording by the
-   test score.
+   test score. Expect a test score for the selected wording.
 8. Run a paired test: the same prompts with the playbook and without it.
    Give each assertion a descriptive name, and make each one objective. Flag
    each assertion that passes in both runs, because it does not measure the
@@ -249,14 +249,17 @@ baseline with no skill.
 9. Pause before release. Show the step 7 and step 8 results. Ask a person to
    approve the playbook.
 
-Done when a person approves the playbook.
-
-**Reply:** the step 1 failure, the test score, the paired test result, and
-who approved.
-
 To update a skill that exists, keep its name. Copy the old version first, and
 use the copy as the baseline in step 8. The Anthropic skill authoring guide
 uses the same trigger test and paired test.
+
+If you skip a step, for example because a user asked for the skill, record
+"skip: <step>, <reason>". Put each skip in the reply.
+
+Done when a person approves the playbook.
+
+**Reply:** the step 1 failure, the test score, the paired test result, who
+approved, and each skipped step with its reason.
 
 ## Update a playbook
 
@@ -266,14 +269,14 @@ that fell from 18,282 tokens to 122 after a full rewrite.
 ## The shape check
 
 `scripts/checks/playbook-shape.sh` checks each file whose frontmatter has
-`shape: playbook` or `shape: router`. The frontmatter opens on line 1 and
+`shape: playbook` or `shape: router`, in any letter case. The frontmatter opens on line 1 and
 closes with `---`. In a `SKILL.md`, the line goes under `metadata:`. Text in
 code fences does not count.
 
-A label is a word at the start of a line. A list marker, a heading marker,
-and bold can come before it. The colon can be inside or outside the bold, or
-the label can end its line. Each of these is a Reply label: `**Reply:**`,
-`**Reply**:`, `- Reply:`, `## Reply`.
+A label is a word at the start of a line. A blockquote marker, a list marker,
+a heading marker, and bold can come before it. The colon can be inside or
+outside the bold, or the label can end its line. Each of these is a Reply
+label: `**Reply:**`, `**Reply**:`, `- Reply:`, `## Reply`, `> **Reply:**`.
 
 - FAIL: a playbook has no `Reply` label.
 - FAIL: a router has no `Default` label.
@@ -284,8 +287,11 @@ the label can end its line. Each of these is a Reply label: `**Reply:**`,
   ends, followed by when, if, once, or after.
 - WARN: a list item or paragraph has a loop word and no limit. The loop
   words are repeat, retry, retries, loop, iterate, until, go back, and keep
-  trying. A limit is at most, no more than, up to, max, or maximum before a
-  count, or a count before times, rounds, tries, or attempts. A count is a
-  number, a number word up to ten, or a `<placeholder>`.
+  trying. An `until` is a hold, not a loop, when do not, don't, never, or
+  must not comes before it in the same clause. `until step <N>` is also a
+  hold. A limit is at most, no more than, up to, max, or maximum before a
+  count, or a count before times, rounds, tries, or attempts. Once and twice
+  are also limits, but "at least once" and "all at once" are not. A count is
+  a number, a number word up to ten, or a `<placeholder>`.
 - WARN: a playbook has more than 10 numbered steps.
 - WARN: the shape is not `playbook` or `router`.
