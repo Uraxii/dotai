@@ -180,7 +180,7 @@ while IFS= read -r path; do
   [ -n "$path" ] || continue
   real=$worktree${path#"$copy"}
   [ "$path" = "$PWD" ] && found=1
-  (cd "$path" && grep -rqsE '^monorepo_root *= *true' mise.toml .mise.toml mise .mise .config/mise.toml .config/mise) &&
+  (cd "$path" && grep -rqsE '^[[:space:]]*monorepo_root[[:space:]]*=[[:space:]]*true' mise.toml .mise.toml mise .mise .config/mise.toml .config/mise) &&
     root=$path
   trust_in_copy "$path"
   [ "$status" = trusted ] && continue
