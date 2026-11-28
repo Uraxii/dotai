@@ -1024,6 +1024,13 @@ c.file("clean.py", ONE_CALL)
 c.hook(c.tool("PostToolUse", "Write", "clean.py"))
 expect_contains("a finding the pre-write check did not see gets the guideline again",
                 f"[py.comprehension.no-nested-call] warn at clean.py:1\n{NESTED_CALL}", c.context())
+c.file("star.py", "from os import *\n")
+c.hook(c.tool("PostToolUse", "Write", "star.py"), RUFF_JSON=F403_ROW)
+expect_contains("a ruff finding gives its guideline", "[py.import.no-star] warn at star.py:1", c.context())
+c.hook(c.write("star.py", "from os import *\nz = 1\n"), RUFF_SLEEP="5")
+c.file("star.py", "from os import *\nz = 1\n")
+c.hook(c.tool("PostToolUse", "Write", "star.py"), RUFF_JSON=F403_ROW)
+expect_lacks("a pre-write check that timed out does not resend an old violation", "py.import.no-star", c.stdout)
 
 c = Case("keyword")
 c.hook(c.prompt("flatten the lists in parser.py"))

@@ -509,7 +509,8 @@ class Engine:
             if result.problem and not quiet:
                 self.report_problem(file, tool, result.problem)
             if result.findings is None:
-                failed.add(tool)
+                if result.problem != NO_RUNNER:
+                    failed.add(tool)
                 continue
             for finding in result.findings:
                 owner = guideline_for(finding, file.guidelines)
@@ -524,7 +525,7 @@ class Engine:
         if file is None or change.after is None:
             return
         self.note_language(file.language, file.guidelines)
-        hits, _ = self.scan(file, change.after)
+        hits, unchecked = self.scan(file, change.after)
         old: list[Hit] = []
         failed: set[str] = set()
         if change.before is not None and hits:
@@ -536,10 +537,14 @@ class Engine:
             if source is not None:
                 old, failed = self.scan(source, change.before, quiet=True)
         # With no hits now, any hit after the write is new, such as one
-        # that a lint setting this edit also changes turns on.
-        self.state.baseline[file.rel] = dict(Counter(
-            hit.guideline.id for hit in old
-        ))
+        # that a lint setting this edit also changes turns on. A detector
+        # that did not run leaves the counts unknown.
+        if unchecked or failed:
+            self.state.baseline.pop(file.rel, None)
+        else:
+            self.state.baseline[file.rel] = dict(Counter(
+                hit.guideline.id for hit in old
+            ))
         fresh = new_hits(hits, old)
         blocking = [
             hit for hit in fresh
