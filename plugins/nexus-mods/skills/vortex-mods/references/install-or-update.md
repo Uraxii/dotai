@@ -27,7 +27,10 @@ A download alone does not count.
    Ask again if the file differs from the request or lacks a tag for the
    installed game version. Ask again if Nexus Mods shows a warning such as
    **Some suspicious files**. Stop if you do not have the necessary approval.
-4. **Set the expected state.** Start Vortex. If the user names a profile,
+4. **Set the expected state.** Start Vortex. If a different game is active,
+   check that neither game is running before you switch. Check that Vortex
+   shows the requested game as active before you check the profile.
+   If the user names a profile,
    open **Profiles**. Before you switch, run the
    [checks before a change](../SKILL.md#before-a-change). Switch if necessary.
    Check that the named profile is active before you continue.
