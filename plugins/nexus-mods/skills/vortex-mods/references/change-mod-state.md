@@ -23,9 +23,11 @@ A selection in Vortex alone does not count.
    **Remove** removes the staged copy for the game and affects all profiles.
    Explain this effect. Pause before you select **Remove** unless the user
    approved removal from all profiles. Expect the approved state in **Mods**.
-4. **Deploy the change.** If Vortex does not deploy automatically, deploy
-   the approved change. Expect no deployment error. If Vortex reports an
-   error, stop and report the current state.
+4. **Deploy the change.** If Vortex does not deploy automatically, check
+   for other pending changes first. A manual deploy applies all pending
+   changes for the game. If there are other changes, tell the user which
+   ones and get approval before you deploy. Expect no deployment error.
+   If Vortex reports an error, stop and report the current state.
 5. **Check the result.** Use [Check the result](../SKILL.md#check-the-result)
    to check the staged copy and deployment.
 
