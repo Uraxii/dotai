@@ -1,0 +1,9 @@
+{
+  "name": "nexus-mods",
+  "version": "1.0.0",
+  "description": "Manage Nexus Mods with Vortex on Windows.",
+  "author": {
+    "name": "Uraxii",
+    "url": "https://github.com/Uraxii"
+  }
+}

@@ -365,6 +365,21 @@ PLUGINS: list[dict[str, object]] = [
         ],
     },
     {
+        "name": "nexus-mods",
+        "description": "Manage Nexus Mods with Vortex on Windows.",
+        "short": "Manage mods with Vortex.",
+        "long": (
+            "Find compatible files on Nexus Mods. Use Vortex to install, "
+            "update, enable, disable, or remove mods. Check downloads, "
+            "staging, and deployment after each change."
+        ),
+        "keywords": ["nexus-mods", "vortex", "gaming"],
+        "prompts": [
+            "Install this Nexus Mods file with Vortex.",
+            "Check if Vortex deployed this mod.",
+        ],
+    },
+    {
         "name": "steer",
         "version": "1.4.3",
         "hooks": ["claude", "codex", "copilot", "devin"],
