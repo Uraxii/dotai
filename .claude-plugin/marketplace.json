@@ -82,6 +82,11 @@
       "description": "Install ANR FG frame generation into PC games through OptiScaler, with GPU spoofing and per-game recipes."
     },
     {
+      "name": "nexus-mods",
+      "source": "./plugins/nexus-mods",
+      "description": "Manage Nexus Mods with Vortex on Windows."
+    },
+    {
       "name": "steer",
       "source": "./plugins/steer",
       "description": "Harness hooks that steer agent behaviour, independent of any skill."
