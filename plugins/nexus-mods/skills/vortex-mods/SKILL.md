@@ -72,6 +72,10 @@ game folder or mod type folders if the staging folder does not contain them.
 | Disabled (including removal from one profile) | The staged copy still exists. No deployed files in the active profile come from that copy. |
 | Removed from all profiles | The staged copy does not exist. No deployed files come from that copy. The archive can remain. |
 
+For an update, also check that the old copy no longer supplies any deployed
+files. If the update replaced the copy in place, check the deployed files
+against the new version.
+
 A missing manifest or a script result of **not found** does not prove removal.
 If you cannot check the actual locations or files, report deployment as unknown.
 
