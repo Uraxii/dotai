@@ -10,7 +10,10 @@ To change the file version, see [Install or update a mod](install-or-update.md).
 The result is the requested mod state in Vortex and the game files.
 A selection in Vortex alone does not count.
 
-1. **Check the profile.** Run the [checks before a change](../SKILL.md#before-a-change).
+1. **Check the game and profile.** Run the
+   [checks before a change](../SKILL.md#before-a-change). If Vortex manages
+   a different game, check that neither game is running before you switch.
+   Check that the requested game is active in Vortex.
    If the user names a profile, open **Profiles** in Vortex. Switch to that
    profile if necessary. Expect the named profile to be active.
 2. **Find the mod.** Open **Mods** in Vortex. Use the filter in the **Mod Name**
