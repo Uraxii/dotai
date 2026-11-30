@@ -482,6 +482,30 @@ PLUGINS: list[dict[str, object]] = [
             "Add an integration test suite to the mise tasks.",
         ],
     },
+    {
+        "name": "playwright",
+        "version": "1.0.0",
+        "description": (
+            "Automate browsers with playwright-cli, set up story-gallery "
+            "component testing, and inspect Playwright trace files."
+        ),
+        "short": "Browser automation, component testing, and trace inspection with Playwright.",
+        "long": (
+            "Ships Microsoft's official Playwright agent skills from "
+            "microsoft/playwright under Apache-2.0: playwright-cli drives "
+            "browser sessions, snapshots, mocking, tracing, and video "
+            "recording from the command line; playwright-component-testing "
+            "scaffolds React or Vue story galleries driven by the built-in "
+            "mount fixture; and playwright-trace inspects trace .zip archives "
+            "without opening a browser."
+        ),
+        "keywords": ["playwright", "browser-automation", "testing", "traces"],
+        "prompts": [
+            "Open this URL in playwright-cli and inspect the page.",
+            "Set up Playwright component testing with a story gallery.",
+            "Inspect this Playwright trace.zip file for failed actions.",
+        ],
+    },
 ]
 
 
