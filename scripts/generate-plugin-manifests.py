@@ -253,7 +253,7 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "skills",
-        "version": "1.4.0",
+        "version": "1.5.0",
         "hooks": ["claude", "codex", "copilot"],
         "description": (
             "Review and author SKILL.md files, finding and repairing the "
