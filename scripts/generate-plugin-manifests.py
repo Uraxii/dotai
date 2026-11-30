@@ -484,7 +484,13 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "playwright",
-        "version": "1.0.0",
+        "version": "1.1.0",
+        "devin_manifest": {
+            "description": (
+                "Automate browsers with playwright-cli, set up story-gallery "
+                "component testing, and inspect Playwright trace files."
+            ),
+        },
         "description": (
             "Automate browsers with playwright-cli, set up story-gallery "
             "component testing, and inspect Playwright trace files."
