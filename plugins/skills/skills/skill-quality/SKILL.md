@@ -5,7 +5,7 @@ description: >-
   smells and focused repairs. Use when writing, changing, or reviewing a skill.
 compatibility: The lint scripts need bash.
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   author: Uraxii
   homepage: https://github.com/Uraxii/dotai
 ---
@@ -67,7 +67,10 @@ links, orphan references, playbook shape.
   `references/<topic>.md` when Y." README link does not route a reference.
 - **Duplicated reference.** Same detail in `SKILL.md` and reference. Keep one.
 - **Inline-only reference.** Every run must read reference. Move its text into
-  `SKILL.md`.
+  `SKILL.md`. Put a decision that controls which reference to load in
+  `SKILL.md`, before the load instruction.
+- **Non-actionable context.** Omit sources, history, and rationale unless they
+  help the agent make a decision and the user has explicitly approved them.
 - **Confusing skill description.** Missing what, when, or discovery keywords.
   Add missing part.
 
@@ -101,16 +104,37 @@ links, orphan references, playbook shape.
 
 ## Procedure smells
 
-Read `references/playbook-building-blocks.md` when skill holds numbered steps
-or routes, and nearest template when writing new playbook or router.
-Reference has chooser (regular skill or router), route-line rules, blocks to
-name in each step, and compose procedure. Playbook templates:
+### Regular skill or router
+
+Start with a regular skill. Count the procedures the proposed router would
+cover, including procedures from sibling skills. Keep a regular skill when
+there are one to three procedures, a request usually needs several procedures,
+or every run needs all the text. These rules take precedence even if the
+skill listing drops descriptions.
+
+Otherwise, choose a router when each request needs only one procedure, each
+procedure can run on its own, and at least one of these conditions applies:
+
+- The skill you are writing or reviewing has four or more procedures.
+- Ten or more sibling skills share a topic and their descriptions overlap.
+- The skill listing omits descriptions that agents need to select a procedure.
+
+Keep the router only if at least 80% of held-out queries reach the correct
+route, including the default route.
+
+### What to read
+
+When writing or reviewing playbook steps, read
+`references/playbook-building-blocks.md`. After you choose a router, read
+`references/router-rules.md` for route lines. When writing a new playbook or
+router, follow [Compose a playbook](references/playbook-building-blocks.md#compose-a-playbook)
+and use the nearest template. Playbook templates:
 `examples/build-and-verify.md`, `examples/diagnose-loop.md`,
 `examples/ordered-irreversible.md`, `examples/read-only-answer.md`,
 `examples/run-to-predicate.md`. Router template: `examples/router-entry.md`.
 - No stop predicate. Unbounded loop. Gate without runnable check.
 - Compound branch: and/or in one condition. Step without expected state.
-- Critical item late: move it first. Oversize playbook: over 10 steps, split.
+- Critical item late: move it first.
 - Unvalidated agent-written playbook: no baseline, no paired test. Add both.
 - Overlapping routes: add "not X, see Y". No default route: add one.
 
