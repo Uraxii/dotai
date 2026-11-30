@@ -5,7 +5,7 @@ description: >-
   smells and focused repairs. Use when writing, changing, or reviewing a skill.
 compatibility: The lint scripts need bash.
 metadata:
-  version: 1.2.0
+  version: 1.3.0
   author: Uraxii
   homepage: https://github.com/Uraxii/dotai
 ---
@@ -15,6 +15,10 @@ metadata:
 Use when authoring, changing, or reviewing `SKILL.md` or its reference files.
 Find smell. Make smallest repair. Smell = heuristic, never excuse to add
 needless ceremony.
+
+## Create a skill
+
+When creating a skill, use `references/skill-frontmatter-template.md`.
 
 ## Verify
 
