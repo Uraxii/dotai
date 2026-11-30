@@ -164,8 +164,9 @@ Use a block only when the procedure needs it.
    FAIL.
 7. Write about 20 queries. For a description, use equal numbers of triggers
    and near misses. For a router, cover each route and include near misses
-   for the default. Set aside 40% for the final test. Use only the other 60%
-   to tune and select wording. Tune at most 5 rounds, until the score on
+   for the default. Set aside 40% for the final test. For a router, put at
+   least one query for each route and the default in that 40%. Use only the
+   other 60% to tune and select wording. Tune at most 5 rounds, until the score on
    that set stops rising. Check the selected wording once on the held-out
    set. Expect a held-out score.
 8. Run a paired test: the same prompts with the playbook and without it.
