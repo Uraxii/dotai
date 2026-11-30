@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks each file whose closed frontmatter has `shape: playbook` or
 # `shape: router`, at the top level or under `metadata:`. Other files are
-# skipped. references/playbook-building-blocks.md states the same rules.
+# skipped.
 # - playbook: fails with no Reply label. Warns with no stop predicate, on a
 #   loop with no limit, and on more than 10 top-level numbered steps.
 # - router: fails with no Default label, and on a list item that links to a
