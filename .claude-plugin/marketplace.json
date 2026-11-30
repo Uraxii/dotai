@@ -106,6 +106,11 @@
       "name": "mise",
       "source": "./plugins/mise",
       "description": "Set up and change mise in a repository: tools, environment values, tasks, the lockfile, test runs, and CI."
+    },
+    {
+      "name": "playwright",
+      "source": "./plugins/playwright",
+      "description": "Automate browsers with playwright-cli, set up story-gallery component testing, and inspect Playwright trace files."
     }
   ]
 }
