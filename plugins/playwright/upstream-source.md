@@ -13,4 +13,4 @@ Includes all three user-facing skills listed in upstream's `packages/playwright-
 - `playwright-trace`
 
 The skill bodies, references, and templates are upstream's, unedited.
-dotai adds `compatibility`, `license`, and `metadata` (`version`, `author`, `homepage`, `source`) to each `SKILL.md` frontmatter and generates the harness manifests and READMEs.
+dotai adds `compatibility`, `license`, and `metadata` (`version`, `author`, `homepage`, `source`) to each `SKILL.md` frontmatter, narrows `playwright-cli`'s `allowed-tools` so `npx playwright test` is not preapproved on untrusted checkouts, and generates the harness manifests and READMEs.

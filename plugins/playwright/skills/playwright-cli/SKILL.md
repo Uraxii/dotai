@@ -1,7 +1,7 @@
 ---
 name: playwright-cli
 description: Automate browser interactions, test web pages and work with Playwright tests.
-allowed-tools: Bash(playwright-cli:*) Bash(npx playwright:*) Bash(npx --no-install playwright:*)
+allowed-tools: Bash(playwright-cli:*) Bash(npx playwright cli:*) Bash(npx --no-install playwright --version)
 compatibility: Needs playwright-cli (npm install -g @playwright/cli@latest) or Playwright 1.59+ via npx playwright cli.
 license: Apache-2.0
 metadata:
