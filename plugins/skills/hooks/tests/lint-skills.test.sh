@@ -26,6 +26,14 @@ run_hook "$lint" "$dir"
 expect_equal "a clean skill exits 0" 0 "$STATUS"
 expect_contains "a clean skill has no warnings" "0 failed, 0 warnings" "$STDOUT"
 
+dir=$(skill skill-name "$good" "# Skill name")
+template="$PLUGIN_ROOT_DIR/skills/skill-quality/references/skill-frontmatter-template.md"
+awk '/^```yaml$/ { yaml=1; next } yaml && /^```$/ { exit } yaml' "$template" >"$dir/SKILL.md"
+run_hook "$lint" "$dir"
+expect_equal "the frontmatter template passes lint" 0 "$STATUS"
+expect_contains "the frontmatter template has no lint warnings" "0 failed, 0 warnings" "$STDOUT"
+expect_equal "the template leaves the license unset" "" "$(grep '^license:' "$dir/SKILL.md")"
+
 dir=$(skill orphan "$good" "Read [the index](references/README.md).")
 printf '[guide](guide.md)\n' >"$dir/references/README.md"
 printf '# Guide\n' >"$dir/references/guide.md"

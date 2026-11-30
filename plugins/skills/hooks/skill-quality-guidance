@@ -9,7 +9,7 @@
 # - copilot: postToolUse on edit|create, path in toolArgs.path. Copilot's
 #   preToolUse cannot add context, so the guidance follows the first edit.
 # The guidance is added once per session for each skill directory. When the
-# edit holds numbered steps or routes, one pointer to the playbook reference
+# edit holds numbered steps or routes, one pointer to the procedure guidance
 # is added, also once per session for each skill directory.
 #
 # --lint also runs the lint on each skill directory after the edit and adds
@@ -23,6 +23,7 @@ hooks_dir=${BASH_SOURCE[0]%[/\\]*}
 skill_md="$hooks_dir/../skills/skill-quality/SKILL.md"
 lint="$hooks_dir/../skills/skill-quality/scripts/lint-skills.sh"
 blocks="$hooks_dir/../skills/skill-quality/references/playbook-building-blocks.md"
+router="$hooks_dir/../skills/skill-quality/references/router-rules.md"
 
 # Standard input as a quoted JSON string, cut to 32,000 bytes.
 quote() {
@@ -156,10 +157,12 @@ The verification script is $(cd "${lint%/*}" && pwd)/lint-skills.sh. Run it on e
   done
 fi
 
-if [ "${#pointer_dirs[@]}" -gt 0 ] && [ -f "$blocks" ]; then
+if [ "${#pointer_dirs[@]}" -gt 0 ] && [ -f "$blocks" ] && [ -f "$router" ]; then
   context="${context:+$context
 
-}This edit holds numbered steps or routes. Read $(cd "${blocks%/*}" && pwd)/${blocks##*/} for the chooser, the building blocks, and the templates."
+}This edit holds numbered steps or routes. Use the chooser in the skill-quality guidance first.
+When writing or reviewing playbook steps, read $(cd "${blocks%/*}" && pwd)/${blocks##*/}.
+After you choose a router, read $(cd "${router%/*}" && pwd)/${router##*/}."
 fi
 
 if [ -n "$run_lint" ]; then
