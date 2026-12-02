@@ -4,7 +4,7 @@ description: >-
   Reviews or authors SKILL.md, skill reference files, and bundled scripts for
   actionable skill smells and focused repairs. Use when writing, changing, or
   reviewing a skill.
-compatibility: The lint scripts need bash.
+compatibility: Requires bash 3.2+ for the lint scripts.
 metadata:
   version: 1.4.0
   author: Uraxii
@@ -59,7 +59,8 @@ script or CLI in a skill.
 - **Unstructured or unbounded output.** Free-form or unlimited output. Print
   fixed line format or JSON. Cap size. Say what was cut.
 - **Undeclared dependency.** Script needs runtime or tool that
-  `compatibility` does not name. Name it.
+  `compatibility` does not name with minimum version. Name each, for example
+  "Requires Python 3.12+".
 - **Unsafe rerun.** Second run breaks or duplicates state change. Make script
   idempotent. Add `--dry-run`.
 - **Script restated in prose.** Prose repeats script logic. Keep command,

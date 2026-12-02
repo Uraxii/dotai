@@ -8,7 +8,7 @@ Ships in the [`skills`](../../README.md) plugin of [Uraxii/dotai](https://github
 
 ## Requirements
 
-The lint scripts need bash.
+Requires bash 3.2+ for the lint scripts.
 
 ## Install
 

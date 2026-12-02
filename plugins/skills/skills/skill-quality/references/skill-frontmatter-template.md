@@ -14,7 +14,7 @@ name: skill-name
 description: >-
   Performs the task. Use when the user asks for the task.
 # license: "<license name or bundled license file>" # Use when the user selects a license.
-# compatibility: "<environment requirements>" # Use when the skill needs a specific environment, tool, or access.
+# compatibility: "Requires <runtime> <min version>+ and <tool> <min version>+." # Use when the skill needs a runtime, tool, or access. Name each runtime and tool with its minimum version, for example "Requires Python 3.12+".
 # user-invocable: false # Use when users should not be able to invoke the skill directly in Claude Code.
 # disable-model-invocation: true # Use when Claude Code must not invoke the skill on its own.
 # paths: ["**/*.ext"] # Use when matching file globs should activate the skill.
