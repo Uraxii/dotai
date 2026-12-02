@@ -295,8 +295,8 @@ expect_equal "a file with no steps adds no pointer" "" "$(context | grep -F 'hol
 run_hook "$hook" --harness claude <<<"$(input claude s-late "$skill_e/references/steps.md")"
 expect_contains "a later edit with steps adds the pointer" "holds numbered steps or routes" "$(context)"
 expect_contains "the pointer asks the agent to choose first" "Use the chooser in the skill-quality guidance first." "$(context)"
-expect_contains "the playbook reference is conditional on working on steps" "/references/playbook-building-blocks.md when you write or review playbook steps." "$(context)"
-expect_contains "the router rules are conditional on choosing a router" "/references/router-rules.md after you choose a router." "$(context)"
+expect_equal "the playbook reference sentence starts with Read and is conditional on working on steps" 1 "$(context | grep -cE '^Read /.*/references/playbook-building-blocks\.md when you write or review playbook steps\.$')"
+expect_equal "the router rules sentence starts with Read and is conditional on choosing a router" 1 "$(context | grep -cE '^Read /.*/references/router-rules\.md after you choose a router\.$')"
 expect_contains "the pointer names the router reference" "/references/router-rules.md" "$(context)"
 expect_equal "the later pointer comes without the guidance" "" "$(context | grep -F '## Under-specified guidance')"
 

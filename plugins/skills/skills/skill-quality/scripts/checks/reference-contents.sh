@@ -2,7 +2,7 @@
 # Warns when a reference has more than 100 lines and no table of
 # contents near the top.
 
-. "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib.sh" "$@"
 
 for ref in "${refs[@]}"; do
   lines=$(wc -l <"$ref" | tr -d " ")

@@ -372,6 +372,22 @@ run_hook "$shape" "$dir"
 expect_equal ".git, node_modules and a nested skill are not checked" "WARN  inner-b/x.md: line 8 has a loop with no limit
 WARN  inner-b/x.md: line 9 has a loop with no limit" "$(grep -E '^(FAIL|WARN)' <<<"$STDOUT")"
 
+run_hook "$lint" --help
+expect_equal "--help prints the usage line to stdout and exits 0" "0 usage: lint-skills.sh SKILL_DIR" "$STATUS $(printf %s "$STDOUT")"
+run_hook "$lint"
+expect_equal "a missing skill directory exits 2 with no stdout" "2 " "$STATUS $STDOUT"
+expect_contains "a missing skill directory prints the usage line to stderr" "usage: lint-skills.sh SKILL_DIR" "$STDERR"
+
+dir=$(skill bare-name "$good" "Read [the guide](references/guide.md) when a widget breaks.")
+printf '# Guide\n' >"$dir/references/guide.md"
+STDOUT=$(cd "${lint%/*}" && bash lint-skills.sh "$dir" 2>&1)
+STATUS=$?
+expect_equal "lint run by bare name from its own directory finds its checks" "0" "$STATUS"
+expect_contains "lint run by bare name reports the skill" "0 failed, 0 warnings" "$STDOUT"
+STDOUT=$(cd "${lint%/*}/checks" && bash name.sh "$dir" 2>&1)
+STATUS=$?
+expect_equal "a check run by bare name from its own directory finds lib.sh" "0 " "$STATUS $STDOUT"
+
 run_hook "$lint" "$PLUGIN_ROOT_DIR/skills/skill-quality"
 expect_equal "skill-quality passes its own verification" 0 "$STATUS"
 

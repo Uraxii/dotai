@@ -2,7 +2,7 @@
 # Fails when the SKILL.md body is over 5,000 words. Warns when it is over
 # 500 lines.
 
-. "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib.sh" "$@"
 
 if [ -f "$skill" ]; then
   words=$(prose "$skill" | cut -f2- | wc -w | tr -d " ")

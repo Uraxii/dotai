@@ -1,5 +1,5 @@
 # Shared by every script in checks/. Source it with the skill directory:
-#   . "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
+#   . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib.sh" "$@"
 # It sets dir, skill (SKILL.md) and refs (the .md files under references/,
 # playbooks/ and examples/). A check reports with fail or warn, then calls
 # finish, which exits 1 if it failed.

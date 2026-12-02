@@ -7,7 +7,7 @@
 # - router: fails with no Default label, and on a list item that links to a
 #   .md file that does not exist.
 
-. "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib.sh" "$@"
 
 shape_of() {
   awk '{ sub(/\r$/, "") } NR == 1 { if (!/^---$/) exit; next } /^---$/ { closed = 1; exit }

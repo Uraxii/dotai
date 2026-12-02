@@ -2,7 +2,7 @@
 # Fails when the name is over 64 characters, uses characters other than
 # a-z, 0-9 and -, or is not the directory name.
 
-. "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib.sh" "$@"
 
 name=$(skill_name)
 if [ -n "$name" ]; then

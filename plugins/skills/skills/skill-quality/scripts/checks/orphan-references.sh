@@ -3,7 +3,7 @@
 # not a README.md, reaches a reference file. License and notice files are
 # for people, not the agent, so nothing has to link them.
 
-. "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib.sh" "$@"
 
 seen=$(reached)
 for ref in "${refs[@]}"; do

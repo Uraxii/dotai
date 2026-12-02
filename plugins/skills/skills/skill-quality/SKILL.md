@@ -23,12 +23,16 @@ When creating a skill, use `references/skill-frontmatter-template.md`.
 
 ## Verify
 
-After each change, run `scripts/lint-skills.sh <skill-dir>`. Done = exit 0.
-Repair each `FAIL`. Repair each `WARN`, or keep it only for a real reason.
+After each change, run `scripts/lint-skills.sh <skill-dir>`. Expect exit 0.
+
+- Exit 0: no `FAIL` line. Repair each `WARN`, or keep it only for a real
+  reason. Done.
+- Exit 1: repair each `FAIL`, then run the script again.
+- Exit 2: if the message is the usage line, correct the command. Otherwise
+  stop and report the error message.
+
 Each check is own script in `scripts/checks/`. Run one alone with
-`scripts/checks/<check>.sh <skill-dir>`. Scripts own: frontmatter, name and
-description length, XML in description, body length, backslash paths, broken
-links, orphan references, playbook shape.
+`scripts/checks/<check>.sh <skill-dir>`.
 
 ## Under-specified guidance
 
@@ -49,22 +53,23 @@ script or CLI in a skill.
 - **Prose doing a script's job.** Prose makes agent parse, count, compare,
   or validate. Move that work to script. Keep judgment in prose.
 - **Unclear execution intent.** Prose names script, but not run or read.
-  Write "Run `scripts/<name>.sh`" to execute, "Read" only to study source.
+  Use the reference's run form.
 - **Unlisted script.** No file names script or when to run it. Add route,
   or delete script.
 - **Interactive script.** Script waits for prompt. Take input from
-  arguments, flags, or stdin.
-- **Opaque failure.** Failure gives no cause or fix. Print what failed and
-  next action to stderr. Exit nonzero.
+  arguments, flags, stdin, or the environment.
+- **Opaque failure.** Failure gives no cause or fix. Print cause and fix.
+  Exit nonzero.
 - **Unstructured or unbounded output.** Free-form or unlimited output. Print
   fixed line format or JSON. Cap size. Say what was cut.
 - **Undeclared dependency.** Script needs runtime or tool that
-  `compatibility` does not name with minimum version. Name each, for example
-  "Requires Python 3.12+".
+  `compatibility` does not name with minimum version. Name each runtime and
+  each non-POSIX tool with its minimum version, for example "Requires Python
+  3.12+". POSIX utilities, such as awk, grep, and sed, are exempt.
 - **Unsafe rerun.** Second run breaks or duplicates state change. Make script
   idempotent. Add `--dry-run`.
-- **Script restated in prose.** Prose repeats script logic. Keep command,
-  expected result, and route per exit code. Cut rest.
+- **Script restated in prose.** Prose repeats script logic. Cut it. Keep the
+  run form.
 
 ## Over-prescribed guidance
 
@@ -132,9 +137,7 @@ script or CLI in a skill.
 - **Non-imperative instructions.** Steps describe instead of command. Use
   imperative form.
 
-## Procedure smells
-
-### Regular skill or router
+## Regular skill or router
 
 Start with a regular skill. Count the procedures the proposed router would
 cover, including procedures from sibling skills. Keep a regular skill when

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Warns on lines in SKILL.md or a reference that may hold a fact that decays.
 
-. "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib.sh" "$@"
 
 for file in "$skill" "${refs[@]}"; do
   [ -f "$file" ] || continue

@@ -5,8 +5,10 @@
 # Usage: lint-skills.sh SKILL_DIR
 # To run one check: checks/NAME.sh SKILL_DIR
 
-[ -d "${1:-}" ] || { echo "usage: lint-skills.sh SKILL_DIR" >&2; exit 2; }
-checks="${BASH_SOURCE[0]%/*}/checks"
+usage="usage: lint-skills.sh SKILL_DIR"
+[ "${1:-}" = --help ] && { echo "$usage"; exit 0; }
+[ -d "${1:-}" ] || { echo "$usage" >&2; exit 2; }
+checks="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/checks"
 status=0
 output=
 for check in "$checks"/*.sh; do

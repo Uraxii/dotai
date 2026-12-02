@@ -2,7 +2,7 @@
 # Warns when a reference is more than one link from SKILL.md, because
 # agents may read a nested reference only in part.
 
-. "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib.sh" "$@"
 
 seen=$(reached)
 for ref in "${refs[@]}"; do

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Fails when SKILL.md, its name, or its description is missing.
 
-. "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib.sh" "$@"
 
 if [ ! -f "$skill" ]; then
   fail "$skill" "SKILL.md is missing" "add SKILL.md with name and description frontmatter"
