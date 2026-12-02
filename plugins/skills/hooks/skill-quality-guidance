@@ -161,8 +161,8 @@ if [ "${#pointer_dirs[@]}" -gt 0 ] && [ -f "$blocks" ] && [ -f "$router" ]; then
   context="${context:+$context
 
 }This edit holds numbered steps or routes. Use the chooser in the skill-quality guidance first.
-When writing or reviewing playbook steps, read $(cd "${blocks%/*}" && pwd)/${blocks##*/}.
-After you choose a router, read $(cd "${router%/*}" && pwd)/${router##*/}."
+Read $(cd "${blocks%/*}" && pwd)/${blocks##*/} when you write or review playbook steps.
+Read $(cd "${router%/*}" && pwd)/${router##*/} after you choose a router."
 fi
 
 if [ -n "$run_lint" ]; then

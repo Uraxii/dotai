@@ -5,7 +5,7 @@ description: >-
   smells and focused repairs. Use when writing, changing, or reviewing a skill.
 compatibility: The lint scripts need bash.
 metadata:
-  version: 1.3.0
+  version: 1.4.0
   author: Uraxii
   homepage: https://github.com/Uraxii/dotai
 ---
@@ -126,21 +126,33 @@ procedure can run on its own, and at least one of these conditions applies:
 Keep the router only if at least 80% of held-out queries reach the correct
 route, including the default route.
 
-### What to read
+## Write a playbook or router
 
-When writing or reviewing playbook steps, read
-`references/playbook-building-blocks.md`. After you choose a router, read
-`references/router-rules.md` for route lines. When writing a new playbook or
-router, follow [Compose a playbook](references/playbook-building-blocks.md#compose-a-playbook)
-and use the nearest template. Playbook templates:
-`examples/build-and-verify.md`, `examples/diagnose-loop.md`,
-`examples/ordered-irreversible.md`, `examples/read-only-answer.md`,
-`examples/run-to-predicate.md`. Router template: `examples/router-entry.md`.
-- No stop predicate. Unbounded loop. Gate without runnable check.
-- Compound branch: and/or in one condition. Step without expected state.
-- Critical item late: move it first.
-- Unvalidated agent-written playbook: no baseline, no paired test. Add both.
-- Overlapping routes: add "not X, see Y". No default route: add one.
+Read `references/playbook-building-blocks.md` when you write or review
+playbook steps. Read `references/router-rules.md` after you choose a router.
+Follow [Compose a playbook](references/playbook-building-blocks.md#compose-a-playbook)
+when you write a new playbook or router. Start from the template for the task:
+
+- New behavior: `examples/build-and-verify.md`.
+- Defect: `examples/diagnose-loop.md`.
+- Irreversible steps: `examples/ordered-irreversible.md`.
+- Question: `examples/read-only-answer.md`.
+- Long run to a condition: `examples/run-to-predicate.md`.
+- Router: `examples/router-entry.md`.
+
+### Playbook and router smells
+
+- **No stop predicate.** Unbounded loop, or gate with no runnable check. Add
+  limit or check.
+- **Compound branch.** One condition joins two tests with "and" or "or".
+  Give each test its own branch.
+- **Step without expected state.** Step names no state to check. Add it.
+- **Critical item late.** Critical step or warning comes late. Move it first.
+- **Unvalidated agent-written playbook.** No baseline, no paired test. Add
+  both.
+- **Overlapping routes.** Two routes match one request. Add "not X, see Y".
+- **No default route.** Request that matches no route has nowhere to go. Add
+  default route.
 
 ## Unstructured output
 
