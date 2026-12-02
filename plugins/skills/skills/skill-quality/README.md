@@ -2,7 +2,7 @@
 
 # skill-quality
 
-Reviews or authors SKILL.md and skill reference files for actionable skill smells and focused repairs. Use when writing, changing, or reviewing a skill.
+Reviews or authors SKILL.md, skill reference files, and bundled scripts for actionable skill smells and focused repairs. Use when writing, changing, or reviewing a skill.
 
 Ships in the [`skills`](../../README.md) plugin of [Uraxii/dotai](https://github.com/Uraxii/dotai). The agent reads [SKILL.md](SKILL.md); this file is for people.
 

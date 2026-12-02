@@ -8,7 +8,7 @@ Reads a SKILL.md against a list of known smells, such as a description that neve
 
 | Skill | What it does |
 |---|---|
-| [`skill-quality`](skills/skill-quality/README.md) | Reviews or authors SKILL.md and skill reference files for actionable skill smells and focused repairs. Use when writing, changing, or reviewing a skill. |
+| [`skill-quality`](skills/skill-quality/README.md) | Reviews or authors SKILL.md, skill reference files, and bundled scripts for actionable skill smells and focused repairs. Use when writing, changing, or reviewing a skill. |
 
 ## Hooks
 

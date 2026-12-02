@@ -1,8 +1,9 @@
 ---
 name: skill-quality
 description: >-
-  Reviews or authors SKILL.md and skill reference files for actionable skill
-  smells and focused repairs. Use when writing, changing, or reviewing a skill.
+  Reviews or authors SKILL.md, skill reference files, and bundled scripts for
+  actionable skill smells and focused repairs. Use when writing, changing, or
+  reviewing a skill.
 compatibility: The lint scripts need bash.
 metadata:
   version: 1.4.0
@@ -35,10 +36,34 @@ links, orphan references, playbook shape.
   changes work.
 - **Option buffet.** Many tools, no default. Pick default. Name alternative's
   trigger.
+- **Missing decision tree.** Material branch, no chooser. Add short rule there.
+
+## Script and tool smells
+
+Read `references/scripts-and-tools.md` when you add, change, or review a
+script or CLI in a skill.
+
 - **Missing utility script.** Repeated deterministic work belongs in script.
   Add only when repeat or verification earns it. Each test run writes same
   helper code? Move it to script.
-- **Missing decision tree.** Material branch, no chooser. Add short rule there.
+- **Prose doing a script's job.** Prose makes agent parse, count, compare,
+  or validate. Move that work to script. Keep judgment in prose.
+- **Unclear execution intent.** Prose names script, but not run or read.
+  Write "Run `scripts/<name>.sh`" to execute, "Read" only to study source.
+- **Unlisted script.** No file names script or when to run it. Add route,
+  or delete script.
+- **Interactive script.** Script waits for prompt. Take input from
+  arguments, flags, or stdin.
+- **Opaque failure.** Failure gives no cause or fix. Print what failed and
+  next action to stderr. Exit nonzero.
+- **Unstructured or unbounded output.** Free-form or unlimited output. Print
+  fixed line format or JSON. Cap size. Say what was cut.
+- **Undeclared dependency.** Script needs runtime or tool that
+  `compatibility` does not name. Name it.
+- **Unsafe rerun.** Second run breaks or duplicates state change. Make script
+  idempotent. Add `--dry-run`.
+- **Script restated in prose.** Prose repeats script logic. Keep command,
+  expected result, and route per exit code. Cut rest.
 
 ## Over-prescribed guidance
 
