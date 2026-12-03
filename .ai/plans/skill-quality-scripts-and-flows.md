@@ -499,7 +499,11 @@ agent cannot read.
   against flow code that reads the environment, and do not fix leaks that
   need hostile flow code or a secret value that equals flow text (a field
   name, option label, or step id). The round 2 review of `a155ed0` raised
-  only such findings, so they are closed as out of scope.
+  only such findings, so they are closed as out of scope. Four hardening
+  rules from the review rounds are removed for the same reason: the
+  validator no longer bans `KeyboardInterrupt`, payload dict keys are not
+  redacted (string values only), a short secret value is not refused, and
+  `--run` takes any run id.
 - 2026-12-02: The plan is committed to the feature branch (`git add -f`),
   so that it survives a container reset.
 

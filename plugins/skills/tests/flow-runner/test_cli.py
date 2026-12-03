@@ -1,7 +1,6 @@
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -381,16 +380,6 @@ class SkillRoot(CliCase):
                       f"`flow next --run {busy}` goes back to it\n", err)
 
 
-class RunIds(CliCase):
-    def test_a_run_id_that_leaves_the_runs_directory_is_refused(self):
-        self.start()
-        shutil.copytree(self.run_dir(), self.cwd / "elsewhere")
-        code, out, err = self.flow("vars", "--run", "../../elsewhere")
-        self.assertEqual((code, out, err), (2, "", (
-            "FAIL  `../../elsewhere` is not a run id\n"
-            "      fix: pass the name of a directory in .flow/runs\n")))
-
-
 TORN = '{"t":"entry","seq":1,"pa'
 WHOLE = '{"t":"intent","path":"criticals","at":"2026-12-03T10:00:00+00:00"}\n'
 
@@ -464,8 +453,6 @@ if sys.argv[1] in ("big", "big-value"):
     print(json.dumps("x" * 2_000_000))
 if sys.argv[1] == "straddle":
     print("a" * 100 + os.environ["FLOW_TEST_KEY"] + "b" * 3980)
-if sys.argv[1] == "key":
-    print(json.dumps({os.environ["FLOW_TEST_KEY"]: 1}))
 if sys.argv[1] == "wait" and not os.path.exists("started"):
     open("started", "w").close()
     time.sleep(60)
@@ -507,14 +494,6 @@ class SecretsAndBounds(CliCase):
         once = json.dumps(secret)[1:-1]
         for form in (secret, once, json.dumps(once)[1:-1], "w\\\\\\\\"):
             self.assertNotIn(form, stored + shown)
-
-    def test_a_very_short_secret_is_refused_before_a_run_starts(self):
-        self.env["FLOW_TEST_KEY"] = "true"
-        self.assertEqual(self.flow("start", "probe"), (2, "", (
-            "FAIL  the secret FLOW_TEST_KEY has 4 characters; a value that short cannot be "
-            "redacted without damage to other text\n"
-            "      fix: give FLOW_TEST_KEY a value of 8 or more characters\n")))
-        self.assertFalse((self.cwd / ".flow").exists())
 
     def test_a_huge_output_line_is_cut_in_the_journal(self):
         self.assertEqual(self.flow("start", "probe", "--set", "name=big")[0], 0)
@@ -582,13 +561,6 @@ class SecretsAndBounds(CliCase):
             "FAILED probe", "Reason: typed: stdout has 2000003 characters; a step value may "
             "have 100000 at most"])
         self.assertLess((self.run_dir() / "journal.jsonl").stat().st_size, 20_000)
-
-    def test_a_secret_that_is_a_key_in_json_output_is_redacted(self):
-        self.env["FLOW_TEST_KEY"] = LONG_SECRET
-        self.assertEqual(self.flow("start", "probe", "--set", "name=key")[0], 0)
-        self.assertEqual(self.result()["json"], {REDACTED: 1})
-        self.assertNotIn(LONG_SECRET, self.kept())
-        self.assertEqual(self.flow("next")[:2], (0, 'DONE probe\n{"text": ""}\n'))
 
     def test_ctrl_c_prints_no_traceback_and_the_run_can_go_on(self):
         named = ["--skill", str(self.skill), "start", "probe", "--set", "name=wait"]

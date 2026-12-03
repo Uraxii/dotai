@@ -280,13 +280,14 @@ def redactor(secrets: Mapping[str, str]) -> typing.Callable[[str], str]:
 
 
 def redacted(value: JsonValue, clean: typing.Callable[[str], str]) -> JsonValue:
-    """A copy of a payload JSON value with `clean` applied to each string and
-    each key. Only for values that enter a run, never for a journal record:
-    its ids must stay whole."""
+    """A copy of a payload JSON value with `clean` applied to each string value.
+    Keys stay as they are, so a payload keeps its shape whatever the secret
+    is. Only for values that enter a run, never for a journal record: its
+    ids must stay whole."""
     if isinstance(value, str):
         return clean(value)
     if isinstance(value, dict):
-        return {clean(key): redacted(item, clean) for key, item in value.items()}
+        return {key: redacted(item, clean) for key, item in value.items()}
     if isinstance(value, list):
         return [redacted(item, clean) for item in value]
     return value

@@ -39,8 +39,6 @@ Redact = Callable[[str], str]
 DONE = StepPath("$done")
 FAILED = StepPath("$failed")
 _ATTEMPT = re.compile(r"attempt-\d+")
-_RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")   # one directory name; never `..` or a path
-MIN_SECRET_CHARS = 8
 
 
 def step_name(path: str) -> str:
@@ -235,16 +233,8 @@ def flow_root() -> Path:
 
 
 def secret_filter(names: list[str]) -> Redact:
-    """Redaction for the values of the named environment variables. A very
-    short value is refused: it would also match ordinary words in the output."""
-    values = {name: os.environ.get(name, "") for name in names}
-    for name, value in values.items():
-        if 0 < len(value) < MIN_SECRET_CHARS:
-            raise RunError(
-                f"the secret {name} has {len(value)} characters; a value that short cannot "
-                "be redacted without damage to other text",
-                f"give {name} a value of {MIN_SECRET_CHARS} or more characters")
-    return codec.redactor(values)
+    """Redaction for the values of the named environment variables."""
+    return codec.redactor({name: os.environ.get(name, "") for name in names})
 
 
 def create_run(header: Header, root: Path) -> Run:
@@ -269,9 +259,6 @@ def _read_header(run_id: str | None, root: Path) -> tuple[Path, Header]:
         if not current.exists():
             raise RunError(f"no run in {root}", "start one with `flow start <flow-id>`")
         run_id = current.read_text(encoding="utf-8").strip()
-    if not _RUN_ID.fullmatch(run_id):
-        raise RunError(f"`{run_id}` is not a run id",
-                       "pass the name of a directory in .flow/runs")
     run_dir = root / "runs" / run_id
     state = run_dir / "state.json"
     if not state.exists():
