@@ -6,8 +6,8 @@
 # one per line. A path that holds a newline is left out.
 #
 # MODE=header reads a handoff file and prints its title, then its
-# next_session_name, each on one line of at most 120 characters, or
-# "(missing)" when the value is missing or empty.
+# next_session_name, each on one line of at most 120 characters. A missing
+# value prints as an empty line.
 
 BEGIN {
   if (ENVIRON["MODE"] == "payload") {
@@ -86,9 +86,12 @@ function yaml_scalar(raw) {
   return raw
 }
 
-# The value as the reply shows it: control characters become one space, and
-# the text is cut to 120 characters on a character boundary.
+# The value as the reply shows it: each byte that is not part of valid UTF-8
+# becomes ?, U+2028, U+2029 and control characters become one space, and the
+# text is cut to 120 characters on a character boundary.
 function shown(value,    i, count) {
+  value = valid_utf8(value)
+  gsub(/\342\200[\250\251]/, " ", value)
   gsub(/[\001-\037\177]+/, " ", value)
   gsub(/^ +| +$/, "", value)
   count = 0
@@ -98,5 +101,25 @@ function shown(value,    i, count) {
       break
     }
   }
-  return value == "" ? "(missing)" : value
+  return value
+}
+
+# The text with each byte outside a valid UTF-8 sequence replaced by ?. Byte
+# classes keep it correct under LC_ALL=C.
+function valid_utf8(text,    char, out) {
+  char = "[\001-\177]|[\302-\337][\200-\277]|\340[\240-\277][\200-\277]" \
+    "|[\341-\354\356\357][\200-\277][\200-\277]|\355[\200-\237][\200-\277]" \
+    "|\360[\220-\277][\200-\277][\200-\277]|[\361-\363][\200-\277][\200-\277][\200-\277]" \
+    "|\364[\200-\217][\200-\277][\200-\277]"
+  out = ""
+  while (text != "") {
+    if (match(text, "^(" char ")+")) {
+      out = out substr(text, 1, RLENGTH)
+      text = substr(text, RLENGTH + 1)
+    } else {
+      out = out "?"
+      text = substr(text, 2)
+    }
+  }
+  return out
 }

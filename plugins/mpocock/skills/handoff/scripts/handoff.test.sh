@@ -53,6 +53,30 @@ expect_equal "a fresh file has the do-not-edit notice" 1 "$(grep -cxF -- "$notic
 capture "$handoff" check "$path"
 expect_equal "check passes a fresh file" "0:" "$STATUS:$STDOUT"
 
+path=$(cd "$repo/sub" && "$handoff" create --title "Relative dir" --next-session n --dir .handoffs)
+expect_equal "a relative --dir resolves against the git root" "$repo/.handoffs" "${path%/*}"
+
+remotes="$WORK/remotes"
+for case in 'scp_token|user:tok@host.com:o/r.git|"host.com:o/r.git"' \
+  'scp_user|git@git.example.org:o/r.git|"git.example.org:o/r.git"' \
+  'ssh_url|ssh://git:pw@host.com/o/r.git|"ssh://host.com/o/r.git"' \
+  'abs_path|/home/alice/repo|""' \
+  'file_url|file:///home/alice/repo|""' \
+  'win_path|C:\Users\alice\repo|""' \
+  'win_slash|C:/Users/alice/repo|""' \
+  'rel_path|../x|""'; do
+  IFS='|' read -r title url expected <<<"$case"
+  git -C "$repo" remote set-url origin "$url"
+  made=$(cd "$repo" && "$handoff" create --title "$title" --next-session n --dir "$remotes")
+  expect_equal "repository for $url" "$expected" "$(header_line repository "$made")"
+done
+git -C "$repo" remote set-url origin https://user:token@example.com/o/r.git
+
+touch "$WORK/a-file"
+capture "$handoff" create --title x --next-session n --dir "$WORK/a-file"
+expect_equal "a --dir that is a file is refused" "1:handoff: error: $WORK/a-file: not a directory" \
+  "$STATUS:${STDERR%$'\n'}"
+
 # Every second the next run could land in is already taken.
 taken="$WORK/taken"
 mkdir "$taken"

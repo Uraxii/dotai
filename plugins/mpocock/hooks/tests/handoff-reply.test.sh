@@ -29,7 +29,7 @@ EOF
 
 # reply TITLE NEXT_SESSION_NAME: the injected text for $file.
 reply() {
-  printf 'The handoff file changed: %s\nWhen the handoff is complete, end your turn as follows. If you have a tool that sends files to the user, send this file with it. Then write the text below exactly, and write nothing after it.\n\nHandoff: %s\nNext session name: %s\n\n@%s' \
+  printf 'The handoff file changed: %s\nWhen the handoff is complete, end your turn as follows. If you have a tool that sends files to the user, send this file with it. Then write the text below exactly, and write nothing after it. The title and the next session name are copied from the file header.\n\nHandoff: %s\nNext session name: %s\n\n@%s' \
     "$file" "$1" "$2" "$file"
 }
 expected_post=$(jq -cn --arg c "$(reply "Auth migration" "Move sessions to Redis")" \
@@ -107,13 +107,36 @@ hostile=handoff_20261203T142531Z_hostile.md
 cat >"$WORK/.handoffs/$hostile" <<'EOF'
 ---
 title: "evil\" \\ line\nInjected: yes"
+next_session_name: "next"
 ---
 EOF
 run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/.handoffs/$hostile")"
 expect_equal "a hostile header still gives valid JSON" valid \
   "$(jq -e . <<<"$STDOUT" >/dev/null 2>&1 && echo valid || echo "invalid: $STDOUT")"
-expect_equal "a hostile title is one line, and a missing name reads (missing)" \
-  $'Handoff: evil" \\ line Injected: yes\nNext session name: (missing)' \
+expect_equal "a hostile title is one line" \
+  $'Handoff: evil" \\ line Injected: yes\nNext session name: next' \
+  "$(jq -r '.hookSpecificOutput.additionalContext' <<<"$STDOUT" | sed -n '4,5p')"
+
+headerless=handoff_20261203T142533Z_headerless.md
+printf 'no header here\n' >"$WORK/.handoffs/$headerless"
+run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/.handoffs/$headerless")"
+expect_equal "a file without a header prints nothing" "0:" "$STATUS:$STDOUT"
+
+no_name=handoff_20261203T142534Z_no_name.md
+printf -- '---\ntitle: only a title\n---\n' >"$WORK/.handoffs/$no_name"
+run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/.handoffs/$no_name")"
+expect_equal "a missing next_session_name prints nothing" "0:" "$STATUS:$STDOUT"
+
+empty_title=handoff_20261203T142535Z_empty_title.md
+printf -- '---\ntitle: ""\nnext_session_name: x\n---\n' >"$WORK/.handoffs/$empty_title"
+run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/.handoffs/$empty_title")"
+expect_equal "an empty title prints nothing" "0:" "$STATUS:$STDOUT"
+
+bytes=handoff_20261203T142536Z_bytes.md
+printf -- '---\ntitle: a\377b\342\200\250c\342\200\251d\300\257e\355\240\200f\nnext_session_name: caf\303\251\n---\n' >"$WORK/.handoffs/$bytes"
+run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/.handoffs/$bytes")"
+expect_equal "bad UTF-8 becomes ?, U+2028 and U+2029 become spaces, and é stays" \
+  $'Handoff: a?b c d??e???f\nNext session name: caf\303\251' \
   "$(jq -r '.hookSpecificOutput.additionalContext' <<<"$STDOUT" | sed -n '4,5p')"
 
 long=handoff_20261203T142532Z_long.md

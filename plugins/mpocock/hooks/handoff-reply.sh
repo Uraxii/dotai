@@ -50,7 +50,8 @@ while IFS= read -r path; do
   [ -f "$path" ] && file=$path
 done <<<"$paths"
 [ -n "$file" ] || exit 0
-dir=$(CDPATH= cd -- "${file%/*}" 2>/dev/null && pwd) || exit 0
+# Git Bash: pwd -W gives C:/... where pwd gives /c/...; elsewhere -W fails.
+dir=$(CDPATH= cd -- "${file%/*}" 2>/dev/null && { pwd -W 2>/dev/null || pwd; }) || exit 0
 file="${dir%/}/${file##*/}"
 
 header=$(read_with header "$file") || exit 0
@@ -59,7 +60,7 @@ next_session=${header#*$'\n'}
 [ -n "$title" ] && [ -n "$next_session" ] && [ "$title" != "$header" ] || exit 0
 
 context="The handoff file changed: $file
-When the handoff is complete, end your turn as follows. If you have a tool that sends files to the user, send this file with it. Then write the text below exactly, and write nothing after it.
+When the handoff is complete, end your turn as follows. If you have a tool that sends files to the user, send this file with it. Then write the text below exactly, and write nothing after it. The title and the next session name are copied from the file header.
 
 Handoff: $title
 Next session name: $next_session

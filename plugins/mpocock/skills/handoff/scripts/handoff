@@ -74,14 +74,20 @@ def git(cwd: Path, *args: str) -> str:
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
-def strip_credentials(url: str) -> str:
-    """The URL without user info, query, or fragment, which can hold tokens."""
+def public_remote(url: str) -> str:
+    """The remote without user info, query, or fragment, which can hold tokens.
+    Empty for a local path or file:// URL, which would show a machine path."""
     parts = urlsplit(url)
+    if parts.scheme == "file":
+        return ""
     if parts.scheme and parts.netloc:
         host = parts.netloc.rpartition("@")[2]
         return urlunsplit((parts.scheme, host, parts.path, "", ""))
-    scp = re.match(r"^[^@/:]+@([^/:]+:.*)$", url)
-    return scp.group(1) if scp else url
+    # Git reads host:path as scp-like only with a colon before the first slash.
+    before_slash = url.split("/", 1)[0]
+    if ":" not in before_slash or re.match(r"^[A-Za-z]:", url):
+        return ""
+    return url[before_slash.rfind("@") + 1:]
 
 
 def yaml_value(value: str) -> str:
@@ -93,7 +99,7 @@ def git_facts(cwd: Path) -> dict[str, str]:
     if not git(cwd, "rev-parse", "--show-toplevel"):
         return {"repository": "", "branch": "", "commit": ""}
     return {
-        "repository": strip_credentials(git(cwd, "remote", "get-url", "origin")),
+        "repository": public_remote(git(cwd, "remote", "get-url", "origin")),
         "branch": git(cwd, "symbolic-ref", "--short", "-q", "HEAD"),
         "commit": git(cwd, "rev-parse", "--short", "HEAD"),
     }
@@ -103,7 +109,7 @@ def create(args: argparse.Namespace) -> int:
     keys, body, _, _ = read_template()
     cwd = Path.cwd()
     top = git(cwd, "rev-parse", "--show-toplevel")
-    directory = Path(args.dir) if args.dir else Path(top or cwd) / ".handoffs"
+    directory = Path(top or cwd) / (args.dir or ".handoffs")
     now = datetime.now(timezone.utc).replace(microsecond=0)
     values = {
         "title": args.title,
@@ -117,10 +123,14 @@ def create(args: argparse.Namespace) -> int:
             return fail(f"{flag} must not be empty")
     name = f"handoff_{now.strftime('%Y%m%dT%H%M%SZ')}_{friendly_name(clean(args.title))}.md"
     header = "\n".join(f"{key}: {yaml_value(values.get(key, ''))}" for key in keys)
-    path = directory / name
     try:
         directory.mkdir(parents=True, exist_ok=True)
-        path = directory.resolve() / name
+    except FileExistsError:
+        return fail(f"{directory}: not a directory")
+    except OSError as error:
+        return fail(f"cannot create {directory}: {error.strerror}")
+    path = directory.resolve() / name
+    try:
         with path.open("x", encoding="utf-8") as handle:
             handle.write(f"---\n{header}\n---\n{body}\n")
     except FileExistsError:

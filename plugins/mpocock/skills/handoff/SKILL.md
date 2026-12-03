@@ -21,10 +21,10 @@ Write handoffs into the directory the user's or project's instructions name for 
 Paths below are relative to this skill's base directory, which the skill loader prints when it loads this file. Create the file with the script:
 
 ```
-scripts/handoff create --title "<title>" --next-session "<next session name>" --dir <handoffs directory>
+scripts/handoff create --title "<title>" --next-session "<next session name>"
 ```
 
-Add `--previous <path>` when this handoff continues an earlier one. The script prints the absolute path of the new file. It never overwrites a file. The script copies the layout from [references/handoff-template.md](references/handoff-template.md). Read the template only when the script cannot run.
+The script writes to `.handoffs/` at the project root. Add `--dir <directory>` only when the instructions name a different handoffs directory. Add `--previous <path>` when this handoff continues an earlier one. The script prints the absolute path of the new file. It never overwrites a file. The script copies the layout from [references/handoff-template.md](references/handoff-template.md). Read the template only when the script cannot run.
 
 Then fill every section of the file. Replace each placeholder text. Keep the metadata header and the notice below it intact.
 
