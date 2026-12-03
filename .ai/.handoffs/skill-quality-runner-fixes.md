@@ -90,6 +90,19 @@ answer each finding.
   the whole branch (base `origin/develop`). ocr skips Markdown, so a fresh
   agent also hand-reviews the Markdown. Open a PR only when the user asks.
 
+## Suggested skills
+
+- `pstack:poteto-mode`: load first; routes the work.
+- `pstack:principle-fix-root-causes`, `pstack:principle-boundary-discipline`,
+  `pstack:principle-test-behavior-not-implementation`: the fix round.
+- `pstack:tdd`: one failing test per finding before each fix.
+- `open-code-review:delegate-review`: required after the fix round and
+  before merge.
+- `pstack:architect`: Router, Parallel and pmap, before code.
+- `skills:skill-quality`: run its lint after each change; tasks 5 and 6.
+- `pstack:technical-writing`, `asd-ste100:asd-ste100`, `pstack:unslop`:
+  runbook guidance (task 5) and the `runbook-builder` skill (task 7).
+
 ## Binding constraints
 
 - Main thread is Zakia: code and config edits go to a delegate
