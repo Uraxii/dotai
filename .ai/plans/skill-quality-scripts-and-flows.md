@@ -188,7 +188,7 @@ Metadata and options are typed properties on objects, not loose arguments.
     into a type.
   - `Do(doc, context, returns)`: an instruction for the agent. `returns`
     can be `None` (the agent only marks the step done).
-  - `Collect(doc, use, args, returns, forbid, if_empty)`: the agent gets
+  - `Collect(doc, use, args, returns, forbid)`: the agent gets
     data with the named tools only (for example an MCP) and returns it in
     the `returns` type. Each record carries `source_tool`; the runner
     rejects a tool that is not in `use`.
@@ -444,6 +444,30 @@ this helper, not only during hardening.
   "workflow" was rejected because Claude Code already has a Workflow tool.
 - 2026-12-02: The helper skill is `runbook-builder` in
   `plugins/skills/skills/` (user choice; `harden-playbook` rejected).
+- 2026-12-03: Runner design chosen by an architect arena (4 candidates,
+  1 cross-judge). Base: candidate 2 (journal is the only state; two runtime
+  primitives `effect` and `asked`; specs own `card_lines` and `accept`;
+  one codec). Grafts: replay check of the finished run with zero new
+  entries; factual failure card (steps that ran, record dir, next line);
+  write-ahead intent entry before each command, with a stderr notice when
+  a command runs again after a crash; `begin` entry for irreversible steps
+  that fails closed; `replayed` and `executed` counters; `flock` lock.
+  Design files: scratchpad `arena-flow-runner/` (not durable).
+- 2026-12-03: New validator rule (user approved): FAIL on bare `except:`,
+  `except BaseException`, and `return`, `break` or `continue` inside
+  `finally`. They can swallow the runner's suspend signal.
+- 2026-12-03: `Collect.if_empty` is removed (user choice). Empty can be a
+  valid result. The `returns` type says whether empty is allowed, and the
+  flow code decides what to do with it.
+- 2026-12-03: Smaller runner choices: `source_tool` is a field in the
+  answer object, not a `--tool` flag; a failed run exits 2 even when the
+  cause was a used-up fixable retry; the card shows `Path:` and
+  `attempt k of n`, and its answer line names the full path when the path
+  differs from the step id; step ids may not contain `$`, `/` or `#`;
+  `flow start` refuses a flow with validate FAILs; the validator imports the
+  flow in a second phase (flows are trusted code); a second invalid answer
+  raises `InvalidAnswer`, which a `Retry` does not retry; an unknown exit
+  code is FATAL; an uncaught Python error goes to `failed()`.
 - 2026-12-02: The plan is committed to the feature branch (`git add -f`),
   so that it survives a container reset.
 
