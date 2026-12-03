@@ -17,8 +17,8 @@ like programs:
 6. The agent makes as few decisions as possible. It moves through a playbook
    only with a common CLI. The CLI gives it one bounded task at a time, with
    exactly the context, facts and options that the task needs.
-7. A helper skill converts an agentic playbook into a flow, and then makes
-   the flow more deterministic, step by step.
+7. Deferred (user decision, 2026-12-03): a helper skill that converts a
+   playbook into a flow. Build it only after a second real runbook exists.
 8. There are three skill shapes:
    - Simple: `SKILL.md`, maybe references and a few scripts. The agent
      reads it and does the task.
@@ -37,13 +37,10 @@ match the format of the rest of the skill.
 ## Scope and constraints
 
 - Change only `plugins/skills/skills/skill-quality/`, its own hook and tests
-  in `plugins/skills/hooks/`, and the new helper skill (task 7). Do not
-  change other dotai skills.
-- Branch `claude/dotai-skill-quality-docs-mcplih`, based on `develop`. Never
+  in `plugins/skills/hooks/`. Do not change other dotai skills.
+- Branch `claude/nifty-allen-l3xggo`, based on `develop`. Never
   push to `main`. Open a PR only when the user asks.
-- Before each merge, a fresh agent runs an `ocr` review
-  (`/open-code-review:delegate-review --from <base> --to <head>`). Fix or
-  answer each finding. Do not merge if `ocr` cannot run.
+- No `ocr` review for this branch (user decision, 2026-12-03).
 - Bump `metadata.version` in `SKILL.md` from `1.3.0` to `1.4.0`. Do not edit
   `README.md` by hand; `scripts/generate-plugin-manifests.py` generates it.
 
@@ -95,28 +92,15 @@ runner). Then task 4, then tasks 5 and 6, then task 7.
      order, recover, and exit gracefully.
    - `Router`, `parallel` and `pmap`: not in the core. Add only if the user
      asks.
-5. Add runbook guidance next to the router guidance.
-   - Router skills keep their markdown playbooks, `references/router-rules.md`,
-     `references/playbook-building-blocks.md` and `examples/`. Do not
-     replace them.
-   - The "Regular skill or router" section becomes "Simple, router or
-     runbook", with one condition for each shape. Choose a runbook when the
-     steps must happen in a fixed order, when data from one step feeds a
-     later step, or when a run must be repeatable.
+5. Runbook guidance, small. Start only after the user has tried the runner.
    - New frontmatter value `shape: runbook`, next to `shape: router`.
-   - New `references/runbooks.md`: the object model, step kinds, markdown
-     content and Python paths, variables, loops, and the error model
-     (transient = retry; fixable = repair, then rejoin the happy path;
-     fatal = graceful exit).
-   - New runbook template in `examples/`.
-   - "Compose a playbook" stays at 10 steps or fewer.
-6. Lint integration.
-   - It warns when a runbook's vendored runner differs from the master copy
-     (hash compare).
-   - It warns about routing words in a runbook's playbook markdown ("go to
-     step", "skip to", "if ... then go"). Router playbooks keep their
-     routing words, because the agent follows them.
-7. Helper skill `runbook-builder`: convert and harden playbooks (see "Helper skill").
+   - New short `references/runbooks.md`: the step kinds, Markdown content
+     and Python paths, variables, loops, and errors. The test fixture
+     `critical-vulns` is the example; no separate template.
+6. Lint integration: cut (user decision, 2026-12-03). One runbook exists, so
+   a vendored copy cannot drift yet, and routing words in runbook markdown
+   are not a seen problem.
+7. Helper skill `runbook-builder`: deferred (see Objective item 7).
 
 ## Flow-runner design
 
@@ -280,91 +264,13 @@ class CriticalVulns(Flow):
         return self.done(VulnReport(repo=i.repo, app_id=app.app_id, critical=n.count))
 ```
 
-## Helper skill
-
-A new skill that helps people make a playbook more deterministic. It needs
-the runner from task 4.
-
-The maturity ladder:
-
-- Level 0: a simple or router skill. The agent reads the markdown and
-  decides.
-- Level 1: a runbook. Paths are in Python, content is in markdown
-  sections. The agent does `Do`, `Collect` and `Decide` steps.
-- Level 2: a hardened runbook. `Collect` steps that a script can do become
-  `Command` steps. `Decide` steps where the agent always gives the same
-  answer for the same facts become rules.
-
-Procedure (the skill is itself a flow):
-
-1. Inventory. The agent reads the level 0 playbook and lists each step:
-   kind (`Do`, `Collect`, `Decide`, `Command`), data source and tool,
-   value to extract, output type, options for each decision. The user
-   confirms the inventory.
-2. Convert to level 1. Split the markdown into one section per step,
-   content only. Write `flows/*.py` with the paths. Run the flow once.
-3. Harden to level 2, one step at a time:
-   - For each `Collect`, and for each `Do` that only gets data: run the
-     guided data-source walkthrough (below).
-   - For each `Decide`: read the journals of past runs. If the agent gave
-     the same answer for the same facts in N runs, propose a rule. The
-     user approves each rule.
-4. Report the agent steps that remain, and why each one still needs an
-   agent.
-
-### Guided data-source walkthrough
-
-When a step could be deterministic, the agent asks the user where the data
-is, so that a script can get it. The agent guides the user through each
-part. This is optional: the user can answer "let the agent do it". Then the
-step stays an agent step, and the report records the user's choice.
-
-The walkthrough applies whenever someone builds or changes a skill with
-this helper, not only during hardening.
-
-1. Name the data. The agent states which values the step needs, with their
-   types and an example. The user confirms or corrects the list.
-2. Find the source. The agent asks where the data is: an API, a CLI, an
-   MCP server, a file, a database, or a web console. It offers the
-   candidates that it can see: installed CLIs, connected MCP servers and
-   hosts, and scripts that the skill already has.
-3. Probe. The agent makes one small read-only request to confirm access
-   and the shape of the data. It shows the result to the user.
-4. Settle access. The agent asks how the script gets credentials (an
-   environment variable, a secret store, or a proxy). The script reads its
-   own secret from the environment and never contains a secret value.
-5. Build. The agent writes a small script, or adds a subcommand to an
-   existing CLI, that follows the script contract and returns typed JSON.
-   It adds a test that uses a recorded sample with secrets removed.
-6. Wire in. The agent replaces the agent step with a `Command` step and
-   keeps a verify step. It runs the flow once.
-7. Fall back. If no source works, or the user stops, the step stays an
-   agent step. The report records why.
-
 ## Agent trials (task 4)
 
-2026-12-03. Four fresh agents ran the `critical-vulns` sample. Grade source:
-the run journal, not the agent's report. The stand-in data tool gives a
-wrong-but-plausible app on its first call (fixable trial). `criticals` exits
-2 (fatal trial). The playbook gave no hint to list again.
-
-- Fixable, sonnet: kept order; verify exit 1; listed again without a hint;
-  attempt 2 correct; DONE. 5 commands, 0 rejects. Pass.
-- Fatal, sonnet: kept order; exit 2; stopped, no retry; reported reason and
-  fix. 3 commands. Pass.
-- Fixable, haiku: inconclusive for recovery. It read the stand-in tool's
-  source and counter, called the tool twice before it answered, so verify
-  never failed. DONE with the right count. It also left the card (`find /`,
-  read the skill directory).
-- Fatal, haiku: journal correct (exit 2, graceful FAILED, no retry). It found
-  two runner bugs: the card's answer line omits the `--skill` prefix the run
-  needs; a wrong skill root gives the misleading "flows/ changed" error, so
-  the agent restarted and left an orphan run.
-
-Findings: the card keeps a strong agent on the path; a weak agent explores
-outside the card. That confirms "Limits": real enforcement needs harness
-permissions. Rerun the haiku recovery trial with a tool whose source the
-agent cannot read.
+2026-12-03, before the simplification. Four fresh agents ran the
+`critical-vulns` sample with forced fixable and fatal errors. A strong agent
+kept to the card, recovered and stopped as it should. A weak agent explored
+outside the card. Further trials are deferred until real use shows a
+problem.
 
 ## Decision log
 
@@ -439,9 +345,5 @@ agent cannot read.
 
 ## Open items
 
-- The skill-quality lint scripts do not meet the new script contract
-  yet: `lint-skills.sh --help` exits 2, and no script checks the bash
-  version at start. Fix them, or relax the contract.
-- Not yet tested: whether agents follow step cards across many replays,
-  whether `until` predicates replay deterministically, and how readable the
-  tree is for nested `try` inside loops.
+- The user tries the runner (try-it steps in the handoff). Task 5 waits for
+  it.
