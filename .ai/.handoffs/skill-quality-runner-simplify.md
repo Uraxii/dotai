@@ -58,22 +58,27 @@ structuring + validation."
 
 ## State (2026-12-03, second session)
 
-- Branch `claude/nifty-allen-l3xggo` (the session branch; it holds all the
-  work of `claude/dotai-skill-quality-docs-mcplih` plus the commits below).
-  The old branch still has the wrong trailer on its copy of `ae2ef56`.
-- Steps 1 to 5 are done. Runner 3,043 lines before, 1,629 now. Tests with
-  fixtures 2,008 before, 986 now. 51 runner tests, 171 hook tests pass.
-  Lint: 0 failed, 0 warnings. The try-it steps give `DONE critical-vulns`
-  with `"critical": 3` (`OX_API_KEY=dummy` is still needed; the stub
-  script exits 2 without it, on purpose).
-- A fresh-agent review of the cut ran. Its two bugs are fixed (a non-object
-  Collect answer crashed; `check=False` stopped on unknown exit codes). Its
-  unused code is deleted.
-- Kept, but the reviewer named them as candidates to delete. They are the
-  user's call: the step `Retry` and attempt machinery, the `Collect`,
-  `Decide` and `Ask` step kinds, and `Failure.safe_state`.
-- No `ocr` review for this branch (user decision, 2026-12-03). Tasks 5, 6
-  and 7 wait until the user has tried the runner.
+- Branch `claude/nifty-allen-l3xggo`. The old branch
+  `claude/dotai-skill-quality-docs-mcplih` has the same content up to the
+  cut, plus a wrong trailer. The agent could not delete it (403); the user
+  can delete it on GitHub.
+- Steps 1 to 5 are done. Then the user approved a further cut of everything
+  not needed now: step retry, `@step` scopes, `Transient`, and the `Collect`
+  and `Decide` step kinds are gone. Step kinds now: `Command`, `Do`, `Ask`.
+- Runner 3,043 lines before, 1,417 now. Tests with fixtures 2,008 before,
+  880 now. 44 runner tests and 171 hook tests pass. Lint: 0 failed,
+  0 warnings.
+- No `ocr` review for this branch (user decision, 2026-12-03).
+- Next: the user tries the runner. Then task 5, small (see the plan).
+
+Try-it steps: copy `plugins/skills/tests/flow-runner/fixtures/critical-vulns`
+to a temp dir, `cd` there, `export OX_API_KEY=dummy` (the stub script exits
+2 without it, on purpose), then run
+`python3 <repo>/plugins/skills/skills/skill-quality/scripts/flow --skill <copy> start critical-vulns --set repo=github.com/acme/billing-api`
+and
+`python3 <repo>/plugins/skills/skills/skill-quality/scripts/flow --skill <copy> done find-app --json '{"app_id":"5f3a9c0de1b2a3c4d5e6f7a8","name":"billing-api","matched_on":"repo_url"}'`.
+Expect `DONE critical-vulns` with `"critical": 3`. Then `flow vars` and
+`flow step criticals`.
 
 ## Verify
 
