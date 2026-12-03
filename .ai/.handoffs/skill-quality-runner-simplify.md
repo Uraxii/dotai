@@ -72,7 +72,7 @@ structuring + validation."
 - Kept, but the reviewer named them as candidates to delete. They are the
   user's call: the step `Retry` and attempt machinery, the `Collect`,
   `Decide` and `Ask` step kinds, and `Failure.safe_state`.
-- Not done: the `ocr` review of the whole branch before merge. Tasks 5, 6
+- No `ocr` review for this branch (user decision, 2026-12-03). Tasks 5, 6
   and 7 wait until the user has tried the runner.
 
 ## Verify
@@ -97,8 +97,7 @@ structuring + validation."
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` and
   `Claude-Session: https://claude.ai/code/session_0168pULxob6iDbDWrd1mCCqQ`.
 - Do not edit `README.md` by hand. `metadata.version` is 1.4.0. No PR
-  unless the user asks. Before merge: fresh-agent ocr review of the whole
-  branch (base `origin/develop`).
+  unless the user asks.
 
 ## Suggested skills
 
