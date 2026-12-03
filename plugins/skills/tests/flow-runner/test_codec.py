@@ -137,9 +137,13 @@ class TextTest(unittest.TestCase):
         clean = codec.redactor({"KEY_A": "abcdefgh", "KEY_B": "redacted"})
         self.assertEqual(clean("abcdefgh and redacted"), "[redacted:KEY_A] and [redacted:KEY_B]")
 
-    def test_redacted_changes_string_values_and_keeps_keys(self):
+    def test_redactor_leaves_a_marker_in_redacted_text_as_it_is(self):
+        clean = codec.redactor({"KEY": "t"})
+        self.assertEqual(clean(clean("a t")), "a [redacted:KEY]")
+
+    def test_map_strings_changes_string_values_and_keeps_keys(self):
         clean = codec.redactor({"KEY": "path"})
-        self.assertEqual(codec.redacted({"path": ["a path", 1, {"path": "path"}]}, clean),
+        self.assertEqual(codec.map_strings({"path": ["a path", 1, {"path": "path"}]}, clean),
                          {"path": ["a [redacted:KEY]", 1, {"path": "[redacted:KEY]"}]})
 
 
