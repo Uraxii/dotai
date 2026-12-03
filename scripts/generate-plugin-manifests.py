@@ -233,7 +233,7 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "mpocock",
-        "version": "1.4.1",
+        "version": "1.5.0",
         "hooks": ["claude", "codex"],
         "description": (
             "Matt Pocock's handoff and wayfinder skills: compact a "
