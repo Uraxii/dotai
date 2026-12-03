@@ -16,7 +16,7 @@ mkdir -p "$WORK/.handoffs"
 cat >"$file" <<'EOF'
 ---
 title: "Auth migration"
-created_utc: "2026-12-03T14:25:30Z"
+created_unix: "1764771930"
 repository: ""
 branch: "main"
 commit: "abc1234"
