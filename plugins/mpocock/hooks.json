@@ -1,0 +1,14 @@
+{
+  "PostToolUse": [
+    {
+      "matcher": "^(write|edit|apply_patch)$",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/handoff-reply.sh\" ]; then exec bash \"$root/hooks/handoff-reply.sh\" --harness devin; fi; done; echo 'mpocock: plugin root not found' >&2",
+          "timeout": 5
+        }
+      ]
+    }
+  ]
+}

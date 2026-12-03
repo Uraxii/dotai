@@ -229,8 +229,12 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "mpocock",
-        "version": "1.4.1",
-        "hooks": ["claude", "codex"],
+        "version": "1.5.0",
+        "hooks": ["claude", "codex", "copilot", "devin"],
+        "copilot_hook_path": "hooks/copilot-hooks.json",
+        "devin_manifest": {
+            "description": "Tell the agent the reply to write after it writes a handoff file.",
+        },
         "description": (
             "Matt Pocock's handoff and wayfinder skills: compact a "
             "conversation into a handoff document, and plan work too big for "

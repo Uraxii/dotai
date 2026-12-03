@@ -13,7 +13,7 @@ handoff writes down what a session established, what it decided, and what is sti
 
 ## Hooks
 
-Ships hooks under `hooks/` for `claude`, `codex`. Plugin installation wires them.
+Ships hooks for `claude`, `codex`, `copilot`, `devin`. Plugin installation wires them.
 
 ## Install
 
@@ -36,6 +36,12 @@ Copilot CLI:
 ```
 copilot plugin marketplace add Uraxii/dotai
 copilot plugin install mpocock@Uraxii
+```
+
+Devin CLI:
+
+```
+devin plugins install Uraxii/dotai#plugins/mpocock
 ```
 
 For other harnesses, see the [repository README](https://github.com/Uraxii/dotai#install).

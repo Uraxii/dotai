@@ -34,7 +34,8 @@ message_for() {
 
 expect_equal "codex manifest points at codex-hooks.json" ./hooks/codex-hooks.json \
   "$(jq -r .hooks "$PLUGIN_ROOT_DIR/.codex-plugin/plugin.json")"
-expect_equal "no Copilot hooks file" absent "$([ -e "$PLUGIN_ROOT_DIR/hooks.json" ] && echo present || echo absent)"
+expect_equal "Copilot does not run the token flag" 0 \
+  "$(grep -c handoff-token-flag "$PLUGIN_ROOT_DIR/hooks/copilot-hooks.json" "$PLUGIN_ROOT_DIR/hooks.json" | awk -F: '{ n += $2 } END { print n }')"
 
 flag session-1 "$(claude_usage 100000 90000 20000)" --mode context
 expect_equal "reads Claude usage as input plus both cache counts" "$(message_for 210)"$'\n' "$STDOUT"
