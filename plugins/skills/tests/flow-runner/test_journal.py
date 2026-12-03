@@ -32,11 +32,6 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(again.rejects, {"a": ["bad", "worse"]})
         self.assertIsNone(again.terminal)
 
-    def test_step_name(self):
-        self.assertEqual(journal.step_name("map-repo/attempt-2/find-app"), "find-app")
-        self.assertEqual(journal.step_name("pick/attempt-2"), "pick")
-        self.assertEqual(journal.step_name("loop/review#2"), "review#2")
-
 
 class RunDirTest(unittest.TestCase):
     def setUp(self):

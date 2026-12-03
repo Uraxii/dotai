@@ -118,7 +118,7 @@ def cmd_step(args: argparse.Namespace) -> int:
 
 def _step(run: Run, name: str) -> int:
     trace = engine.replay(run, LiveEffects(), read_only=True).trace
-    found = [visit for visit in trace if name in (visit.path, journal.step_name(visit.path))]
+    found = [visit for visit in trace if visit.path == name]
     if not found:
         seen = ", ".join(visit.path for visit in trace) or "none"
         raise UsageError(f"the run has not reached a step `{name}` (reached: {seen})",

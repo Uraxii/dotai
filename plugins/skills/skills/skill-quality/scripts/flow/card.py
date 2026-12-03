@@ -9,8 +9,8 @@ from typing import Any
 
 from . import codec
 from .engine import Done, Failed, Pending, Visit
-from .journal import Entry, Ok, Run, step_name
-from .model import Asked, Command, StepFailed
+from .journal import Entry, Ok, Run
+from .model import Asked, Command
 
 MAX_DETAIL_LINES = 10
 
@@ -25,32 +25,17 @@ def _inputs(args: Mapping[str, Any]) -> list[str]:
     return [f"Inputs: {', '.join(shown)}"] if args else []
 
 
-def _prior(failure: StepFailed) -> list[str]:
-    result = failure.result
-    detail = (result.stderr or result.stdout) if result else ""
-    return [f"Previous attempt failed: {failure.step_path}: {failure.reason}",
-            *_indent(detail)]
-
-
 def step_card(pending: Pending, run: Run) -> str:
     """Lines in brackets appear only when they apply:
 
-        COLLECT find-app (critical-vulns[, attempt 2 of 2])
-        [Path: map-repo/attempt-2/find-app]
+        DO find-app (critical-vulns)
         Inputs: repo=github.com/acme/billing-api
-        [Previous attempt failed: <path>: <reason>, then its output tail]
         [Your last answer was invalid. This is the last try. Then the finding]
         <the spec's own lines>
         Answer with: flow done <path> <how>
     """
-    spec, name, args = pending.spec, pending.name, pending.args
-    attempt = f", attempt {pending.attempt[0]} of {pending.attempt[1]}" if pending.attempt else ""
-    lines = [f"{spec.title} {name} ({run.header.flow_id}{attempt})"]
-    if pending.path != name:
-        lines.append(f"Path: {pending.path}")
-    lines += _inputs(args)
-    if pending.prior_failure is not None:
-        lines += _prior(pending.prior_failure)
+    spec, args = pending.spec, pending.args
+    lines = [f"{spec.title} {pending.path} ({run.header.flow_id})", *_inputs(args)]
     if pending.rejected is not None:
         lines += ["Your last answer was invalid. This is the last try.",
                   *_indent(pending.rejected)]
@@ -104,8 +89,7 @@ def visit_card(visit: Visit, run: Run) -> str:
     """`flow step`: what one step was given and what it produced."""
     spec, args = visit.spec, visit.args
     title = spec.title if isinstance(spec, Asked) else visit.kind.upper()
-    lines = [f"{title} {step_name(visit.path)} ({run.header.flow_id})", f"Path: {visit.path}",
-             *_inputs(args)]
+    lines = [f"{title} {visit.path} ({run.header.flow_id})", *_inputs(args)]
     if isinstance(spec, Asked):
         lines += spec.card_lines(args, run.skill_root)
     elif isinstance(spec, Command):

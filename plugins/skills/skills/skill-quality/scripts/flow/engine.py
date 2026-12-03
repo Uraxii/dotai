@@ -2,7 +2,7 @@
 
 The whole runtime is two primitives over one journal:
   effect(...)  the runner produces the value   (Command)
-  asked(...)   somebody else produces the value (Do, Collect, Decide, Ask)
+  asked(...)   somebody else produces the value (Do, Ask)
 Both make the path, then look in the journal. A hit returns or raises the
 recorded outcome. A miss runs the effect and appends, or suspends.
 A value always reaches the flow through its journal entry, so the first run
@@ -14,7 +14,7 @@ import json
 import secrets
 import traceback
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal, TypeVar
@@ -22,10 +22,9 @@ from typing import Any, Literal, TypeVar
 from . import codec, loader
 from .codec import CodecError
 from .effects import Effects, RawExec
-from .journal import (DONE, FAILED, Entry, Err, Header, Ok, Run, StepPath,
-                      create_run, step_name)
+from .journal import DONE, FAILED, Entry, Err, Header, Ok, Run, StepPath, create_run
 from .model import (BY_EXIT, STEP_ERRORS, Asked, Command, Exit, Failure, Fatal, Flow,
-                    FlowFailed, InvalidAnswer, Result, Retry, Scope, StepFailed, Transient)
+                    FlowFailed, Result, StepFailed)
 
 T = TypeVar("T")
 TRACEBACK_TAIL_LINES = 6
@@ -37,13 +36,7 @@ class Pending:
     path: StepPath
     spec: Asked
     args: Mapping[str, Any]
-    attempt: tuple[int, int] | None        # (k, total) inside a Retry, else None
-    prior_failure: StepFailed | None       # why the previous attempt failed
     rejected: str | None                   # the finding for one invalid answer so far
-
-    @property
-    def name(self) -> str:
-        return step_name(self.path)
 
 
 class Suspend(BaseException):
@@ -99,28 +92,6 @@ class Replay:
 
 # --- the runtime ------------------------------------------------------------
 
-@dataclass
-class Frame:
-    """One open scope. Paths are made here and nowhere else."""
-    prefix: str = ""                          # "" or "map-repo/attempt-2/"
-    seen: dict[str, int] = field(default_factory=dict)
-    attempt: tuple[int, int] | None = None
-    prior_failure: StepFailed | None = None
-
-    def path(self, step_id: str) -> StepPath:
-        """The same id again in one frame (a `for` loop) gets `#2`, `#3`."""
-        count = self.seen[step_id] = self.seen.get(step_id, 0) + 1
-        return StepPath(self.prefix + (step_id if count == 1 else f"{step_id}#{count}"))
-
-
-@dataclass(frozen=True)
-class Attempt:
-    """Where one try of a step or scope lives, and what its card must say."""
-    path: StepPath
-    attempt: tuple[int, int] | None
-    prior_failure: StepFailed | None
-
-
 def _error_of(entry: Entry, err: Err) -> StepFailed:
     result = None if err.result is None else codec.parse(Result, err.result)
     return STEP_ERRORS[err.type](entry.path, Exit(err.kind), result, err.reason)
@@ -132,7 +103,7 @@ class Runtime:
     def __init__(self, run: Run, effects: Effects, flow: type[Flow], read_only: bool = False):
         self.run, self.effects, self.flow, self.read_only = run, effects, flow, read_only
         self.journal = run.journal
-        self.frames: list[Frame] = [Frame()]
+        self.seen: dict[str, int] = {}
         self.trace: list[Visit] = []
         self.finished: Done | None = None
 
@@ -165,14 +136,14 @@ class Runtime:
         return self._replayed(entry, returns)
 
     def path(self, step_id: str) -> StepPath:
-        return self.frames[-1].path(step_id)
+        """The same id again in one run (a `for` loop) gets `#2`, `#3`."""
+        count = self.seen[step_id] = self.seen.get(step_id, 0) + 1
+        return StepPath(step_id if count == 1 else f"{step_id}#{count}")
 
-    def command(self, step_id: str, spec: Command, args: Mapping[str, Any],
-                retry: Retry | None) -> Any:
-        def one(at: Attempt) -> Any:
-            return self.effect(at.path, "run", spec, args,
-                               lambda: self._exec(at.path, spec, args), spec.value_type)
-        return self._attempts(self.path(step_id), retry, one)
+    def command(self, step_id: str, spec: Command, args: Mapping[str, Any]) -> Any:
+        path = self.path(step_id)
+        return self.effect(path, "run", spec, args,
+                           lambda: self._exec(path, spec, args), spec.value_type)
 
     def _exec(self, path: StepPath, spec: Command, args: Mapping[str, Any]) -> Any:
         argv = [codec.fill(item, args) for item in spec.argv]
@@ -194,7 +165,7 @@ class Runtime:
                   else f"exit {raw.exit_code} ({label})")
         self.effects.say(f"run {path} ... {reason if kind else 'exit 0'} ({raw.duration:.1f}s)")
         if raw.timed_out:
-            raise Transient(path, Exit.TRANSIENT, result, reason)
+            raise Fatal(path, Exit.FATAL, result, reason)
         if kind is not Exit.OK and spec.check:
             raise BY_EXIT[kind](path, kind, result, reason)
         if spec.value_type is Result:
@@ -204,55 +175,13 @@ class Runtime:
         except CodecError as error:
             raise Fatal(path, Exit.FATAL, result, f"stdout is not the declared type: {error}")
 
-    def asked(self, step_id: str, spec: Asked, args: Mapping[str, Any],
-              retry: Retry | None) -> Any:
-        def one(at: Attempt) -> Any:
-            entry = self._lookup(at.path, spec.kind, spec, args)
-            if entry is None:
-                rejects = self.journal.rejects.get(at.path, [])
-                raise Suspend(Pending(at.path, spec, args, at.attempt, at.prior_failure,
-                                      rejects[-1] if rejects else None))
-            return self._replayed(entry, spec.returns)
-        return self._attempts(self.path(step_id), retry, one)
-
-    def scope(self, scope: Scope, body: Callable[[], T]) -> T:
-        return self._attempts(self.path(scope.id), scope.retry, lambda at: body(), scope=scope)
-
-    def _attempts(self, base: StepPath, retry: Retry | None, one: Callable[[Attempt], T],
-                  scope: Scope | None = None) -> T:
-        """The one retry loop, for a step and for a scope. It writes nothing:
-        its position is implied by which `attempt-<k>` paths have entries, so
-        a replay walks the same attempts."""
-        top = self.frames[-1]
-        if retry is None:
-            return self._attempt(Attempt(base, top.attempt, top.prior_failure), None, one, scope)
-        total = retry.retries + 1
-        last: StepFailed | None = None
-        for k in range(1, total + 1):
-            at = Attempt(StepPath(f"{base}/attempt-{k}"), (k, total), last)
-            try:
-                value = self._attempt(at, retry, one, scope)
-            except StepFailed as error:
-                if error.kind is Exit.FATAL or isinstance(error, InvalidAnswer):
-                    raise
-                last = error
-                continue
-            if retry.until is None or retry.until(value):
-                return value
-            last = StepFailed(at.path, Exit.FIXABLE, None, "the retry condition was false")
-        assert last is not None
-        raise last
-
-    def _attempt(self, at: Attempt, retry: Retry | None, one: Callable[[Attempt], T],
-                 scope: Scope | None) -> T:
-        if scope is not None:
-            self.frames.append(Frame(f"{at.path}/", attempt=at.attempt,
-                                     prior_failure=at.prior_failure))
-        try:
-            return one(at)
-        finally:
-            if scope is not None:
-                self.frames.pop()
+    def asked(self, step_id: str, spec: Asked, args: Mapping[str, Any]) -> Any:
+        path = self.path(step_id)
+        entry = self._lookup(path, spec.kind, spec, args)
+        if entry is None:
+            rejects = self.journal.rejects.get(path, [])
+            raise Suspend(Pending(path, spec, args, rejects[-1] if rejects else None))
+        return self._replayed(entry, spec.returns)
 
     def finish_done(self, output: T) -> T:
         dumped = codec.dump(codec.parse(self.flow.output, codec.dump(output)))
@@ -339,20 +268,15 @@ def _drive(flow: Flow, runtime: Runtime, inputs: Any) -> Outcome:
 
 
 def resolve(run: Run, pending: Pending | None, name: str) -> Pending | StepPath:
-    """The step that `flow done <name>` means: a waiting step, or the path of
-    a step that already has its answer. `name` is a full path or a step id.
-    An id that fits more than one of them is refused, so a repeated command
-    can never answer a later attempt with an old answer."""
-    waiting = {pending.path: pending} if pending is not None else {}
-    answered = [e.path for e in run.journal.entries.values() if e.basis != "rule"]
-    paths = [*waiting, *answered]
-    matches = [name] if name in paths else [p for p in paths if step_name(p) == name]
-    if len(matches) == 1:
-        return waiting.get(StepPath(matches[0]), StepPath(matches[0]))
-    if matches:
-        raise UsageError(f"`{name}` names {len(matches)} steps: {', '.join(matches)}",
-                         "name the step by its full path, as the card shows it")
-    now = ", ".join(waiting) or "none"
+    """The step that `flow done <name>` means: the waiting step, or the path
+    of a step that already has its answer. A repeated command therefore never
+    answers a later step with an old answer."""
+    if pending is not None and name == pending.path:
+        return pending
+    entry = run.journal.get(StepPath(name))
+    if entry is not None and entry.basis != "rule":
+        return entry.path
+    now = pending.path if pending is not None else "none"
     raise UsageError(f"no step `{name}` waits for an answer (waiting: {now})",
                      "run `flow next` to print the step that waits")
 
@@ -373,10 +297,10 @@ def answer(run: Run, name: str, raw: Any, effects: Effects, *, text: bool = Fals
         return Answered(before, "duplicate", target)
     spec, path = target.spec, target.path
     try:
-        accepted = spec.accept(raw, target.args, text=text)
+        value = spec.accept(raw, target.args, text=text)
     except CodecError as error:
         return _refuse(run, target, error, effects)
-    run.journal.append(path, spec.kind, spec.basis, Ok(accepted.value), accepted.meta)
+    run.journal.append(path, spec.kind, spec.basis, Ok(value))
     return Answered(replay(run, effects), "recorded")
 
 

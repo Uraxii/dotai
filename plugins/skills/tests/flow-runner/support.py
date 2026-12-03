@@ -18,7 +18,6 @@ from dataclasses import dataclass  # noqa: E402
 from typing import Any  # noqa: E402
 
 from flow.effects import RawExec  # noqa: E402
-from flow.journal import step_name  # noqa: E402
 
 @dataclass(frozen=True)
 class FakeExec:
@@ -29,7 +28,8 @@ class FakeExec:
 
 
 class FakeEffects:
-    """engine.Effects. exec pops the next FakeExec for the step id being run."""
+    """engine.Effects. exec pops the next FakeExec for the step id being run
+    (`build#2` uses the `build` queue)."""
 
     def __init__(self, commands=None):
         self.queues = {name: list(items) for name, items in (commands or {}).items()}
@@ -37,7 +37,7 @@ class FakeEffects:
         self.said: list[str] = []
 
     def exec(self, path, argv, *, timeout, cwd) -> RawExec:
-        queue = self.queues.get(step_name(path))
+        queue = self.queues.get(path.split("#")[0])
         if not queue:
             raise LookupError(f"no fake command result is left for {path}")
         fake = queue.pop(0)

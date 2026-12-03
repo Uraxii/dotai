@@ -14,7 +14,6 @@ A record is an `entry` (the final outcome of one core call) or a `reject`
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,18 +21,10 @@ from typing import Any, Literal, NewType
 
 from . import codec
 
-StepPath = NewType("StepPath", str)   # "map-repo/attempt-2/find-app"; made by engine.Frame
+StepPath = NewType("StepPath", str)   # "find-app", "review#2"; made by Runtime.path
 Basis = Literal["rule", "agent", "human"]
 DONE = StepPath("$done")
 FAILED = StepPath("$failed")
-_ATTEMPT = re.compile(r"attempt-\d+")
-
-
-def step_name(path: str) -> str:
-    """The id an agent may type for a path: its last segment, or the one
-    before it when the last is `attempt-<k>` (`review#2`, `find-app`)."""
-    parts = path.split("/")
-    return parts[-2] if len(parts) > 1 and _ATTEMPT.fullmatch(parts[-1]) else parts[-1]
 
 
 class RunError(Exception):
@@ -69,10 +60,10 @@ class Err:
 class Entry:
     """The final outcome of one core call."""
     path: StepPath
-    kind: str                 # run collect do decide ask done failed
+    kind: str                 # run do ask done failed
     basis: Basis
     outcome: Ok | Err
-    meta: Mapping[str, Any] = field(default_factory=dict)   # source_tool, failure
+    meta: Mapping[str, Any] = field(default_factory=dict)   # failure
 
 
 def _entry_from(record: Mapping[str, Any]) -> Entry:

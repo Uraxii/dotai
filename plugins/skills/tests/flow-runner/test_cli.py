@@ -9,42 +9,28 @@ from pathlib import Path
 
 import support
 
-TOOL = "mcp__ox-security__getApplications"
 REPO = "github.com/acme/billing-api"
-BAD_SHAPE = {"app_id": "billing", "name": "billing-web", "matched_on": "repo_name",
-             "source_tool": TOOL}
+BAD_SHAPE = {"app_id": "billing", "name": "billing-web", "matched_on": "repo_name"}
 WRONG_APP = BAD_SHAPE | {"app_id": "5f3a9c0de1b2a3c4d5e6f701"}
 RIGHT_APP = {"app_id": "5f3a9c0de1b2a3c4d5e6f7a8", "name": "billing-api",
-             "matched_on": "repo_url", "source_tool": TOOL}
+             "matched_on": "repo_url"}
 SECTION = f"""From: playbooks/ox.md > Find the application for a repo
   List the OX applications. Pick the one whose repository URL is `{REPO}`.
   If no URL matches, pick the one whose name is the repository name, and set
   `matched_on` to `repo_name`. Do not guess between two candidates: return the
   first exact match only.
-Use: {TOOL}
-Return: {{app_id: str matching ^[0-9a-f]{{24}}$, name: str, matched_on: repo_url|repo_name, \
-source_tool: one of Use}}
+Return: {{app_id: str matching ^[0-9a-f]{{24}}$, name: str, matched_on: repo_url|repo_name}}
 """
-FIRST_CARD = f"""COLLECT find-app (critical-vulns, attempt 1 of 2)
-Path: map-repo/attempt-1/find-app
+FIRST_CARD = f"""DO find-app (critical-vulns)
 Inputs: repo={REPO}
-{SECTION}Answer with: flow done map-repo/attempt-1/find-app --json '<object>'
+{SECTION}Answer with: flow done find-app --json '<value>'
 """
-INVALID_CARD = f"""COLLECT find-app (critical-vulns, attempt 1 of 2)
-Path: map-repo/attempt-1/find-app
+INVALID_CARD = f"""DO find-app (critical-vulns)
 Inputs: repo={REPO}
 Your last answer was invalid. This is the last try.
   FAIL  app_id: expected str matching ^[0-9a-f]{{24}}$, got "billing"
         fix: answer again with a value of that shape
-{SECTION}Answer with: flow done map-repo/attempt-1/find-app --json '<object>'
-"""
-REPAIR_CARD = f"""COLLECT find-app (critical-vulns, attempt 2 of 2)
-Path: map-repo/attempt-2/find-app
-Inputs: repo={REPO}
-Previous attempt failed: map-repo/attempt-1/verify-app: exit 1 (fixable)
-  FAIL  app 5f3a9c0de1b2a3c4d5e6f701: not linked to {REPO}
-        fix: return the application whose repository URL is this repo
-{SECTION}Answer with: flow done map-repo/attempt-2/find-app --json '<object>'
+{SECTION}Answer with: flow done find-app --json '<value>'
 """
 DONE_CARD = f"""DONE critical-vulns
 {{"repo": "{REPO}", "app_id": "5f3a9c0de1b2a3c4d5e6f7a8", "critical": 3}}
@@ -53,8 +39,7 @@ FAILED_CARD = """FAILED critical-vulns
 Reason: criticals: exit 2 (fatal)
   FAIL  OX API: 401 unauthorized
         fix: set OX_API_KEY
-Steps that ran: map-repo/attempt-1/find-app (agent), map-repo/attempt-1/verify-app (ok), \
-criticals (fatal)
+Steps that ran: find-app (agent), verify-app (ok), criticals (fatal)
 Record: .flow/runs/<run>
 Next: stop. Do not retry. Report the reason to the user.
 """
@@ -87,7 +72,7 @@ class CliCase(unittest.TestCase):
 
 
 class EndToEnd(CliCase):
-    def test_start_bad_answer_repair_then_done(self):
+    def test_start_bad_answer_then_done(self):
         self.env["OX_API_KEY"] = "test-key"
         code, out, err = self.start()
         self.assertEqual((code, out), (0, FIRST_CARD))
@@ -97,24 +82,14 @@ class EndToEnd(CliCase):
         self.assertEqual((code, out), (1, INVALID_CARD))
         self.assertEqual(self.journal_lines()[-1]["t"], "reject")
 
-        code, out, err = self.flow("done", "map-repo/attempt-1/find-app", "--json",
-                                   json.dumps(WRONG_APP))
-        self.assertEqual((code, out), (0, REPAIR_CARD))
-        self.assertRegex(err, r"# run map-repo/attempt-1/verify-app \.\.\. exit 1 \(fixable\) "
-                              r"\(\d+\.\ds\)\n$")
-
-        code, out, err = self.flow("next")
-        self.assertEqual((code, out, err), (0, REPAIR_CARD, ""))
-
-        code, out, err = self.flow("done", "map-repo/attempt-2/find-app", "--json",
-                                   json.dumps(RIGHT_APP))
+        code, out, err = self.flow("done", "find-app", "--json", json.dumps(RIGHT_APP))
         self.assertEqual((code, out), (0, DONE_CARD))
-        self.assertIn("# run criticals ... exit 0", err)
+        self.assertRegex(err, r"# run verify-app \.\.\. exit 0 \(\d+\.\ds\)\n"
+                              r"# run criticals \.\.\. exit 0 ")
 
         self.assertEqual(self.flow("next"), (0, DONE_CARD, ""))
-        self.assertEqual([r["path"] for r in self.journal_lines() if r["t"] == "entry"], [
-            "map-repo/attempt-1/find-app", "map-repo/attempt-1/verify-app",
-            "map-repo/attempt-2/find-app", "map-repo/attempt-2/verify-app", "criticals", "$done"])
+        self.assertEqual([r["path"] for r in self.journal_lines() if r["t"] == "entry"],
+                         ["find-app", "verify-app", "criticals", "$done"])
 
     def test_exit_2_prints_the_failed_card_and_the_run_stays_failed(self):
         self.start()
@@ -124,19 +99,14 @@ class EndToEnd(CliCase):
         self.assertEqual(self.flow("next"), (2, FAILED_CARD, ""))
 
     def test_hole_1_repeated_done_reprints_the_current_card_and_records_nothing(self):
+        self.env["OX_API_KEY"] = "test-key"
         self.start()
-        answer = ("done", "map-repo/attempt-1/find-app", "--json", json.dumps(WRONG_APP))
+        answer = ("done", "find-app", "--json", json.dumps(RIGHT_APP))
         self.flow(*answer)
         lines = len(self.journal_lines())
         code, out, err = self.flow(*answer)
-        self.assertEqual((code, out), (0, REPAIR_CARD))
-        self.assertEqual(err, "# map-repo/attempt-1/find-app already has an answer; nothing was "
-                              "recorded\n")
-        code, out, err = self.flow("done", "find-app", "--json", json.dumps(WRONG_APP))
-        self.assertEqual((code, out), (2, ""))
-        self.assertEqual(err, "FAIL  `find-app` names 2 steps: map-repo/attempt-2/find-app, "
-                              "map-repo/attempt-1/find-app\n"
-                              "      fix: name the step by its full path, as the card shows it\n")
+        self.assertEqual((code, out), (0, DONE_CARD))
+        self.assertEqual(err, "# find-app already has an answer; nothing was recorded\n")
         self.assertEqual(len(self.journal_lines()), lines)
 
     def test_vars_and_step_show_the_recorded_values(self):
@@ -144,14 +114,14 @@ class EndToEnd(CliCase):
         self.flow("done", "find-app", "--json", json.dumps(WRONG_APP))
         code, out, _ = self.flow("vars")
         self.assertEqual((code, out), (0, (
-            'map-repo/attempt-1/find-app    collect  agent  {"app_id": "5f3a9c0de1b2a3c4d5e6f701", '
+            'find-app    do      agent  {"app_id": "5f3a9c0de1b2a3c4d5e6f701", '
             '"name": "billing-web", "matched_on": "repo_name"}\n'
-            "map-repo/attempt-1/verify-app  run      rule   Fixable: exit 1 (fixable)\n")))
+            "verify-app  run     rule   Fixable: exit 1 (fixable)\n"
+            "$failed     failed  rule   FlowFailed: verify-app: exit 1 (fixable)\n")))
         code, out, err = self.flow("step", "verify-app")
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(out, (
             "RUN verify-app (critical-vulns)\n"
-            "Path: map-repo/attempt-1/verify-app\n"
             f"Inputs: app_id=5f3a9c0de1b2a3c4d5e6f701, repo={REPO}\n"
             'Argv: ["scripts/ox-app.py", "verify", "5f3a9c0de1b2a3c4d5e6f701", "--repo", '
             f'"{REPO}"]\n'
@@ -211,6 +181,8 @@ class UsageAndExitCodes(CliCase):
                          (2, "", "flow: needs Python 3.11 or later, found 3.10.4\n"))
 
 TRIAGE = '''
+    from typing import Literal
+
     @dataclass(frozen=True)
     class In:
         ticket: str
@@ -224,13 +196,12 @@ TRIAGE = '''
         id = "triage"
         inputs = In
         output = Out
-        pick = Decide("Which team owns {ticket}?", {"api": "the API team", "web": "the web team"},
-                      facts=["labels"])
+        pick = Do(Doc("playbooks/p.md").section("Other"), returns=Literal["api", "web"])
         confirm = Ask("Send {ticket} to {team}?", {"yes": "send it", "no": "stop"})
         apply = Do(Doc("playbooks/p.md").section("Work"))
 
         def main(self, i: In) -> Out:
-            team = self.decide("pick", self.pick, ticket=i.ticket, labels=["backend", "p1"])
+            team = self.do("pick", self.pick, ticket=i.ticket)
             approved = self.ask("confirm", self.confirm, ticket=i.ticket, team=team)
             self.do("apply", self.apply, repo=team)
             return self.done(Out(route=team, approved=approved))
@@ -242,24 +213,21 @@ class OtherStepKinds(CliCase):
         super().setUp()
         self.skill = support.Skill(self, TRIAGE).root
 
-    def test_decide_ask_and_do_cards_and_answers(self):
+    def test_do_with_literal_ask_and_bare_do_cards_and_answers(self):
         code, out, _ = self.flow("start", "triage", "--set", "ticket=T-1")
         self.assertEqual((code, out), (0, (
-            "DECIDE pick (triage)\n"
-            'Inputs: ticket=T-1, labels=["backend","p1"]\n'
-            "Question: Which team owns T-1?\n"
-            "Facts:\n"
-            '  labels: ["backend","p1"]\n'
-            "Options:\n"
-            "  api: the API team\n"
-            "  web: the web team\n"
-            "Answer with: flow done pick option=<label>\n")))
+            "DO pick (triage)\n"
+            "Inputs: ticket=T-1\n"
+            "From: playbooks/p.md > Other\n"
+            "  Other text.\n"
+            "Return: api|web\n"
+            "Answer with: flow done pick --json '<value>'\n")))
 
-        code, out, _ = self.flow("done", "pick", "option=mars")
+        code, out, _ = self.flow("done", "pick", "--json", '"mars"')
         self.assertEqual(code, 1)
-        self.assertIn("  FAIL  option: expected one of api, web, got \"mars\"\n", out)
+        self.assertIn('  FAIL  expected api|web, got "mars"\n', out)
 
-        code, out, _ = self.flow("done", "pick", "option=api")
+        code, out, _ = self.flow("done", "pick", "--json", '"api"')
         self.assertEqual((code, out), (0, (
             "ASK confirm (triage)\n"
             "Inputs: ticket=T-1, team=api\n"

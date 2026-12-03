@@ -5,9 +5,7 @@ the journal and suspension. A step spec is a frozen value: it never runs itself.
 """
 from __future__ import annotations
 
-import dataclasses
-import functools
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import IntEnum
 from pathlib import Path
@@ -29,7 +27,6 @@ class Exit(IntEnum):
     OK = 0
     FIXABLE = 1
     FATAL = 2
-    TRANSIENT = 75
 
     @classmethod
     def of(cls, code: int) -> Exit:
@@ -63,16 +60,14 @@ class StepFailed(FlowError):
         self.step_path, self.kind, self.result, self.reason = step_path, kind, result, reason
 
 
-class Transient(StepFailed): ...
 class Fixable(StepFailed): ...
 class Fatal(StepFailed): ...
-class InvalidAnswer(StepFailed): ...    # second invalid answer; a Retry does not retry it
+class InvalidAnswer(StepFailed): ...    # the second invalid answer for one step
 
 
 STEP_ERRORS: dict[str, type[StepFailed]] = {cls.__name__: cls for cls in (
-    StepFailed, Transient, Fixable, Fatal, InvalidAnswer)}
-BY_EXIT: dict[Exit, type[StepFailed]] = {
-    Exit.FIXABLE: Fixable, Exit.FATAL: Fatal, Exit.TRANSIENT: Transient}
+    StepFailed, Fixable, Fatal, InvalidAnswer)}
+BY_EXIT: dict[Exit, type[StepFailed]] = {Exit.FIXABLE: Fixable, Exit.FATAL: Fatal}
 
 
 @dataclass(frozen=True)
@@ -91,15 +86,6 @@ class FlowFailed(FlowError):
 
 
 @dataclass(frozen=True)
-class Retry:
-    """`retries` = extra attempts after the first. `until(value)` false means
-    try again; `until=None` means "until the attempt raises no retryable
-    StepFailed" (FIXABLE or TRANSIENT). FATAL is never retried."""
-    until: Callable[[Any], bool] | None = None
-    retries: int = 3
-
-
-@dataclass(frozen=True)
 class Command:
     """The runner runs it. argv items may hold {name} placeholders. No shell.
     With `check=False` a non-zero exit returns a Result and `returns` is not used."""
@@ -113,13 +99,6 @@ class Command:
         return self.returns if self.check and self.returns is not None else Result
 
 
-@dataclass(frozen=True)
-class Accepted:
-    """A validated answer, ready for the journal."""
-    value: JsonValue
-    meta: Mapping[str, JsonValue] = field(default_factory=dict)   # source_tool
-
-
 def _section_lines(label: str, doc: Doc, args: Mapping[str, Any], skill_root: Path) -> list[str]:
     text = codec.fill(docs.load(doc, skill_root), args, strict=False).splitlines()
     return [f"{label}: {doc.label}", *(f"  {line}".rstrip() for line in text)]
@@ -128,7 +107,7 @@ def _section_lines(label: str, doc: Doc, args: Mapping[str, Any], skill_root: Pa
 class Asked:
     """A step that somebody else answers. The kinds differ only in the methods
     below, so the engine never switches on kind."""
-    title: ClassVar[str]             # COLLECT, DO, DECIDE, ASK
+    title: ClassVar[str]             # DO, ASK
     basis: ClassVar[Basis]
     returns: Any
 
@@ -140,8 +119,9 @@ class Asked:
         """Kind-specific card body."""
         raise NotImplementedError
 
-    def accept(self, raw: JsonValue, args: Mapping[str, Any], *, text: bool = False) -> Accepted:
-        """Parse and check a raw answer. Raises CodecError when it is wrong."""
+    def accept(self, raw: JsonValue, args: Mapping[str, Any], *, text: bool = False) -> JsonValue:
+        """Parse and check a raw answer into its journal value. Raises
+        CodecError when it is wrong."""
         raise NotImplementedError
 
     def answer_hint(self) -> str:
@@ -163,52 +143,13 @@ class Do(Asked):
             lines += _section_lines("Context", doc, args, skill_root)
         return [*lines, f"Return: {codec.describe(self.returns)}"]
 
-    def accept(self, raw: JsonValue, args: Mapping[str, Any], *, text: bool = False) -> Accepted:
+    def accept(self, raw: JsonValue, args: Mapping[str, Any], *, text: bool = False) -> JsonValue:
         if self.returns is None and raw is not None:
             raise CodecError("", "no value (this step only needs `flow done`)", raw)
-        return Accepted(codec.dump(codec.parse(self.returns, raw, text=text)))
+        return codec.dump(codec.parse(self.returns, raw, text=text))
 
     def answer_hint(self) -> str:
         return "" if self.returns is None else "--json '<value>'"
-
-
-@dataclass(frozen=True)
-class Collect(Asked):
-    """The answer is the `returns` object plus `source_tool`. When `returns`
-    is not a dataclass the answer is {"value": ..., "source_tool": ...}."""
-    doc: Doc
-    use: Sequence[str]               # tool names; the answer's source_tool must be one
-    returns: Any
-    title = "COLLECT"
-    basis = "agent"
-
-    @property
-    def _wrapped(self) -> bool:
-        return not dataclasses.is_dataclass(self.returns)
-
-    def card_lines(self, args: Mapping[str, Any], skill_root: Path) -> list[str]:
-        lines = _section_lines("From", self.doc, args, skill_root)
-        lines.append(f"Use: {', '.join(self.use)}")
-        shape = codec.describe(self.returns)
-        inner = f"value: {shape}" if self._wrapped else shape[1:-1]
-        return [*lines, f"Return: {{{inner}, source_tool: one of Use}}"]
-
-    def accept(self, raw: JsonValue, args: Mapping[str, Any], *, text: bool = False) -> Accepted:
-        if not isinstance(raw, dict):
-            raise CodecError("", "an object with source_tool", raw)
-        tool = raw.get("source_tool")
-        if tool not in self.use:
-            raise CodecError("source_tool", f"one of {', '.join(self.use)}", tool)
-        rest = {k: v for k, v in raw.items() if k != "source_tool"}
-        if self._wrapped:
-            if set(rest) != {"value"}:
-                raise CodecError("", "an object with the keys value and source_tool", raw)
-            rest = rest["value"]
-        return Accepted(codec.dump(codec.parse(self.returns, rest, text=text)),
-                        {"source_tool": tool})
-
-    def answer_hint(self) -> str:
-        return "--json '<object>'"
 
 
 def _option_lines(options: Mapping[str, str]) -> list[str]:
@@ -225,29 +166,6 @@ def _label(raw: JsonValue, key: str, options: Mapping[str, str] | None) -> str:
 
 
 @dataclass(frozen=True)
-class Decide(Asked):
-    question: str
-    options: Mapping[str, str]       # {label: meaning}; the step returns the label
-    facts: Sequence[str] = ()        # names of call arguments shown on the card
-    returns = str
-    title = "DECIDE"
-    basis = "agent"
-
-    def card_lines(self, args: Mapping[str, Any], skill_root: Path) -> list[str]:
-        lines = [f"Question: {codec.fill(self.question, args)}"]
-        if self.facts:
-            lines.append("Facts:")
-            lines += [f"  {name}: {codec.canonical(args[name])}" for name in self.facts]
-        return lines + _option_lines(self.options)
-
-    def accept(self, raw: JsonValue, args: Mapping[str, Any], *, text: bool = False) -> Accepted:
-        return Accepted(_label(raw, "option", self.options))
-
-    def answer_hint(self) -> str:
-        return "option=<label>"
-
-
-@dataclass(frozen=True)
 class Ask(Asked):
     question: str
     options: Mapping[str, str] | None = None   # None: free text
@@ -260,32 +178,11 @@ class Ask(Asked):
                  f"Question: {codec.fill(self.question, args)}"]
         return lines + (_option_lines(self.options) if self.options else [])
 
-    def accept(self, raw: JsonValue, args: Mapping[str, Any], *, text: bool = False) -> Accepted:
-        return Accepted(_label(raw, "answer", self.options))
+    def accept(self, raw: JsonValue, args: Mapping[str, Any], *, text: bool = False) -> JsonValue:
+        return _label(raw, "answer", self.options)
 
     def answer_hint(self) -> str:
         return "answer=<label>" if self.options else "--json '\"<the user's answer>\"'"
-
-
-@dataclass(frozen=True)
-class Scope:
-    """What @step declared."""
-    id: str
-    retry: Retry | None = None
-
-
-def step(fn: Callable[..., T] | None = None, *, id: str | None = None,
-         retry: Retry | None = None) -> Any:
-    """Mark a method as a scope: its steps get the path prefix `<scope id>/`.
-    The scope id is `id`, or the method name with `_` as `-`."""
-    def wrap(method: Callable[..., T]) -> Callable[..., T]:
-        scope = Scope(id or method.__name__.replace("_", "-"), retry)
-
-        @functools.wraps(method)
-        def scoped(self: Flow, *args: Any, **kwargs: Any) -> T:
-            return self._rt.scope(scope, lambda: method(self, *args, **kwargs))
-        return scoped
-    return wrap(fn) if fn is not None else wrap
 
 
 class Flow:
@@ -299,21 +196,16 @@ class Flow:
         raise NotImplementedError
 
     # `args` fill {name} placeholders and show on the card as Inputs.
-    def run(self, id: str, spec: Command, *, retry: Retry | None = None, **args: Any) -> Any:
+    # The same id again (a `for` loop) gets the path `<id>#2`, `<id>#3`.
+    def run(self, id: str, spec: Command, **args: Any) -> Any:
         """Returns spec.returns parsed from stdout, or a Result when it is None."""
-        return self._rt.command(id, spec, args, retry)
+        return self._rt.command(id, spec, args)
 
-    def do(self, id: str, spec: Do, *, retry: Retry | None = None, **args: Any) -> Any:
-        return self._rt.asked(id, spec, args, retry)
+    def do(self, id: str, spec: Do, **args: Any) -> Any:
+        return self._rt.asked(id, spec, args)
 
-    def collect(self, id: str, spec: Collect, *, retry: Retry | None = None, **args: Any) -> Any:
-        return self._rt.asked(id, spec, args, retry)
-
-    def decide(self, id: str, spec: Decide, *, retry: Retry | None = None, **args: Any) -> str:
-        return self._rt.asked(id, spec, args, retry)
-
-    def ask(self, id: str, spec: Ask, *, retry: Retry | None = None, **args: Any) -> str:
-        return self._rt.asked(id, spec, args, retry)
+    def ask(self, id: str, spec: Ask, **args: Any) -> str:
+        return self._rt.asked(id, spec, args)
 
     def done(self, output: T) -> T:
         """Terminal. Journals `$done`. Use as `return self.done(...)`."""

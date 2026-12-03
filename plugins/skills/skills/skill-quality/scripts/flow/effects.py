@@ -40,7 +40,7 @@ class LiveEffects:
             done = subprocess.run(list(argv), capture_output=True, text=True, timeout=timeout,
                                   cwd=cwd, stdin=subprocess.DEVNULL, check=False)
         except subprocess.TimeoutExpired as late:
-            return RawExec(Exit.TRANSIENT, _text(late.stdout), _text(late.stderr),
+            return RawExec(Exit.FATAL, _text(late.stdout), _text(late.stderr),
                            time.monotonic() - started, timed_out=True)
         except OSError as error:
             return RawExec(EXIT_NOT_FOUND, "", f"cannot run {argv[0]}: {error}", 0.0)

@@ -5,12 +5,7 @@ from flow import loader
 from flow.engine import Done, UsageError
 from support import FakeExec
 
-TOOL = "mcp__ox-security__getApplications"
-WRONG = {"app_id": "5f3a9c0de1b2a3c4d5e6f701", "name": "billing-web",
-         "matched_on": "repo_name", "source_tool": TOOL}
-RIGHT = {"app_id": "5f3a9c0de1b2a3c4d5e6f7a8", "name": "billing-api",
-         "matched_on": "repo_url", "source_tool": TOOL}
-NOT_LINKED = "FAIL  app 5f3a9c0de1b2a3c4d5e6f701: not linked\n      fix: return the right app"
+RIGHT = {"app_id": "5f3a9c0de1b2a3c4d5e6f7a8", "name": "billing-api", "matched_on": "repo_url"}
 REPO = {"repo": "github.com/acme/billing-api"}
 
 
@@ -31,7 +26,7 @@ class CriticalVulns(unittest.TestCase):
     def test_happy_path_ends_done(self):
         skill = self.start({"verify-app": [FakeExec(0)],
                             "criticals": [FakeExec(0, {"count": 3})]})
-        self.assertEqual(self.first.outcome.pending.path, "map-repo/attempt-1/find-app")
+        self.assertEqual(self.first.outcome.pending.path, "find-app")
         after = skill.answer("find-app", RIGHT).replay
         self.assertEqual(after.outcome, Done({"repo": "github.com/acme/billing-api",
                                               "app_id": "5f3a9c0de1b2a3c4d5e6f7a8",
@@ -42,29 +37,8 @@ class CriticalVulns(unittest.TestCase):
             ["scripts/ox-issues.py", "count", "--app", "5f3a9c0de1b2a3c4d5e6f7a8",
              "--severity", "critical", "--json"]])
         self.assertEqual(skill.effects.said, [
-            "run map-repo/attempt-1/verify-app ... exit 0 (0.0s)",
+            "run verify-app ... exit 0 (0.0s)",
             "run criticals ... exit 0 (0.0s)"])
-
-    def repaired(self):
-        skill = self.start({"verify-app": [FakeExec(1, stderr=NOT_LINKED), FakeExec(0)],
-                            "criticals": [FakeExec(0, {"count": 3})]})
-        return skill, skill.answer("map-repo/attempt-1/find-app", WRONG).replay
-
-    def test_exit_1_asks_the_scope_again_with_the_reason(self):
-        skill, after = self.repaired()
-        pending = after.outcome.pending
-        self.assertEqual(pending.path, "map-repo/attempt-2/find-app")
-        self.assertEqual(pending.attempt, (2, 2))
-        self.assertEqual(str(pending.prior_failure),
-                         "map-repo/attempt-1/verify-app: exit 1 (fixable)")
-        self.assertEqual(pending.prior_failure.result.stderr, NOT_LINKED)
-
-    def test_next_after_a_lost_card_runs_no_command(self):
-        skill, _ = self.repaired()
-        ran = len(skill.effects.ran)
-        again = skill.replay()
-        self.assertEqual(again.outcome.pending.path, "map-repo/attempt-2/find-app")
-        self.assertEqual(len(skill.effects.ran), ran)
 
     def test_hole_8_first_invalid_answer_is_refused_and_not_recorded(self):
         skill = self.start({})
@@ -80,23 +54,15 @@ class CriticalVulns(unittest.TestCase):
         skill.answer("find-app", RIGHT | {"app_id": "billing"})
         ended = skill.answer("find-app", RIGHT | {"name": 7}).replay
         self.assertEqual(ended.outcome.failure.reason,
-                         "map-repo/attempt-1/find-app: the answer was invalid twice "
-                         "(name: expected str, got 7)")
-        self.assertEqual(skill.paths(), ["map-repo/attempt-1/find-app", "$failed"])
-
-    def test_a_tool_outside_use_is_an_invalid_answer(self):
-        skill = self.start({})
-        refused = skill.answer("find-app", RIGHT | {"source_tool": "WebFetch"})
-        self.assertEqual(refused.status, "rejected")
-        self.assertEqual(refused.detail.splitlines()[0],
-                         f'FAIL  source_tool: expected one of {TOOL}, got "WebFetch"')
-        self.assertEqual(skill.paths(), [])
+                         "find-app: the answer was invalid twice (name: expected str, got 7)")
+        self.assertEqual(skill.paths(), ["find-app", "$failed"])
 
     def test_a_non_object_answer_is_an_invalid_answer(self):
         skill = self.start({})
-        refused = skill.answer("find-app", TOOL)
+        refused = skill.answer("find-app", "billing-api")
         self.assertEqual((refused.status, refused.detail), ("rejected", (
-            f'FAIL  expected an object with source_tool, got "{TOOL}"\n'
+            "FAIL  expected {app_id: str matching ^[0-9a-f]{24}$, name: str, "
+            'matched_on: repo_url|repo_name}, got "billing-api"\n'
             "      fix: answer again with a value of that shape")))
         self.assertEqual(skill.paths(), [])
 
@@ -105,7 +71,7 @@ class CriticalVulns(unittest.TestCase):
         with self.assertRaises(UsageError) as caught:
             skill.answer("verify-app", RIGHT)
         self.assertEqual(str(caught.exception), "no step `verify-app` waits for an answer "
-                         "(waiting: map-repo/attempt-1/find-app)")
+                         "(waiting: find-app)")
 
 
 LOOP = '''
@@ -123,32 +89,22 @@ LOOP = '''
         output = Out
         review = Do(Doc("playbooks/p.md").section("Work"), returns=str)
 
-        @step
-        def batch(self) -> list[str]:
-            return [self.do("review", self.review, repo=name) for name in ["a", "b"]]
-
         def main(self, i: In) -> Out:
-            return self.done(Out(notes=self.batch()))
+            notes = [self.do("review", self.review, repo=name) for name in ["a", "b"]]
+            return self.done(Out(notes=notes))
 '''
 
 
 class LoopAddressing(unittest.TestCase):
-    def test_hole_2_second_iteration_is_addressable_by_id_and_by_path(self):
+    def test_hole_2_second_iteration_gets_its_own_path(self):
         skill = support.Skill(self, LOOP)
         first = skill.start()
-        self.assertEqual(first.outcome.pending.path, "batch/review")
+        self.assertEqual(first.outcome.pending.path, "review")
         second = skill.answer("review", "one").replay
-        self.assertEqual(second.outcome.pending.path, "batch/review#2")
-        self.assertEqual(second.outcome.pending.name, "review#2")
+        self.assertEqual(second.outcome.pending.path, "review#2")
         self.assertEqual(skill.answer("review#2", "two").replay.outcome,
                          Done({"notes": ["one", "two"]}))
-
-    def test_hole_2_full_path_with_a_loop_suffix_resolves(self):
-        skill = support.Skill(self, LOOP)
-        skill.start()
-        skill.answer("batch/review", "one")
-        self.assertEqual(skill.answer("batch/review#2", "two").replay.outcome,
-                         Done({"notes": ["one", "two"]}))
+        self.assertEqual(skill.paths(), ["review", "review#2", "$done"])
 
 BUILD = '''
     @dataclass(frozen=True)
@@ -161,63 +117,37 @@ BUILD = '''
         output = Empty
         build = Command(["scripts/build.sh", "--out", "{out}"])
 
-        SCOPE
-        def deploy(self) -> None:
-            self.run("build", self.build, RETRY out="dist")
-
         def main(self, i: Empty) -> Empty:
-            self.deploy()
+            self.run("build", self.build, out="dist")
             return self.done(Empty())
 '''
 
 
-def build_flow(scope: str = "@step", retry: str = "") -> str:
-    return BUILD.replace("SCOPE", scope).replace("RETRY", retry)
-
-
 class ExitCodes(unittest.TestCase):
-    def run_build(self, fakes, retry=""):
-        skill = support.Skill(self, build_flow(retry=retry))
+    def run_build(self, fakes):
+        skill = support.Skill(self, BUILD)
         return skill, skill.start(commands={"build": fakes})
 
     def test_hole_7_unknown_exit_code_is_fatal_and_journaled(self):
         skill, ended = self.run_build([FakeExec(127, stderr="sh: not found")])
         self.assertEqual(ended.outcome.failure.reason,
-                         "deploy/build: exit 127 (unknown exit code, treated as fatal)")
+                         "build: exit 127 (unknown exit code, treated as fatal)")
         self.assertEqual(ended.outcome.failure.record,
-                         {"step": "deploy/build", "kind": "FATAL", "error": "Fatal",
+                         {"step": "build", "kind": "FATAL", "error": "Fatal",
                           "exit_code": 127, "detail": "sh: not found"})
         entry = skill.records()[0]
         self.assertEqual((entry["err"]["type"], entry["err"]["kind"]), ("Fatal", 2))
 
-    def test_hole_7_signal_exit_is_fatal_and_never_retried(self):
-        skill, ended = self.run_build([FakeExec(-9), FakeExec(0)], "retry=Retry(retries=2),")
+    def test_exit_75_is_an_unknown_code_and_runs_once(self):
+        skill, ended = self.run_build([FakeExec(75), FakeExec(0)])
         self.assertEqual(ended.outcome.failure.reason,
-                         "deploy/build/attempt-1: exit -9 (unknown exit code, treated as fatal)")
+                         "build: exit 75 (unknown exit code, treated as fatal)")
         self.assertEqual(len(skill.effects.ran), 1)
 
-    def test_transient_exit_is_retried(self):
-        skill, ended = self.run_build([FakeExec(75), FakeExec(0)], "retry=Retry(retries=2),")
-        self.assertEqual(ended.outcome, Done({}))
-        self.assertEqual(skill.paths(),
-                         ["deploy/build/attempt-1", "deploy/build/attempt-2", "$done"])
-
-    def test_retries_used_up_raises_the_last_failure(self):
-        skill, ended = self.run_build([FakeExec(1), FakeExec(1)], "retry=Retry(retries=1),")
-        self.assertEqual(ended.outcome.failure.reason, "deploy/build/attempt-2: exit 1 (fixable)")
-
-    def test_timeout_is_transient(self):
+    def test_timeout_is_fatal(self):
         skill, ended = self.run_build([FakeExec(timed_out=True)])
-        self.assertEqual(ended.outcome.failure.reason, "deploy/build: timed out after 60s")
-        self.assertEqual(ended.outcome.failure.record["error"], "Transient")
-
-    def test_until_false_tries_again(self):
-        retry = "retry=Retry(until=lambda r: r.json['ready'], retries=3),"
-        skill, ended = self.run_build([FakeExec(0, {"ready": False}), FakeExec(0, {"ready": True})],
-                                      retry)
-        self.assertEqual(ended.outcome, Done({}))
-        self.assertEqual(skill.paths(),
-                         ["deploy/build/attempt-1", "deploy/build/attempt-2", "$done"])
+        self.assertEqual(ended.outcome.failure.reason, "build: timed out after 60s")
+        self.assertEqual(ended.outcome.failure.record["error"], "Fatal")
 
 
 def plain_flow(body: str) -> str:
@@ -248,6 +178,14 @@ def plain_flow(body: str) -> str:
 
 
 class Failures(unittest.TestCase):
+    def test_next_after_a_lost_card_runs_no_command(self):
+        skill = support.Skill(self, plain_flow(
+            'self.run("probe", self.probe)\n            self.do("work", self.work)'))
+        first = skill.start(commands={"probe": [FakeExec(0)]})
+        self.assertEqual(first.outcome.pending.path, "work")
+        self.assertEqual(skill.replay().outcome.pending.path, "work")
+        self.assertEqual(len(skill.effects.ran), 1)
+
     def test_hole_9_uncaught_python_error_is_journaled_as_failed(self):
         skill = support.Skill(self, plain_flow(
             'self.run("probe", self.probe)\n            raise ValueError("boom")'))
