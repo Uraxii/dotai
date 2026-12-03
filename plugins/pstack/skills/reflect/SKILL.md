@@ -7,7 +7,7 @@ compatibility: >
   access and the `plugin-dev:skill-development` skill.
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   author: Michael Denyer
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/reflect
@@ -87,7 +87,7 @@ Short list, no preamble:
 
 ## Models
 
-Role defaults, stamped from `plugins/pstack/models.json` (edit there, rerun `tools/generate.mjs`). A matching role line in the `pstack-models.md` override sheet overrides each at runtime; `/setup-pstack` writes it and lists its path per runtime.
+Role defaults, stamped from `plugins/pstack/models.json` (edit there, rerun `python3 scripts/generate-plugin-manifests.py`). A matching role line in the `pstack-models.md` override sheet overrides each at runtime; `/setup-pstack` writes it and lists its path per runtime.
 
 - reflect tooling: `opus`
 - reflect judgment, divergent, synthesizer: `opus`
