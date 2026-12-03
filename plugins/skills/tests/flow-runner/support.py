@@ -112,11 +112,12 @@ class Skill:
 
     def reopen(self):
         from flow import journal
-        with journal.opened(None, self.root, self.state, write=True) as run:
-            self.run = run
+        self.run = journal.open_run(None, self.root, self.state)
 
     def paths(self) -> list[str]:
         return list(self.run.journal.entries)
 
     def records(self) -> list[dict]:
-        return [json.loads(line) for line in self.run.journal.file.read_text().splitlines()]
+        file = self.run.journal.file
+        lines = file.read_text().splitlines() if file.exists() else []
+        return [json.loads(line) for line in lines]

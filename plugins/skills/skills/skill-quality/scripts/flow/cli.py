@@ -5,7 +5,6 @@ Exit codes, the same for every command:
   1  the caller can fix it: an invalid answer (the card is printed again)
   2  stop: usage error, missing run, changed flow source, diverged replay,
      missing tool, or the run ended FAILED
-  130  interrupted (Ctrl-C); the run stays open for `flow next`
 stdout carries cards and data. stderr carries progress lines (`# ...`) and
 error messages.
 """
@@ -15,8 +14,7 @@ import argparse
 import json
 import sys
 import traceback
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +27,6 @@ from .journal import Run, RunError
 SKILL_ROOT = Path(__file__).resolve().parent.parent.parent   # <skill>/scripts/flow/cli.py
 MAX_LINES = 200            # every command cuts its output here
 MAX_LINE_CHARS = 4000
-EXIT_INTERRUPTED = 130     # 128 + SIGINT, as a shell reports Ctrl-C
 
 
 def bounded(text: str) -> str:
@@ -84,13 +81,9 @@ def _report(run: Run, replayed: Replay) -> int:
     return 2
 
 
-@contextmanager
-def _open(args: argparse.Namespace, *, write: bool) -> Iterator[Run]:
-    """The run that the command names, locked for the block."""
-    with journal.opened(args.run, args.skill, journal.flow_root(), write=write) as run:
-        if run.journal.repaired:
-            LiveEffects().say("cut a torn last line from the journal")
-        yield run
+def _open(args: argparse.Namespace) -> Run:
+    """The run that the command names."""
+    return journal.open_run(args.run, args.skill, journal.flow_root())
 
 
 def _skill(args: argparse.Namespace) -> Path:
@@ -109,29 +102,21 @@ def cmd_start(args: argparse.Namespace) -> int:
     if args.dry_run:
         emit(f"would start {flow_cls.id} with {json.dumps(codec.dump(inputs))}")
         return 0
-    root = journal.flow_root()
-    try:
-        left = journal.waiting_run(root)
-        state = f"run {left} still waits for an answer"
-    except journal.RunBusy as busy:
-        left, state = busy.run_id, f"another flow command still works on run {busy.run_id}"
-    run_id = engine.start(flow_cls, file, inputs, skill, root, LiveEffects()).header.run_id
+    run_id = engine.start(flow_cls, file, inputs, skill, journal.flow_root(),
+                          LiveEffects()).header.run_id
     say(f"run {run_id}")
-    if left is not None:
-        say(f"warning: {state}; `flow next --run {left}` goes back to it")
     args.run = run_id
     return cmd_next(args)
 
 
 def cmd_next(args: argparse.Namespace) -> int:
-    with _open(args, write=True) as run:
-        return _report(run, engine.replay(run, LiveEffects()))
+    run = _open(args)
+    return _report(run, engine.replay(run, LiveEffects()))
 
 
 def cmd_done(args: argparse.Namespace) -> int:
     raw, text = _raw_value(args.values, args.json)
-    with _open(args, write=not args.dry_run) as run:
-        return _answer(run, args, raw, text)
+    return _answer(_open(args), args, raw, text)
 
 
 def _answer(run: Run, args: argparse.Namespace, raw: Any, text: bool) -> int:
@@ -150,14 +135,12 @@ def _answer(run: Run, args: argparse.Namespace, raw: Any, text: bool) -> int:
 
 
 def cmd_vars(args: argparse.Namespace) -> int:
-    with _open(args, write=False) as run:
-        emit(card.vars_table(run))
+    emit(card.vars_table(_open(args)))
     return 0
 
 
 def cmd_step(args: argparse.Namespace) -> int:
-    with _open(args, write=False) as run:
-        return _step(run, args.path)
+    return _step(_open(args), args.path)
 
 
 def _step(run: Run, name: str) -> int:
@@ -214,10 +197,6 @@ def main(argv: Sequence[str]) -> int:
         return problem(str(error), error.fix)
     except (loader.FlowNotFound, DocError) as error:
         return problem(str(error), "check the flow id and the files in the skill")
-    except KeyboardInterrupt:
-        problem("flow was interrupted; the run is still open",
-                "run `flow next` to go on with the run")
-        return EXIT_INTERRUPTED
     except ReplayDiverged as error:
         return problem(f"replay diverged: {error}",
                        "start a new run with `flow start`; this run cannot continue")

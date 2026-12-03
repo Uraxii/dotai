@@ -3,7 +3,7 @@ import unittest
 import support
 from flow import engine, loader
 from flow.engine import Done, ReplayDiverged, Suspended, UsageError
-from support import FakeEffects, FakeExec, SealedEffects
+from support import FakeExec, SealedEffects
 
 TOOL = "mcp__ox-security__getApplications"
 WRONG = {"app_id": "5f3a9c0de1b2a3c4d5e6f701", "name": "billing-web",
@@ -69,7 +69,7 @@ class CriticalVulns(unittest.TestCase):
 
     def test_hole_1_repeated_done_cannot_answer_attempt_2_with_the_old_answer(self):
         skill, _ = self.repaired()
-        records = skill.run.journal.records
+        records = len(skill.records())
         with self.assertRaises(UsageError) as caught:
             skill.answer("find-app", WRONG)
         self.assertEqual(str(caught.exception),
@@ -81,7 +81,7 @@ class CriticalVulns(unittest.TestCase):
         self.assertEqual((repeat.status, repeat.detail),
                          ("duplicate", "map-repo/attempt-1/find-app"))
         self.assertEqual(repeat.replay.outcome.pending[0].path, "map-repo/attempt-2/find-app")
-        self.assertEqual(skill.run.journal.records, records)
+        self.assertEqual(len(skill.records()), records)
         done = skill.answer("map-repo/attempt-2/find-app", RIGHT).replay
         self.assertEqual(done.outcome.output["app_id"], "5f3a9c0de1b2a3c4d5e6f7a8")
 
@@ -117,7 +117,7 @@ class CriticalVulns(unittest.TestCase):
         skill = self.start({})
         tried = skill.answer("find-app", RIGHT, dry_run=True)
         self.assertEqual(tried.status, "dry-run")
-        self.assertEqual(skill.run.journal.records, 0)
+        self.assertEqual(len(skill.records()), 0)
 
     def test_done_for_an_unknown_step_is_a_usage_error(self):
         skill = self.start({})
@@ -249,50 +249,6 @@ def build_flow(scope: str = "@step", retry: str = "") -> str:
     return BUILD.replace("SCOPE", scope).replace("RETRY", retry)
 
 
-class Killed(FakeEffects):
-    def exec(self, path, argv, **_):
-        raise KeyboardInterrupt
-
-
-class CrashRecovery(unittest.TestCase):
-    def crashed(self, scope: str):
-        skill = support.Skill(self, build_flow(scope))
-        with self.assertRaises(KeyboardInterrupt):
-            skill.start(effects=Killed())
-        self.assertEqual(skill.records(), [
-            {"t": "intent", "path": "deploy/build", "at": "2026-01-01T00:00:04+00:00"}])
-        skill.reopen()
-        skill.effects = FakeEffects({"build": [FakeExec(0)]})
-        return skill
-
-    def test_hole_4_command_without_a_result_runs_again_with_a_notice(self):
-        skill = self.crashed("@step")
-        again = skill.replay()
-        self.assertEqual(again.outcome, Done({}))
-        self.assertEqual(skill.effects.said, [
-            "run again deploy/build: an earlier run stopped before its result was recorded",
-            "run deploy/build ... exit 0 (0.0s)"])
-        self.assertEqual(skill.effects.ran, [["scripts/build.sh", "--out", "dist"]])
-
-    def test_irreversible_step_without_a_result_fails_closed(self):
-        skill = self.crashed("@step(irreversible=True)")
-        again = skill.replay()
-        self.assertEqual(again.outcome.failure.reason,
-                         "deploy/build: unknown outcome: an earlier run stopped inside this "
-                         "irreversible step before its result was recorded")
-        self.assertEqual(skill.effects.ran, [])
-
-    def test_hole_5_torn_journal_line_is_dropped_on_the_next_command(self):
-        skill = support.Skill(self, build_flow())
-        skill.start(commands={"build": [FakeExec(0)]})
-        with skill.run.journal.file.open("a") as out:
-            out.write('{"t":"entry","seq":9,"pa')
-        skill.reopen()
-        self.assertTrue(skill.run.journal.repaired)
-        self.assertEqual(skill.replay().outcome, Done({}))
-        self.assertEqual(skill.paths(), ["deploy/build", "$done"])
-
-
 class ExitCodes(unittest.TestCase):
     def run_build(self, fakes, retry=""):
         skill = support.Skill(self, build_flow(retry=retry))
@@ -305,7 +261,7 @@ class ExitCodes(unittest.TestCase):
         self.assertEqual(ended.outcome.failure.record,
                          {"step": "deploy/build", "kind": "FATAL", "error": "Fatal",
                           "exit_code": 127, "detail": "sh: not found"})
-        entry = skill.records()[1]
+        entry = skill.records()[0]
         self.assertEqual((entry["err"]["type"], entry["err"]["kind"]), ("Fatal", 2))
 
     def test_hole_7_signal_exit_is_fatal_and_never_retried(self):
@@ -405,37 +361,12 @@ class Failures(unittest.TestCase):
         skill.effects = SealedEffects()
         self.assertEqual(skill.replay(rerun=True).outcome, ended.outcome)
 
-    def test_system_exit_in_flow_code_is_journaled_as_failed(self):
-        skill = support.Skill(self, plain_flow(
-            'self.note("seen", "before")\n            raise SystemExit(3)'))
-        ended = skill.start()
-        self.assertEqual(ended.outcome.failure.reason, "uncaught SystemExit in the flow code: 3")
-        self.assertEqual(skill.paths(), ["seen", "$failed"])
-
     def test_failed_cannot_be_undone_by_an_except_block(self):
         body = ('try:\n                self.failed(Failure("no app"))\n            '
                 "except Exception:\n                pass\n            return self.done(Out())")
         skill = support.Skill(self, plain_flow(body))
         self.assertEqual(skill.start().outcome.failure.reason, "no app")
         self.assertEqual(skill.paths(), ["$failed"])
-
-    def test_done_dry_run_runs_no_command_and_records_nothing(self):
-        body = ('self.do("work", self.work, repo="r")\n            '
-                'self.run("probe", self.probe)\n            '
-                'self.do("second", self.work, repo="r")\n            return self.done(Out())')
-        skill = support.Skill(self, plain_flow(body))
-        skill.start()
-        skill.effects = Killed()
-        with self.assertRaises(KeyboardInterrupt):
-            skill.answer("work", None)
-        skill.reopen()
-        skill.effects = FakeEffects({"probe": [FakeExec(0)]})
-        records = len(skill.records())
-        with self.assertRaises(UsageError) as caught:
-            skill.answer("second", None, dry_run=True)
-        self.assertEqual(str(caught.exception),
-                         "no step `second` waits for an answer (waiting: none)")
-        self.assertEqual((skill.effects.ran, len(skill.records())), ([], records))
 
     def test_main_without_done_fails(self):
         skill = support.Skill(self, plain_flow("return Out()"))

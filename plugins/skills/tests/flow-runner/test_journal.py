@@ -1,12 +1,7 @@
-import json
-import os
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-import support
 from flow import journal
 from flow.journal import Err, Header, Journal, Ok, RunError, StepPath
 
@@ -40,32 +35,18 @@ class JournalTest(unittest.TestCase):
             add(log, "a")
         self.assertEqual(str(caught.exception), "journal already has an entry for a")
 
-    def test_hole_5_torn_last_line_is_cut_before_the_next_append(self):
-        log = Journal(self.file)
-        add(log, "a")
-        with self.file.open("a") as out:
-            out.write('{"t":"entry","seq":2,"path":"b","ki')
-        again = Journal.load(self.file, repair=True)
-        self.assertTrue(again.repaired)
-        self.assertEqual(list(again.entries), ["a"])
-        add(again, "c")
-        lines = self.file.read_text().splitlines()
-        self.assertEqual([json.loads(line)["path"] for line in lines], ["a", "c"])
-
     def test_corrupt_middle_line_fails_closed(self):
         self.file.write_text("not json\n")
         with self.assertRaises(RunError) as caught:
             Journal.load(self.file)
         self.assertIn("line 1 is not a journal record", str(caught.exception))
 
-    def test_rejects_and_intents_are_counted_per_path(self):
+    def test_rejects_are_counted_per_path(self):
         log = Journal(self.file)
         self.assertEqual(log.reject(StepPath("a"), "bad", T0), 1)
-        log.intent(StepPath("b"), T0)
+        self.assertEqual(log.reject(StepPath("a"), "worse", T0), 2)
         again = Journal.load(self.file)
-        self.assertEqual(again.rejects, {"a": ["bad"]})
-        self.assertEqual(again.intents, {"b"})
-        self.assertEqual(again.records, 2)
+        self.assertEqual(again.rejects, {"a": ["bad", "worse"]})
         self.assertIsNone(again.terminal)
 
     def test_step_name(self):
@@ -89,47 +70,20 @@ class RunDirTest(unittest.TestCase):
 
     def test_open_reads_the_current_run(self):
         journal.create_run(self.header(), self.root)
-        with journal.opened(None, self.skill, self.root, write=False) as run:
-            self.assertEqual(run.header, self.header())
+        self.assertEqual(journal.open_run(None, self.skill, self.root).header, self.header())
         self.assertEqual((self.root / ".gitignore").read_text(), "*\n")
 
     def test_missing_run_names_the_fix(self):
         with self.assertRaises(RunError) as caught:
-            with journal.opened(None, self.skill, self.root, write=False):
-                pass
+            journal.open_run(None, self.skill, self.root)
         self.assertEqual(caught.exception.fix, "start one with `flow start <flow-id>`")
 
     def test_changed_flow_source_fails_closed(self):
         journal.create_run(self.header(), self.root)
         (self.skill / "flows" / "main.py").write_text("x = 2\n")
         with self.assertRaises(RunError) as caught:
-            with journal.opened(None, self.skill, self.root, write=False):
-                pass
+            journal.open_run(None, self.skill, self.root)
         self.assertEqual(str(caught.exception), "flows/ changed after run demo-1 started")
-
-    def test_hole_6_lock_is_refused_while_held_and_free_after_the_holder_dies(self):
-        run = journal.create_run(self.header(), self.root)
-        holder = subprocess.Popen(
-            [sys.executable, "-c",
-             "import sys, time; sys.path.insert(0, sys.argv[1])\n"
-             "from pathlib import Path\nfrom flow import journal\n"
-             "with journal.locked(Path(sys.argv[2])):\n"
-             "    print('held', flush=True); time.sleep(60)",
-             str(support.SCRIPTS), str(run.dir)],
-            stdout=subprocess.PIPE, text=True)
-        self.addCleanup(holder.wait)
-        self.addCleanup(holder.kill)
-        self.assertEqual(holder.stdout.readline(), "held\n")
-        with self.assertRaises(RunError) as caught:
-            with journal.locked(run.dir):
-                pass
-        self.assertEqual(str(caught.exception), "another flow command holds the run demo-1")
-        holder.kill()
-        holder.wait()
-        holder.stdout.close()
-        with journal.locked(run.dir):
-            self.assertTrue(os.path.exists(run.dir / "lock"))
-
 
 if __name__ == "__main__":
     unittest.main()

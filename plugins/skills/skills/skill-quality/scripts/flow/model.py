@@ -334,22 +334,17 @@ class Ask(Asked):
 
 @dataclass(frozen=True)
 class Scope:
-    """What @step declared. `rollback` and `timeout` are stored, not acted on yet."""
+    """What @step declared."""
     id: str
     retry: Retry | None = None
-    irreversible: bool = False
-    rollback: Callable[..., Any] | None = None
-    timeout: float | None = None
 
 
 def step(fn: Callable[..., T] | None = None, *, id: str | None = None,
-         retry: Retry | None = None, irreversible: bool = False,
-         rollback: Callable[..., Any] | None = None, timeout: float | None = None) -> Any:
+         retry: Retry | None = None) -> Any:
     """Mark a method as a scope: its steps get the path prefix `<scope id>/`.
     The scope id is `id`, or the method name with `_` as `-`."""
     def wrap(method: Callable[..., T]) -> Callable[..., T]:
-        scope = Scope(id or method.__name__.replace("_", "-"), retry, irreversible,
-                      rollback, timeout)
+        scope = Scope(id or method.__name__.replace("_", "-"), retry)
 
         @functools.wraps(method)
         def scoped(self: Flow, *args: Any, **kwargs: Any) -> T:

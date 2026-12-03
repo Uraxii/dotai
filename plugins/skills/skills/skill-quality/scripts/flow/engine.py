@@ -135,7 +135,6 @@ class Frame:
     seen: dict[str, int] = field(default_factory=dict)
     attempt: tuple[int, int] | None = None
     prior_failure: StepFailed | None = None
-    irreversible: bool = False
 
     def path(self, step_id: str) -> StepPath:
         """The same id again in one frame (a `for` loop) gets `#2`, `#3`."""
@@ -291,14 +290,6 @@ class Runtime:
     def _exec(self, path: StepPath, spec: Command, args: Mapping[str, Any],
               meta: dict[str, Any]) -> Any:
         argv = _argv(path, spec, args)
-        if path in self.journal.intents:
-            if self.frames[-1].irreversible:
-                raise Fatal(path, Exit.FATAL, None, "unknown outcome: an earlier run stopped "
-                            "inside this irreversible step before its result was recorded")
-            self.effects.say(f"run again {path}: an earlier run stopped before its result "
-                             "was recorded")
-        else:
-            self.journal.intent(path, self._now())
         env = None if spec.env is None else {
             **os.environ, **{k: codec.fill(v, args) for k, v in spec.env.items()}}
         raw = self.effects.exec(path, argv, timeout=spec.timeout, env=env,
@@ -390,9 +381,8 @@ class Runtime:
     def _attempt(self, at: Attempt, retry: Retry | None, one: Callable[[Attempt], T],
                  scope: Scope | None) -> T:
         if scope is not None:
-            self.frames.append(Frame(
-                f"{at.path}/", attempt=at.attempt, prior_failure=at.prior_failure,
-                irreversible=scope.irreversible or self.frames[-1].irreversible))
+            self.frames.append(Frame(f"{at.path}/", attempt=at.attempt,
+                                     prior_failure=at.prior_failure))
         try:
             if retry is not None and retry.delay and at.attempt and at.attempt[0] > 1:
                 self.effect(StepPath(f"{at.path}/$delay"), "sleep", None,
@@ -508,9 +498,7 @@ def _drive(flow: Flow, runtime: Runtime, inputs: Any) -> Outcome:
         failure = failed.failure
     except StepFailed as error:
         failure = _failure_of(error)
-    except KeyboardInterrupt:
-        raise
-    except BaseException as error:   # also SystemExit: any other end of main() is on the record
+    except Exception as error:
         failure = _crash_of(error)
     halt = runtime.halt
     if isinstance(halt, Suspend):
