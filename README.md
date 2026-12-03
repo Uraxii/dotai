@@ -133,7 +133,7 @@ copilot plugin marketplace add Uraxii/dotai
 copilot plugin install <plugin>@Uraxii
 ```
 
-Devin supports native setup for `shunt`, `steer`, `personal-instructions`, and `mpocock`.
+Devin supports native setup for `shunt`, `steer`, and `personal-instructions`.
 Install each plugin separately in Customize with the source
 `Uraxii/dotai#plugins/<plugin>`, or use the CLI:
 
