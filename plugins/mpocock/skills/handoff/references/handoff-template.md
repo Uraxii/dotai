@@ -1,3 +1,21 @@
+# Handoff template
+
+## Fill it out
+
+Write the template below into the handoff file. Then fill it out:
+
+- `title`: the handoff title.
+- `created_unix`: the Unix time from the file name.
+- `repository`: `git remote get-url origin`, without credentials.
+- `branch`: `git symbolic-ref --short -q HEAD`.
+- `commit`: `git rev-parse --short HEAD`.
+- `previous`: the earlier handoff this one continues, or empty.
+- `next_session_name`: a short, specific name for the next session.
+- Each section: replace the placeholder text. Keep the notice below the header.
+
+## Template
+
+````markdown
 ---
 title: ""
 created_unix: ""
@@ -39,3 +57,4 @@ Paths or URLs of specs, plans, ADRs, issues, commits, and diffs.
 ## Suggested skills
 
 Skills the next agent loads with the Skill tool, and why.
+````

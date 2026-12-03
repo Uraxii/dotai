@@ -18,20 +18,9 @@ Write handoffs into the directory the user's or project's instructions name for 
 
 ## Create the file
 
-1. Get the current Unix time: the whole seconds since 1970-01-01T00:00:00Z, for example `1764771930`. Use any tool you have, such as a shell or a script.
-2. Make the file `handoff_<unix seconds>_<name>.md` in the handoffs directory named above, in the project you work in. Use the time from step 1. `<name>` is a short name of lowercase letters, digits, and `_` only. Do not overwrite a file that exists. A hook finds handoffs by this name, so use it exactly.
-3. Copy [references/handoff-template.md](references/handoff-template.md) into the file.
-4. Fill the metadata header. Put each value on one line, in double quotes. Write `\"` for a quote and `\\` for a backslash.
-   - `title`: the handoff title.
-   - `created_unix`: the time from step 1.
-   - `repository`: the output of `git remote get-url origin`. Remove any user name, password, or token from it. Leave it empty when the remote is a local path.
-   - `branch`: the output of `git symbolic-ref --short -q HEAD`. It is empty on a detached HEAD.
-   - `commit`: the output of `git rev-parse --short HEAD`.
-   - `previous`: the path of the earlier handoff that this one continues, or empty.
-   - `next_session_name`: required. A short, specific name for the next session.
-
-   Run the git commands in the project. Outside a git repository, leave `repository`, `branch`, and `commit` empty.
-5. Fill every section of the file. Replace each placeholder text. Keep the notice below the header.
+1. Get the current Unix time in seconds.
+2. Name the file `handoff_<unix seconds>_<name>.md`. `<name>` uses only `a-z`, `0-9`, and `_`.
+3. Write and fill the file as [references/handoff-template.md](references/handoff-template.md) says.
 
 Rules:
 
