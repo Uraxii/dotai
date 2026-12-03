@@ -69,7 +69,14 @@ structuring + validation."
   880 now. 44 runner tests and 171 hook tests pass. Lint: 0 failed,
   0 warnings.
 - No `ocr` review for this branch (user decision, 2026-12-03).
-- Next: the user tries the runner. Then task 5, small (see the plan).
+- The user gave 10 real playbooks (not in the repo; one Backstage catalog
+  field each, read-only judgement, decision trees). An agent found all fit
+  the current runner with no change. None uses `Ask` or `safe_state`.
+- Next: the user proposed a redesign: typed steps and nested runbooks. See
+  the plan section "Proposed redesign". Confirm the structure with the
+  user, then prototype it on `pci-relevance`
+  in a fresh session. Ask the user to upload the playbook zip again; the
+  scratchpad copy does not survive.
 
 Try-it steps: copy `plugins/skills/tests/flow-runner/fixtures/critical-vulns`
 to a temp dir, `cd` there, `export OX_API_KEY=dummy` (the stub script exits

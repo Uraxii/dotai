@@ -248,6 +248,30 @@ class CriticalVulns(Flow):
         return self.done(VulnReport(repo=i.repo, app_id=app.app_id, critical=n.count))
 ```
 
+## Proposed redesign: steps and nested runbooks (2026-12-03)
+
+User direction; the structure waits for user confirmation. Focus: get the
+right context to the agent at the right step, and validate input and output.
+Diagrams are not a goal. Prototype on the real `pci-relevance` playbook.
+
+- One interface: a step and a runbook each take a typed input and return a
+  typed output. An agent does a step's body; Python does a runbook's body.
+- `Step(id, instruction, input, output, context)` is a data object:
+  - `instruction`: a plain string, or a `Doc` section loaded from a file.
+  - `input`: a dataclass. The runner checks it before the card is shown;
+    its fields show on the card and fill `{placeholders}`.
+  - `output`: the allowed agent answers (`Literal`, dataclass, list,
+    Optional). Invalid answer: one retry, then the run stops.
+  - `context`: extra `Doc` files injected only for this step.
+- `Runbook[I, O]` is Python: `run(self, i)` uses `if`, `for` and variables,
+  calls `self.step(STEP, input)` and `self.runbook(Child, input)`. A child's
+  steps get a path prefix (`internet-exposure/ox-tag`).
+- Steps are standalone objects, so many runbooks can share one.
+- Change from the current runner, not a rewrite: `Do` becomes `Step` with an
+  `input` type and a string-or-`Doc` instruction; add `self.runbook(...)`
+  with path prefixes. The replay engine stays.
+- Open: whether `Ask` and `Command` still have a place.
+
 ## Agent trials (task 4)
 
 2026-12-03, before the simplification. Four fresh agents ran the
