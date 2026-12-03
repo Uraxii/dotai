@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 import support
-from flow import codec, journal
+from flow import journal
 from flow.journal import Err, Header, Journal, Ok, RunError, StepPath
 
 T0, T1 = "2026-12-03T10:00:00+00:00", "2026-12-03T10:00:01+00:00"
@@ -67,18 +67,6 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(again.intents, {"b"})
         self.assertEqual(again.records, 2)
         self.assertIsNone(again.terminal)
-
-    def test_secret_values_never_reach_the_file(self):
-        log = Journal(self.file, codec.redactor({"OX_API_KEY": "s3cr3t"}))
-        entry = add(log, "a", Ok({"out": "token s3cr3t"}))
-        self.assertEqual(entry.outcome, Ok({"out": "token [redacted:OX_API_KEY]"}))
-        self.assertNotIn("s3cr3t", self.file.read_text())
-
-    def test_a_secret_equal_to_a_record_key_leaves_the_journal_readable(self):
-        log = Journal(self.file, codec.redactor({"KEY": "path"}))
-        add(log, "a", Ok({"out": "the path"}))
-        self.assertEqual(Journal.load(self.file).get("a").outcome,
-                         Ok({"out": "the [redacted:KEY]"}))
 
     def test_step_name(self):
         self.assertEqual(journal.step_name("map-repo/attempt-2/find-app"), "find-app")

@@ -138,7 +138,7 @@ class Rules(unittest.TestCase):
 
     def test_names_that_end_the_python_process(self):
         for line, name in (("raise SystemExit(1)", "SystemExit"), ("exit()", "exit"),
-                           ("quit(1)", "quit")):
+                           ("quit(1)", "quit"), ("raise KeyboardInterrupt", "KeyboardInterrupt")):
             with self.subTest(line):
                 self.one(27, f"`{name}` stops the runner and leaves no record of the run",
                          "end the run with `self.failed(Failure(...))`",

@@ -6,6 +6,7 @@ Exit codes, the same for every command:
      or FAIL lines from validate or test
   2  stop: usage error, missing run, changed flow source, diverged replay,
      missing tool, or the run ended FAILED
+  130  interrupted (Ctrl-C); the run stays open for `flow next`
 stdout carries cards and data. stderr carries progress lines (`# ...`) and
 error messages.
 """
@@ -29,6 +30,7 @@ from .journal import Run, RunError
 SKILL_ROOT = Path(__file__).resolve().parent.parent.parent   # <skill>/scripts/flow/cli.py
 MAX_LINES = 200            # every command cuts its output here
 MAX_LINE_CHARS = 4000
+EXIT_INTERRUPTED = 130     # 128 + SIGINT, as a shell reports Ctrl-C
 
 
 def bounded(text: str) -> str:
@@ -37,9 +39,10 @@ def bounded(text: str) -> str:
     return "\n".join(lines[:MAX_LINES] + ([f"... {cut} lines cut"] if cut > 0 else []))
 
 
-def emit(text: str, redact: journal.Redact = str) -> None:
-    """Print data on stdout: redacted and bounded."""
-    print(bounded(redact(text)))
+def emit(text: str) -> None:
+    """Print data on stdout, bounded. The run's values are redacted where they
+    entered it, so a card shows each step path whole."""
+    print(bounded(text))
 
 
 def problem(message: str, fix: str, redact: journal.Redact = str) -> int:
@@ -74,12 +77,12 @@ def _report(run: Run, replayed: Replay) -> int:
     outcome = replayed.outcome
     if isinstance(outcome, Suspended):
         for pending in outcome.pending:
-            emit(card.step_card(pending, run), run.redact)
+            emit(card.step_card(pending, run))
         return 0
     if isinstance(outcome, Done):
-        emit(card.done_card(outcome, run.header.flow_id), run.redact)
+        emit(card.done_card(outcome, run.header.flow_id))
         return 0
-    emit(card.failed_card(outcome, run), run.redact)
+    emit(card.failed_card(outcome, run))
     return 2
 
 
@@ -140,19 +143,22 @@ def cmd_start(args: argparse.Namespace) -> int:
     args.redact = journal.secret_filter([secret.name for secret in flow_cls.secrets])
     raw, text = _raw_value(args.set, args.json)
     try:
-        inputs = codec.parse(flow_cls.inputs, raw or {}, text=text)
+        inputs = codec.parse(flow_cls.inputs, codec.redacted(raw or {}, args.redact), text=text)
     except codec.CodecError as error:
         return problem(f"input {error}", "pass each input as --set name=value", args.redact)
     if args.dry_run:
-        emit(f"would start {flow_cls.id} with {json.dumps(codec.dump(inputs))}", args.redact)
+        emit(f"would start {flow_cls.id} with {json.dumps(codec.dump(inputs))}")
         return 0
     root = journal.flow_root()
-    left = journal.waiting_run(root)
+    try:
+        left = journal.waiting_run(root)
+        state = f"run {left} still waits for an answer"
+    except journal.RunBusy as busy:
+        left, state = busy.run_id, f"another flow command still works on run {busy.run_id}"
     run_id = engine.start(flow_cls, file, inputs, skill, root, LiveEffects()).header.run_id
     say(f"run {run_id}")
     if left is not None:
-        say(f"warning: run {left} still waits for an answer; `flow next --run {left}` "
-            "goes back to it")
+        say(f"warning: {state}; `flow next --run {left}` goes back to it")
     args.run = run_id
     return cmd_next(args)
 
@@ -172,10 +178,10 @@ def _answer(run: Run, args: argparse.Namespace, raw: Any, text: bool) -> int:
     answered = engine.answer(run, args.path, raw, LiveEffects(), text=text,
                              dry_run=args.dry_run)
     if answered.status == "dry-run":
-        emit(f"would record {args.path}: {answered.detail}", run.redact)
+        emit(f"would record {args.path}: {answered.detail}")
         return 0
     if answered.status == "rejected" and args.dry_run:
-        emit(answered.detail, run.redact)
+        emit(answered.detail)
         return 1
     if answered.status == "duplicate":
         LiveEffects().say(f"{answered.detail} already has an answer; nothing was recorded")
@@ -185,7 +191,7 @@ def _answer(run: Run, args: argparse.Namespace, raw: Any, text: bool) -> int:
 
 def cmd_vars(args: argparse.Namespace) -> int:
     with _open(args, write=False) as run:
-        emit(card.vars_table(run), run.redact)
+        emit(card.vars_table(run))
     return 0
 
 
@@ -201,7 +207,7 @@ def _step(run: Run, name: str) -> int:
         seen = ", ".join(visit.path for visit in trace) or "none"
         raise UsageError(f"the run has not reached a step `{name}` (reached: {seen})",
                          "name one of the reached steps")
-    emit("\n\n".join(card.visit_card(visit, run) for visit in found), run.redact)
+    emit("\n\n".join(card.visit_card(visit, run) for visit in found))
     return 0
 
 
@@ -271,6 +277,10 @@ def main(argv: Sequence[str]) -> int:
         return problem(str(error), error.fix, args.redact)
     except (loader.FlowNotFound, DocError) as error:
         return problem(str(error), "check the flow id and the files in the skill", args.redact)
+    except KeyboardInterrupt:
+        problem("flow was interrupted; the run is still open",
+                "run `flow next` to go on with the run")
+        return EXIT_INTERRUPTED
     except ReplayDiverged as error:
         return problem(f"replay diverged: {error}",
                        "start a new run with `flow start`; this run cannot continue", args.redact)

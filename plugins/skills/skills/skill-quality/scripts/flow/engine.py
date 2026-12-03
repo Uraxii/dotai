@@ -28,9 +28,9 @@ from .codec import CodecError
 from .effects import Effects, RawExec
 from .journal import (DONE, FAILED, Entry, Err, Header, Ok, Run, RunError, StepPath,
                       create_run, source_sha, step_name)
-from .model import (BY_EXIT, MAX_OUTPUT_CHARS, STEP_ERRORS, TAIL_LINES, Asked, Command, Exit,
-                    Failure, Fatal, Fixable, Flow, FlowFailed, InvalidAnswer, Limits, Rejected,
-                    Result, Retry, Scope, StepFailed, Timeout)
+from .model import (BY_EXIT, MAX_OUTPUT_CHARS, MAX_VALUE_STDOUT_CHARS, STEP_ERRORS, TAIL_LINES,
+                    Asked, Command, Exit, Failure, Fatal, Fixable, Flow, FlowFailed, InvalidAnswer,
+                    Limits, Rejected, Result, Retry, Scope, StepFailed, Timeout)
 
 T = TypeVar("T")
 TRACEBACK_TAIL_LINES = 6
@@ -302,6 +302,8 @@ class Runtime:
             **os.environ, **{k: codec.fill(v, args) for k, v in spec.env.items()}}
         raw = self.effects.exec(path, argv, timeout=spec.timeout, env=env,
                                 cwd=self.run.skill_root / (spec.cwd or ""))
+        redact = self.run.redact     # output enters the run here; every cut comes later
+        raw = dataclasses.replace(raw, stdout=redact(raw.stdout), stderr=redact(raw.stderr))
         self._log(raw, argv, meta)
         return self._judge(path, spec, raw)
 
@@ -311,7 +313,7 @@ class Runtime:
         (self.run.dir / "logs").mkdir(exist_ok=True)
         text = (f"argv: {json.dumps(list(argv))}\n--- stdout\n{raw.stdout}\n"
                 f"--- stderr\n{raw.stderr}\n")
-        (self.run.dir / log).write_text(self.run.redact(text), encoding="utf-8")
+        (self.run.dir / log).write_text(text, encoding="utf-8")
         meta["log"] = str(log)
 
     def _judge(self, path: StepPath, spec: Command, raw: RawExec) -> Any:
@@ -335,6 +337,9 @@ class Runtime:
             raise BY_EXIT[kind](path, kind, result, reason)
         if spec.value_type is Result:
             return result
+        if len(raw.stdout) > MAX_VALUE_STDOUT_CHARS:
+            raise Fatal(path, Exit.FATAL, result, f"stdout has {len(raw.stdout)} characters; a "
+                        f"step value may have {MAX_VALUE_STDOUT_CHARS} at most")
         try:
             return codec.parse(spec.returns, parsed)
         except CodecError as error:
@@ -552,7 +557,9 @@ class Answered:
 def answer(run: Run, name: str, raw: Any, effects: Effects, *, text: bool = False,
            dry_run: bool = False) -> Answered:
     """`flow done`: the only way an agent or human value enters the journal.
-    A dry run replays read-only: it runs no command and appends nothing."""
+    A dry run replays read-only: it runs no command and appends nothing.
+    The answer is redacted here, before any check can quote or cut it."""
+    raw = codec.redacted(raw, run.redact)
     before = replay(run, effects, read_only=dry_run)
     pending = before.outcome.pending if isinstance(before.outcome, Suspended) else ()
     target = resolve(run, pending, name)

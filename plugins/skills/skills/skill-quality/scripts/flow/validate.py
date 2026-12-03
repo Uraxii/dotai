@@ -26,7 +26,7 @@ from .model import Ask, Asked, Collect, Command, Decide, Do, Flow
 
 ALLOWED_IMPORTS = ("flow", "dataclasses", "enum", "typing")
 BANNED_CALLS = ("eval", "exec", "open", "__import__")
-PROCESS_ENDERS = ("SystemExit", "exit", "quit")
+PROCESS_ENDERS = ("SystemExit", "KeyboardInterrupt", "exit", "quit")
 STEP_ID = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
 ATTEMPT_ID = re.compile(r"attempt-\d+")
 SPEC_OF = {"run": Command, "do": Do, "collect": Collect, "decide": Decide, "ask": Ask}

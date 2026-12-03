@@ -27,6 +27,7 @@ __all__ = ["Branded", "Doc"]
 T = TypeVar("T")
 TAIL_LINES = 20
 MAX_OUTPUT_CHARS = 4000    # of one Command's stdout or stderr that a Result keeps
+MAX_VALUE_STDOUT_CHARS = 100_000   # stdout that a declared `returns` type is parsed from
 
 
 class Exit(IntEnum):
