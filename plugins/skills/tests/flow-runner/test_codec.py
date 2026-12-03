@@ -1,3 +1,4 @@
+import json
 import unittest
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
@@ -125,6 +126,21 @@ class TextTest(unittest.TestCase):
         clean = codec.redactor({"OX_API_KEY": 'p"w', "EMPTY": ""})
         self.assertEqual(clean('token p"w and "p\\"w"'),
                          'token [redacted:OX_API_KEY] and "[redacted:OX_API_KEY]"')
+
+    def test_redactor_replaces_both_json_escaped_forms(self):
+        secret = 'p"w\\\u00e9-secret'
+        clean = codec.redactor({"KEY": secret})
+        for text in (json.dumps(secret), json.dumps(secret, ensure_ascii=False)):
+            self.assertEqual(clean(text), '"[redacted:KEY]"')
+
+    def test_redactor_never_redacts_inside_its_own_marker(self):
+        clean = codec.redactor({"KEY_A": "abcdefgh", "KEY_B": "redacted"})
+        self.assertEqual(clean("abcdefgh and redacted"), "[redacted:KEY_A] and [redacted:KEY_B]")
+
+    def test_redacted_changes_string_values_and_keeps_keys(self):
+        clean = codec.redactor({"KEY": "path"})
+        self.assertEqual(codec.redacted({"path": ["a path", 1, {"path": "path"}]}, clean),
+                         {"path": ["a [redacted:KEY]", 1, {"path": "[redacted:KEY]"}]})
 
 
 if __name__ == "__main__":

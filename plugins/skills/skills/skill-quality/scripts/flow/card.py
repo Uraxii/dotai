@@ -101,8 +101,7 @@ def value_text(entry: Entry) -> str:
     """One bounded line for an entry's outcome."""
     text = (json.dumps(entry.outcome.value) if isinstance(entry.outcome, Ok)
             else f"{entry.outcome.type}: {entry.outcome.reason}")
-    cut = len(text) - MAX_VALUE_CHARS
-    return text if cut <= 0 else f"{text[:MAX_VALUE_CHARS]}... {cut} chars cut"
+    return codec.clip(text, MAX_VALUE_CHARS)
 
 
 def vars_table(run: Run) -> str:

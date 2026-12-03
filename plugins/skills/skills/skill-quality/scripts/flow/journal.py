@@ -8,6 +8,10 @@
     logs/<seq>.log              full stdout and stderr of a Command
     lock                        flock, held for one CLI invocation
 
+The journal is read only under the lock (`opened`). A command that can write
+holds it exclusive. A command that only reads holds it shared and never
+changes the file, so it cannot cut a line that a writer has not finished.
+
 Status, the pending step and every variable are derived from the journal by
 replay. Nothing else stores them, so nothing can disagree with the journal.
 A record is an `entry` (the final outcome of one core call), an `intent`
@@ -15,6 +19,7 @@ A record is an `entry` (the final outcome of one core call), an `intent`
 """
 from __future__ import annotations
 
+import dataclasses
 import fcntl
 import hashlib
 import json
@@ -34,6 +39,8 @@ Redact = Callable[[str], str]
 DONE = StepPath("$done")
 FAILED = StepPath("$failed")
 _ATTEMPT = re.compile(r"attempt-\d+")
+_RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")   # one directory name; never `..` or a path
+MIN_SECRET_CHARS = 8
 
 
 def step_name(path: str) -> str:
@@ -59,6 +66,7 @@ class Header:
     source_sha: str           # sha256 over flows/*.py; a mismatch fails closed
     inputs: Any               # dumped Inputs
     started_at: str
+    skill_root: str           # absolute; `next` and `done` find the skill here
     secrets: list[str] = field(default_factory=list)   # names only
 
 
@@ -111,15 +119,17 @@ class Journal:
         self.repaired = False     # load cut a torn last line
 
     @classmethod
-    def load(cls, file: Path, redact: Redact = str) -> Journal:
-        """Read every line. A torn last line (crash mid-write) is cut from the
-        file before anything is appended after it."""
+    def load(cls, file: Path, redact: Redact = str, *, repair: bool = False) -> Journal:
+        """Read every whole line. A torn last line (crash mid-write) is never
+        read. `repair` also cuts it from the file, so that a later append
+        starts on a new line. Only the holder of the exclusive lock may
+        repair: without that lock, the torn line can be a write in progress."""
         journal = cls(file, redact)
         if not file.exists():
             return journal
         data = file.read_bytes()
         whole = data[:data.rfind(b"\n") + 1]
-        if len(whole) != len(data):
+        if repair and len(whole) != len(data):
             os.truncate(file, len(whole))
             journal.repaired = True
         for number, line in enumerate(whole.decode().splitlines(), start=1):
@@ -143,9 +153,10 @@ class Journal:
         self.records += 1
 
     def _write(self, record: Mapping[str, Any]) -> None:
-        """One line, redacted, flushed and synced. The index is built from the
-        stored text, so memory never holds a value the file does not."""
-        line = self.redact(json.dumps(record, separators=(",", ":")))
+        """One line, flushed and synced. Each string value is redacted before
+        the record becomes JSON text. The index is built from the stored
+        text, so memory never holds a value the file does not."""
+        line = json.dumps(codec.redacted(record, self.redact), separators=(",", ":"))
         self.file.parent.mkdir(parents=True, exist_ok=True)
         with self.file.open("a", encoding="utf-8") as out:
             out.write(line + "\n")
@@ -216,57 +227,95 @@ def flow_root() -> Path:
 
 
 def secret_filter(names: list[str]) -> Redact:
-    """Redaction for the values of the named environment variables."""
-    return codec.redactor({name: os.environ.get(name, "") for name in names})
+    """Redaction for the values of the named environment variables. A very
+    short value is refused: it would also match ordinary words in the output."""
+    values = {name: os.environ.get(name, "") for name in names}
+    for name, value in values.items():
+        if 0 < len(value) < MIN_SECRET_CHARS:
+            raise RunError(
+                f"the secret {name} has {len(value)} characters; a value that short cannot "
+                "be redacted without damage to other text",
+                f"give {name} a value of {MIN_SECRET_CHARS} or more characters")
+    return codec.redactor(values)
 
 
-def create_run(header: Header, skill_root: Path, root: Path) -> Run:
+def create_run(header: Header, root: Path) -> Run:
     """Make the run directory, write state.json once, point `current` at it.
     Secret values in the inputs are redacted before they are stored."""
     redact = secret_filter(header.secrets)
+    stored = dataclasses.replace(header, inputs=codec.redacted(header.inputs, redact))
     run_dir = root / "runs" / header.run_id
     run_dir.mkdir(parents=True)
     (root / ".gitignore").write_text("*\n", encoding="utf-8")
-    text = redact(json.dumps(codec.dump(header), indent=2))
+    text = json.dumps(codec.dump(stored), indent=2)
     (run_dir / "state.json").write_text(text + "\n", encoding="utf-8")
     (root / "current").write_text(header.run_id + "\n", encoding="utf-8")
-    stored = codec.parse(Header, json.loads(text))
-    return Run(run_dir, stored, Journal(run_dir / "journal.jsonl", redact), skill_root, redact)
+    return Run(run_dir, stored, Journal(run_dir / "journal.jsonl", redact),
+               Path(header.skill_root), redact)
 
 
-def open_run(run_id: str | None, skill_root: Path, root: Path) -> Run:
-    """`run_id` None reads `.flow/current`. A flow source that changed since
-    `start` fails closed."""
-    current = root / "current"
+def _read_header(run_id: str | None, root: Path) -> tuple[Path, Header]:
+    """`run_id` None reads `.flow/current`."""
     if run_id is None:
+        current = root / "current"
         if not current.exists():
             raise RunError(f"no run in {root}", "start one with `flow start <flow-id>`")
         run_id = current.read_text(encoding="utf-8").strip()
+    if not _RUN_ID.fullmatch(run_id):
+        raise RunError(f"`{run_id}` is not a run id",
+                       "pass the name of a directory in .flow/runs")
     run_dir = root / "runs" / run_id
     state = run_dir / "state.json"
     if not state.exists():
         raise RunError(f"no run {run_id} in {root}", "start one with `flow start <flow-id>`")
     try:
-        header = codec.parse(Header, json.loads(state.read_text(encoding="utf-8")))
+        return run_dir, codec.parse(Header, json.loads(state.read_text(encoding="utf-8")))
     except ValueError as error:
         raise RunError(f"{state}: not a run header ({error})",
                        "start a new run with `flow start`") from None
-    if header.source_sha != source_sha(skill_root):
-        raise RunError(f"flows/ changed after run {run_id} started",
-                       "start a new run with `flow start`; the old run cannot continue")
-    redact = secret_filter(header.secrets)
-    journal = Journal.load(run_dir / "journal.jsonl", redact)
-    return Run(run_dir, header, journal, skill_root, redact)
 
 
 @contextmanager
-def locked(run_dir: Path) -> Iterator[None]:
-    """One writer per run. The kernel drops the lock when the process dies, so
-    a crash never leaves a stale lock."""
+def opened(run_id: str | None, skill_root: Path | None, root: Path, *,
+           write: bool) -> Iterator[Run]:
+    """The run, with its journal loaded under the lock, for the length of the
+    block. The skill root comes from the run header. `skill_root` is what the
+    user named, or None; a different skill than the run's is refused. A flow
+    source that changed since `start` fails closed."""
+    run_dir, header = _read_header(run_id, root)
+    home = Path(header.skill_root)
+    if skill_root is not None and skill_root != home:
+        raise RunError(f"run {header.run_id} belongs to the skill {home}, not {skill_root}",
+                       f"run the command again without --skill, or with --skill {home}")
+    if header.source_sha != source_sha(home):
+        raise RunError(f"flows/ changed after run {header.run_id} started",
+                       "start a new run with `flow start`; the old run cannot continue")
+    redact = secret_filter(header.secrets)
+    with locked(run_dir, exclusive=write):
+        journal = Journal.load(run_dir / "journal.jsonl", redact, repair=write)
+        yield Run(run_dir, header, journal, home, redact)
+
+
+def waiting_run(root: Path) -> str | None:
+    """The id of the current run when it has not ended. A run that cannot be
+    opened cannot continue, so it does not wait."""
+    try:
+        with opened(None, None, root, write=False) as run:
+            return None if run.journal.terminal else run.header.run_id
+    except RunError:
+        return None
+
+
+@contextmanager
+def locked(run_dir: Path, *, exclusive: bool = True) -> Iterator[None]:
+    """One writer per run, or any number of readers. Nobody waits: a held lock
+    is refused. The kernel drops the lock when the process dies, so a crash
+    never leaves a stale lock."""
+    mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
     with (run_dir / "lock").open("a") as handle:
         try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(handle, mode | fcntl.LOCK_NB)
         except BlockingIOError:
             raise RunError(f"another flow command holds the run {run_dir.name}",
-                           "wait for it to end, then run `flow next`") from None
+                           "wait for it to end, then run this command again") from None
         yield

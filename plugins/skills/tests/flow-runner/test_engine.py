@@ -407,6 +407,38 @@ class Failures(unittest.TestCase):
         skill.effects = SealedEffects()
         self.assertEqual(skill.replay(rerun=True).outcome, ended.outcome)
 
+    def test_system_exit_in_flow_code_is_journaled_as_failed(self):
+        skill = support.Skill(self, plain_flow(
+            'self.note("seen", "before")\n            raise SystemExit(3)'))
+        ended = skill.start()
+        self.assertEqual(ended.outcome.failure.reason, "uncaught SystemExit in the flow code: 3")
+        self.assertEqual(skill.paths(), ["seen", "$failed"])
+
+    def test_failed_cannot_be_undone_by_an_except_block(self):
+        body = ('try:\n                self.failed(Failure("no app"))\n            '
+                "except Exception:\n                pass\n            return self.done(Out())")
+        skill = support.Skill(self, plain_flow(body))
+        self.assertEqual(skill.start().outcome.failure.reason, "no app")
+        self.assertEqual(skill.paths(), ["$failed"])
+
+    def test_done_dry_run_runs_no_command_and_records_nothing(self):
+        body = ('self.do("work", self.work, repo="r")\n            '
+                'self.run("probe", self.probe)\n            '
+                'self.do("second", self.work, repo="r")\n            return self.done(Out())')
+        skill = support.Skill(self, plain_flow(body))
+        skill.start()
+        skill.effects = Killed()
+        with self.assertRaises(KeyboardInterrupt):
+            skill.answer("work", None)
+        skill.reopen()
+        skill.effects = FakeEffects({"probe": [FakeExec(0)]})
+        records = len(skill.records())
+        with self.assertRaises(UsageError) as caught:
+            skill.answer("second", None, dry_run=True)
+        self.assertEqual(str(caught.exception),
+                         "no step `second` waits for an answer (waiting: none)")
+        self.assertEqual((skill.effects.ran, len(skill.records())), ([], records))
+
     def test_main_without_done_fails(self):
         skill = support.Skill(self, plain_flow("return Out()"))
         self.assertEqual(skill.start().outcome.failure.reason, "main() returned without done()")

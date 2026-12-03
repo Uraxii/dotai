@@ -52,7 +52,8 @@ class Skill:
 
     def reopen(self):
         from flow import journal
-        self.run = journal.open_run(None, self.root, self.state)
+        with journal.opened(None, self.root, self.state, write=True) as run:
+            self.run = run
 
     def paths(self) -> list[str]:
         return list(self.run.journal.entries)
