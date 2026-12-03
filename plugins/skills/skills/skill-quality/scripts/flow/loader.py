@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import ast
-import importlib.machinery
 import importlib.util
 import sys
-from types import CodeType
 from pathlib import Path
 
 from .model import Flow
@@ -15,14 +13,6 @@ STEP_METHODS = ("run", "do", "collect", "decide", "ask", "sleep", "now", "note")
 
 class FlowNotFound(LookupError):
     pass
-
-
-class _FromSource(importlib.machinery.SourceFileLoader):
-    """Compiles the source on every load. A cached .pyc could run code that
-    the source hash in the run header did not cover."""
-
-    def get_code(self, fullname: str) -> CodeType:
-        return self.source_to_code(self.get_data(self.path), self.path)
 
 
 def flow_ids(skill_root: Path) -> dict[str, Path]:
@@ -67,7 +57,7 @@ def load_flow(file: Path, skill_root: Path) -> type[Flow]:
     if str(skill_root) not in sys.path:
         sys.path.insert(0, str(skill_root))
     name = f"_flow_{file.stem}"
-    spec = importlib.util.spec_from_loader(name, _FromSource(name, str(file)))
+    spec = importlib.util.spec_from_file_location(name, file)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module

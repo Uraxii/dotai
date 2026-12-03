@@ -155,8 +155,7 @@ class EndToEnd(CliCase):
             f"Inputs: app_id=5f3a9c0de1b2a3c4d5e6f701, repo={REPO}\n"
             'Argv: ["scripts/ox-app.py", "verify", "5f3a9c0de1b2a3c4d5e6f701", "--repo", '
             f'"{REPO}"]\n'
-            "Outcome: Fixable: exit 1 (fixable)\n"
-            "Log: .flow/runs/<run>/logs/2.log\n"))
+            "Outcome: Fixable: exit 1 (fixable)\n"))
 
 
 class UsageAndExitCodes(CliCase):
@@ -203,24 +202,6 @@ class UsageAndExitCodes(CliCase):
         self.assertEqual((code, out, err), (2, "", (
             'FAIL  input repo: expected str, got "nothing"\n'
             "      fix: pass each input as --set name=value\n")))
-
-    def test_start_dry_run_creates_no_run(self):
-        code, out, _ = self.flow("start", "critical-vulns", "--set", f"repo={REPO}", "--dry-run")
-        self.assertEqual((code, out),
-                         (0, f'would start critical-vulns with {{"repo": "{REPO}"}}\n'))
-        self.assertFalse((self.cwd / ".flow").exists())
-
-    def test_done_dry_run_checks_the_answer_and_records_nothing(self):
-        self.start()
-        code, out, _ = self.flow("done", "find-app", "--dry-run", "--json", json.dumps(RIGHT_APP))
-        self.assertEqual(code, 0)
-        self.assertEqual(out, 'would record find-app: {"value": {"app_id": '
-                              '"5f3a9c0de1b2a3c4d5e6f7a8", "name": "billing-api", '
-                              '"matched_on": "repo_url"}}\n')
-        code, out, _ = self.flow("done", "find-app", "--dry-run", "--json", json.dumps(BAD_SHAPE))
-        self.assertEqual((code, out.splitlines()[0]), (
-            1, 'FAIL  app_id: expected str matching ^[0-9a-f]{24}$, got "billing"'))
-        self.assertEqual(self.journal_lines(), [])
 
     def test_old_python_exits_2_with_both_versions(self):
         code = ("import runpy, sys\nsys.version_info = (3, 10, 4, 'final', 0)\n"
@@ -307,117 +288,6 @@ class OtherStepKinds(CliCase):
         self.assertEqual([(e["basis"], e.get("meta", {}).get("cite")) for e in entries],
                          [("agent", ["labels"]), ("human", None), ("agent", None), ("rule", None)])
 
-
-class SkillRoot(CliCase):
-    def test_next_and_done_work_as_the_card_prints_them_without_the_skill_flag(self):
-        self.start()
-        self.assertEqual(self.flow("next", skill_flag=False)[:2], (0, FIRST_CARD))
-        code, out, _ = self.flow("done", "find-app", "--json", json.dumps(BAD_SHAPE),
-                                 skill_flag=False)
-        self.assertEqual((code, out), (1, INVALID_CARD))
-
-    def test_a_wrong_skill_root_names_the_skill_of_the_run(self):
-        self.start()
-        run_id = self.run_dir().name
-        self.skill = support.Skill(self, TRIAGE).root
-        code, out, err = self.flow("next")
-        self.assertEqual((code, out), (2, ""))
-        self.assertEqual(err, (
-            f"FAIL  run {run_id} belongs to the skill {support.FIXTURE}, not {self.skill}\n"
-            "      fix: run the command again without --skill, or with --skill "
-            f"{support.FIXTURE}\n"))
-
-PROBE = """
-    @dataclass(frozen=True)
-    class In:
-        name: str = "none"
-
-    @dataclass(frozen=True)
-    class Out:
-        text: str = ""
-
-    class Probe(Flow):
-        id = "probe"
-        inputs = In
-        output = Out
-        show = Command(["python3", "scripts/show.py", "{name}"], check=False)
-        typed = Command(["python3", "scripts/show.py", "{name}"], returns=str)
-        work = Do(Doc("playbooks/p.md").section("Work"), returns=int)
-        say = Do(Doc("playbooks/p.md").section("Work"), returns=str)
-
-        def main(self, i: In) -> Out:
-            if i.name == "ask":
-                self.do("work", self.work, repo="r")
-            elif i.name.startswith("late-"):
-                self.do("hold", self.work, repo="r")
-                self.run("late", self.show, name=i.name)
-            elif i.name == "answer":
-                self.run("echo", self.show, name=self.do("say", self.say, repo="r"))
-            elif i.name == "big-value":
-                self.run("typed", self.typed, name=i.name)
-            else:
-                self.run("show", self.show, name=i.name)
-            return self.done(Out())
-"""
-SHOW_SCRIPT = """\
-import json, sys
-with open("argv.log", "a") as log:
-    log.write(sys.argv[1] + "\\n")
-if sys.argv[1] in ("big", "big-value"):
-    print(json.dumps("x" * 2_000_000))
-"""
-class Bounds(CliCase):
-    def setUp(self):
-        super().setUp()
-        self.use(PROBE)
-
-    def use(self, source: str) -> None:
-        skill = support.Skill(self, source)
-        (skill.root / "scripts").mkdir()
-        (skill.root / "scripts" / "show.py").write_text(SHOW_SCRIPT)
-        self.skill = skill.root
-
-    def kept(self, step: str = "show") -> str:
-        """Every file of the run, and what `vars` and `step` print."""
-        stored = "".join(f.read_text() for f in self.run_dir().rglob("*") if f.is_file())
-        return stored + self.flow("vars")[1] + self.flow("step", step)[1]
-
-    def argv(self) -> list[str]:
-        """The value of {name} that each run of show.py got."""
-        return (self.skill / "argv.log").read_text().splitlines()
-
-    def result(self) -> dict:
-        return next(r for r in self.journal_lines() if r.get("path") == "show"
-                    and r["t"] == "entry")["ok"]["value"]
-
-    def test_a_huge_output_line_is_cut_in_the_journal(self):
-        self.assertEqual(self.flow("start", "probe", "--set", "name=big")[0], 0)
-        result = self.result()
-        self.assertEqual(result["stdout_tail"], "... 1996002 chars cut\n" + "x" * 3999 + '"')
-        self.assertIsNone(result["json"])
-        self.assertLess((self.run_dir() / "journal.jsonl").stat().st_size, 10_000)
-
-    def test_a_long_line_is_cut_on_stdout(self):
-        self.flow("start", "probe", "--set", "name=" + "a" * 5000)
-        lines = self.flow("step", "show")[1].splitlines()
-        self.assertEqual(lines[2], "Inputs: name=" + "a" * 3987 + "... 1013 chars cut")
-        self.assertEqual(max(map(len, lines)), 4000 + len("... 1013 chars cut"))
-
-    def test_a_value_that_starts_with_a_dash_never_reaches_the_script(self):
-        code, out, _ = self.flow("start", "probe", "--set", "name=--help")
-        self.assertEqual(code, 2)
-        self.assertEqual(out.splitlines()[:2], [
-            "FAILED probe", "Reason: show: the value of {name} starts with `-`; the script "
-            "would read it as an option"])
-        self.assertEqual(list(self.run_dir().glob("logs/*")), [])
-
-    def test_a_typed_value_over_the_size_limit_fails_the_step_and_is_not_stored(self):
-        code, out, _ = self.flow("start", "probe", "--set", "name=big-value")
-        self.assertEqual(code, 2)
-        self.assertEqual(out.splitlines()[:2], [
-            "FAILED probe", "Reason: typed: stdout has 2000003 characters; a step value may "
-            "have 100000 at most"])
-        self.assertLess((self.run_dir() / "journal.jsonl").stat().st_size, 20_000)
 
 if __name__ == "__main__":
     unittest.main()

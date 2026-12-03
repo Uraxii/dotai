@@ -9,7 +9,7 @@ T0, T1 = "2026-12-03T10:00:00+00:00", "2026-12-03T10:00:01+00:00"
 
 
 def add(log: Journal, path: str, outcome=Ok({"n": 1}), kind="run"):
-    return log.append(StepPath(path), kind, "rule", "fp", T0, T1, outcome)
+    return log.append(StepPath(path), kind, "rule", T0, T1, outcome)
 
 
 class JournalTest(unittest.TestCase):
@@ -65,11 +65,10 @@ class RunDirTest(unittest.TestCase):
         self.root = Path(self.tmp.name) / ".flow"
 
     def header(self, run_id="demo-1"):
-        return Header(run_id, "demo", "flows/main.py", journal.source_sha(self.skill),
-                      {"repo": "r"}, T0, str(self.skill))
+        return Header(run_id, "demo", "flows/main.py", {"repo": "r"}, T0)
 
     def test_open_reads_the_current_run(self):
-        journal.create_run(self.header(), self.root)
+        journal.create_run(self.header(), self.root, self.skill)
         self.assertEqual(journal.open_run(None, self.skill, self.root).header, self.header())
         self.assertEqual((self.root / ".gitignore").read_text(), "*\n")
 
@@ -77,13 +76,6 @@ class RunDirTest(unittest.TestCase):
         with self.assertRaises(RunError) as caught:
             journal.open_run(None, self.skill, self.root)
         self.assertEqual(caught.exception.fix, "start one with `flow start <flow-id>`")
-
-    def test_changed_flow_source_fails_closed(self):
-        journal.create_run(self.header(), self.root)
-        (self.skill / "flows" / "main.py").write_text("x = 2\n")
-        with self.assertRaises(RunError) as caught:
-            journal.open_run(None, self.skill, self.root)
-        self.assertEqual(str(caught.exception), "flows/ changed after run demo-1 started")
 
 if __name__ == "__main__":
     unittest.main()

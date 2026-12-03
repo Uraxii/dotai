@@ -1,6 +1,6 @@
 """One parser for every place a value crosses into a run: `--set k=v`, an
 answer, a Command's stdout, a journal value read back on replay. Also the
-`{name}` placeholder filler and the canonical JSON used for fingerprints.
+`{name}` placeholder filler and the canonical JSON shown on cards.
 No other module converts types."""
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ T = TypeVar("T")
 JsonValue = Any  # what json.loads returns
 _PLACEHOLDER = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
 _TRUE, _FALSE = "true", "false"
-MAX_SHOWN_CHARS = 200     # a wrong value quoted in an error message
 
 
 class CodecError(ValueError):
@@ -38,18 +37,12 @@ class CodecError(ValueError):
                 "      fix: answer again with a value of that shape")
 
 
-def clip(text: str, limit: int) -> str:
-    """`text`, or its first `limit` characters and a count of the rest."""
-    cut = len(text) - limit
-    return text if cut <= 0 else f"{text[:limit]}... {cut} chars cut"
-
-
 def _show(value: Any) -> str:
     try:
         text = json.dumps(value)
     except TypeError:
         text = repr(value)
-    return clip(text, MAX_SHOWN_CHARS)
+    return text
 
 
 def Branded(base: type[T], *, pattern: str) -> type[T]:
@@ -204,7 +197,7 @@ def dump(value: Any) -> JsonValue:
 
 
 def canonical(value: Any) -> str:
-    """Stable JSON text for a fingerprint: sorted keys, dataclasses as objects,
+    """Stable JSON text: sorted keys, dataclasses as objects,
     a type as its description, a callable left out by the caller."""
     def fallback(obj: Any) -> Any:
         if isinstance(obj, type) or typing.get_origin(obj) is not None:
