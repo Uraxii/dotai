@@ -10,7 +10,7 @@
 #   in the patch's file headers.
 #
 # It acts only on a file that exists and whose name has the form
-# handoff_<YYYYMMDDTHHMMSSZ>_<name>.md. When an edit names more than one, the
+# handoff_<unix seconds>_<name>.md. When an edit names more than one, the
 # last one counts. It reads title and next_session_name from the file's
 # header and injects the reply text.
 #
@@ -46,7 +46,7 @@ while IFS= read -r path; do
   path=${path//\\//}
   [ -n "$path" ] || continue
   case "$path" in /* | [A-Za-z]:/*) ;; *) path="$cwd/$path" ;; esac
-  [[ "${path##*/}" =~ ^handoff_[0-9]{8}T[0-9]{6}Z_[a-z0-9_]+\.md$ ]] || continue
+  [[ "${path##*/}" =~ ^handoff_[0-9]+_[a-z0-9_]+\.md$ ]] || continue
   [ -f "$path" ] && file=$path
 done <<<"$paths"
 [ -n "$file" ] || exit 0

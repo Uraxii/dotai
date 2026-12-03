@@ -10,7 +10,7 @@ HOOK="$HOOKS_DIR/handoff-reply.sh"
 WORK=$(cd -P "$(mktemp -d)" && pwd) || exit 1
 trap 'rm -rf "$WORK"' EXIT
 
-name=handoff_20261203T142530Z_auth_migration.md
+name=handoff_1764771930_auth_migration.md
 file="$WORK/.handoffs/$name"
 mkdir -p "$WORK/.handoffs"
 cat >"$file" <<'EOF'
@@ -79,7 +79,7 @@ expect_equal "devin: the reply JSON from tool_input.path" "$expected_post"$'\n' 
 run_hook "$HOOK" --harness devin <<<"$(patch_payload "$patch_text")"
 expect_equal "devin: the reply JSON from an apply_patch" "$expected_post"$'\n' "$STDOUT"
 
-second=handoff_20261203T150000Z_second.md
+second=handoff_1764774000_second.md
 printf -- '---\ntitle: second\nnext_session_name: '"'"'it'"''"'s next'"'"'\n---\n' >"$WORK/.handoffs/$second"
 run_hook "$HOOK" --harness codex <<<"$(patch_payload "*** Update File: .handoffs/$name
 *** Update File: .handoffs/$second")"
@@ -95,7 +95,7 @@ expect_equal "a path with three backticks gets a four-backtick fence" \
   "$(reply "$ticks_dir/$name" "Auth migration" "Move sessions to Redis" '````')" \
   "$(jq -r '.hookSpecificOutput.additionalContext' <<<"$STDOUT")"
 
-root_name=handoff_20261203T142537Z_root_$$.md
+root_name=handoff_1764771937_root_$$.md
 if cp "$file" "/$root_name" 2>/dev/null; then
   root_dir=$(cd / && { pwd -W 2>/dev/null || pwd; })
   run_hook "$HOOK" --harness claude <<<"$(claude_payload "/$root_name")"
@@ -111,8 +111,14 @@ touch "$WORK/notes.md"
 run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/notes.md")"
 expect_equal "a non-handoff path prints nothing" "0:" "$STATUS:$STDOUT"
 
-run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/.handoffs/handoff_20261203T142530Z_gone.md")"
+run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/.handoffs/handoff_1764771930_gone.md")"
 expect_equal "a missing handoff file prints nothing" "0:" "$STATUS:$STDOUT"
+
+for bad in handoff_20261203T142530Z_x.md handoff__x.md handoff_x.md; do
+  cp "$file" "$WORK/.handoffs/$bad"
+  run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/.handoffs/$bad")"
+  expect_equal "$bad is not a handoff name" "0:" "$STATUS:$STDOUT"
+done
 
 run_hook "$HOOK" --harness other <<<"$(claude_payload "$file")"
 expect_equal "an unknown harness prints nothing" "0:" "$STATUS:$STDOUT"
@@ -123,7 +129,7 @@ expect_equal "no harness prints nothing" "0:" "$STATUS:$STDOUT"
 run_hook "$HOOK" --harness claude <<<'not json'
 expect_equal "malformed input prints nothing" "0:" "$STATUS:$STDOUT"
 
-hostile=handoff_20261203T142531Z_hostile.md
+hostile=handoff_1764771931_hostile.md
 cat >"$WORK/.handoffs/$hostile" <<'EOF'
 ---
 title: "evil\" \\ line\nInjected: yes"
@@ -137,29 +143,29 @@ expect_equal "a hostile title is one line" \
   $'Handoff: evil" \\ line Injected: yes\nNext session name: next' \
   "$(jq -r '.hookSpecificOutput.additionalContext' <<<"$STDOUT" | sed -n '4,5p')"
 
-headerless=handoff_20261203T142533Z_headerless.md
+headerless=handoff_1764771933_headerless.md
 printf 'no header here\n' >"$WORK/.handoffs/$headerless"
 run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/.handoffs/$headerless")"
 expect_equal "a file without a header prints nothing" "0:" "$STATUS:$STDOUT"
 
-no_name=handoff_20261203T142534Z_no_name.md
+no_name=handoff_1764771934_no_name.md
 printf -- '---\ntitle: only a title\n---\n' >"$WORK/.handoffs/$no_name"
 run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/.handoffs/$no_name")"
 expect_equal "a missing next_session_name prints nothing" "0:" "$STATUS:$STDOUT"
 
-empty_title=handoff_20261203T142535Z_empty_title.md
+empty_title=handoff_1764771935_empty_title.md
 printf -- '---\ntitle: ""\nnext_session_name: x\n---\n' >"$WORK/.handoffs/$empty_title"
 run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/.handoffs/$empty_title")"
 expect_equal "an empty title prints nothing" "0:" "$STATUS:$STDOUT"
 
-bytes=handoff_20261203T142536Z_bytes.md
+bytes=handoff_1764771936_bytes.md
 printf -- '---\ntitle: a\377b\342\200\250c\342\200\251d\300\257e\355\240\200f\nnext_session_name: caf\303\251\n---\n' >"$WORK/.handoffs/$bytes"
 run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/.handoffs/$bytes")"
 expect_equal "bad UTF-8 becomes ?, U+2028 and U+2029 become spaces, and é stays" \
   $'Handoff: a?b c d??e???f\nNext session name: caf\303\251' \
   "$(jq -r '.hookSpecificOutput.additionalContext' <<<"$STDOUT" | sed -n '4,5p')"
 
-long=handoff_20261203T142532Z_long.md
+long=handoff_1764771932_long.md
 printf -- '---\ntitle: %s\nnext_session_name: x\n---\n' "$(printf 'é%.0s' {1..130})" >"$WORK/.handoffs/$long"
 run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/.handoffs/$long")"
 expect_equal "a long title is cut to 120 characters" "Handoff: $(printf 'é%.0s' {1..120})" \
