@@ -40,7 +40,7 @@ class JournalTest(unittest.TestCase):
             add(log, "a")
         self.assertEqual(str(caught.exception), "journal already has an entry for a")
 
-    def test_torn_last_line_is_cut_before_the_next_append(self):
+    def test_hole_5_torn_last_line_is_cut_before_the_next_append(self):
         log = Journal(self.file)
         add(log, "a")
         with self.file.open("a") as out:
@@ -111,7 +111,7 @@ class RunDirTest(unittest.TestCase):
             journal.open_run(None, self.skill, self.root)
         self.assertEqual(str(caught.exception), "flows/ changed after run demo-1 started")
 
-    def test_lock_is_refused_while_held_and_free_after_the_holder_dies(self):
+    def test_hole_6_lock_is_refused_while_held_and_free_after_the_holder_dies(self):
         run = journal.create_run(self.header(), self.skill, self.root)
         holder = subprocess.Popen(
             [sys.executable, "-c",

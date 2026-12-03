@@ -16,18 +16,16 @@ import json
 import os
 import secrets
 import shutil
-import subprocess
-import sys
-import time
 import traceback
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal, NoReturn, Protocol, TypeVar
+from typing import Any, Literal, NoReturn, TypeVar
 
 from . import codec, loader
 from .codec import CodecError
+from .effects import Effects, RawExec
 from .journal import (DONE, FAILED, Entry, Err, Header, Ok, Run, RunError, StepPath,
                       create_run, source_sha, step_name)
 from .model import (BY_EXIT, STEP_ERRORS, TAIL_LINES, Asked, Command, Exit, Failure, Fatal,
@@ -36,56 +34,6 @@ from .model import (BY_EXIT, STEP_ERRORS, TAIL_LINES, Asked, Command, Exit, Fail
 
 T = TypeVar("T")
 TRACEBACK_TAIL_LINES = 6
-EXIT_NOT_FOUND = 127
-
-
-# --- the outside world ------------------------------------------------------
-
-@dataclass(frozen=True)
-class RawExec:
-    exit_code: int
-    stdout: str
-    stderr: str
-    duration: float
-    timed_out: bool = False
-
-
-class Effects(Protocol):
-    """Everything non-deterministic. LiveEffects here; fakes in testing.py."""
-    def exec(self, path: StepPath, argv: Sequence[str], *, timeout: float,
-             env: Mapping[str, str] | None, cwd: Path) -> RawExec: ...
-    def sleep(self, seconds: float) -> None: ...
-    def now(self) -> datetime: ...          # always time-zone aware, UTC
-    def say(self, line: str) -> None: ...   # one progress line
-
-
-class LiveEffects:
-    def exec(self, path: StepPath, argv: Sequence[str], *, timeout: float,
-             env: Mapping[str, str] | None, cwd: Path) -> RawExec:
-        """Run argv as a list, never through a shell."""
-        started = time.monotonic()
-        try:
-            done = subprocess.run(list(argv), capture_output=True, text=True, timeout=timeout,
-                                  env=env, cwd=cwd, stdin=subprocess.DEVNULL, check=False)
-        except subprocess.TimeoutExpired as late:
-            return RawExec(Exit.TRANSIENT, _text(late.stdout), _text(late.stderr),
-                           time.monotonic() - started, timed_out=True)
-        except OSError as error:
-            return RawExec(EXIT_NOT_FOUND, "", f"cannot run {argv[0]}: {error}", 0.0)
-        return RawExec(done.returncode, done.stdout, done.stderr, time.monotonic() - started)
-
-    def sleep(self, seconds: float) -> None:
-        time.sleep(seconds)
-
-    def now(self) -> datetime:
-        return datetime.now(timezone.utc)
-
-    def say(self, line: str) -> None:
-        print(f"# {line}", file=sys.stderr)
-
-
-def _text(captured: str | bytes | None) -> str:
-    return captured.decode(errors="replace") if isinstance(captured, bytes) else captured or ""
 
 
 # --- stops that flow code cannot catch --------------------------------------

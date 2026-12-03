@@ -4,7 +4,7 @@ from unittest import mock
 
 import support
 from flow import engine, loader, testing
-from flow.engine import Done, Failed, ReplayDiverged, Suspended, UsageError
+from flow.engine import Done, ReplayDiverged, Suspended, UsageError
 from flow.testing import FakeEffects, FakeExec, SealedEffects
 
 TOOL = "mcp__ox-security__getApplications"
@@ -45,7 +45,8 @@ class CriticalVulns(unittest.TestCase):
             ["scripts/ox-issues.py", "count", "--app", "5f3a9c0de1b2a3c4d5e6f7a8",
              "--severity", "critical", "--json"]])
         self.assertEqual(skill.effects.said, [
-            "run map-repo/attempt-1/verify-app ... exit 0 (0.0s)", "run criticals ... exit 0 (0.0s)"])
+            "run map-repo/attempt-1/verify-app ... exit 0 (0.0s)",
+            "run criticals ... exit 0 (0.0s)"])
 
     def repaired(self):
         skill = self.start({"verify-app": [FakeExec(1, stderr=NOT_LINKED), FakeExec(0)],
@@ -79,7 +80,8 @@ class CriticalVulns(unittest.TestCase):
         self.assertEqual(caught.exception.fix,
                          "name the step by its full path, as the card shows it")
         repeat = skill.answer("map-repo/attempt-1/find-app", WRONG)
-        self.assertEqual((repeat.status, repeat.detail), ("duplicate", "map-repo/attempt-1/find-app"))
+        self.assertEqual((repeat.status, repeat.detail),
+                         ("duplicate", "map-repo/attempt-1/find-app"))
         self.assertEqual(repeat.replay.outcome.pending[0].path, "map-repo/attempt-2/find-app")
         self.assertEqual(skill.run.journal.records, records)
         done = skill.answer("map-repo/attempt-2/find-app", RIGHT).replay
@@ -336,7 +338,8 @@ class ExitCodes(unittest.TestCase):
         skill, ended = self.run_build([FakeExec(0, {"ready": False}), FakeExec(0, {"ready": True})],
                                       retry)
         self.assertEqual(ended.outcome, Done({}))
-        self.assertEqual(skill.paths(), ["deploy/build/attempt-1", "deploy/build/attempt-2", "$done"])
+        self.assertEqual(skill.paths(),
+                         ["deploy/build/attempt-1", "deploy/build/attempt-2", "$done"])
 
 
 def plain_flow(body: str, extra: str = "") -> str:

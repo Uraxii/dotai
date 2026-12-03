@@ -49,9 +49,10 @@ def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
     return found
 
 
-def headings(path: Path) -> list[str]:
-    """Every heading in the file, text only, in order."""
-    return [text for _, _, text in _headings(path.read_text(encoding="utf-8").splitlines())]
+def headings(path: Path) -> list[tuple[int, str]]:
+    """(level, text) of every heading in the file, in order."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [(level, text) for _, level, text in _headings(lines)]
 
 
 def load(doc: Doc, skill_root: Path) -> Section:

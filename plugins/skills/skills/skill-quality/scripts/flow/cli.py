@@ -14,13 +14,15 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import traceback
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from . import card, codec, engine, journal, loader, testing
+from . import card, codec, engine, journal, loader, show, testing, validate
 from .docs import DocError
-from .engine import Done, LiveEffects, ReplayDiverged, Replay, Suspended, UsageError
+from .effects import LiveEffects
+from .engine import Done, Replay, ReplayDiverged, Suspended, UsageError
 from .journal import Run, RunError
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent.parent   # <skill>/scripts/flow/cli.py
@@ -82,8 +84,41 @@ def _open(args: argparse.Namespace) -> Run:
     return run
 
 
+def _findings(files: Sequence[Path], skill_root: Path, *, warnings: bool) -> tuple[int, int]:
+    """Print the findings: all of them, or none unless one is a FAIL. Returns
+    the count of FAIL and of WARN lines."""
+    found = [finding for file in files for finding in validate.validate(file, skill_root)]
+    fails = sum(finding.level == "FAIL" for finding in found)
+    if found and (fails or warnings):
+        emit("\n".join(finding.render() for finding in found))
+    return fails, len(found) - fails
+
+
+def cmd_validate(args: argparse.Namespace) -> int:
+    files = ([loader.find_flow(args.skill, args.flow)] if args.flow
+             else sorted(set(loader.flow_ids(args.skill).values())))
+    if not files:
+        raise UsageError(f"no flow in {args.skill / 'flows'}", "name a flow id or a flow file")
+    fails, warns = _findings(files, args.skill, warnings=True)
+    print(f"flow validate: {fails} failed, {warns} warnings", file=sys.stderr)
+    return 1 if fails else 0
+
+
+def cmd_show(args: argparse.Namespace) -> int:
+    file = loader.find_flow(args.skill, args.flow)
+    if _findings([file], args.skill, warnings=False)[0]:
+        return 1
+    src = validate.read(file, args.skill)
+    assert isinstance(src, validate.FlowSource)
+    emit(show.tree(src, loader.load_flow(file, args.skill)))
+    return 0
+
+
 def cmd_start(args: argparse.Namespace) -> int:
     file = loader.find_flow(args.skill, args.flow)
+    if _findings([file], args.skill, warnings=False)[0]:
+        return problem(f"{args.flow} has FAIL lines; a run cannot start",
+                       f"fix each FAIL line, then check with `flow validate {args.flow}`")
     flow_cls = loader.load_flow(file, args.skill)
     raw, text = _raw_value(args.set, args.json)
     try:
@@ -91,7 +126,8 @@ def cmd_start(args: argparse.Namespace) -> int:
     except codec.CodecError as error:
         return problem(f"input {error}", "pass each input as --set name=value")
     if args.dry_run:
-        emit(f"would start {flow_cls.id} with {json.dumps(codec.dump(inputs))}")
+        emit(f"would start {flow_cls.id} with {json.dumps(codec.dump(inputs))}",
+             journal.secret_filter([secret.name for secret in flow_cls.secrets]))
         return 0
     run = engine.start(flow_cls, file, inputs, args.skill, journal.flow_root(), LiveEffects())
     LiveEffects().say(f"run {run.header.run_id}")
@@ -186,6 +222,11 @@ def build_parser() -> argparse.ArgumentParser:
     step = add("step", cmd_step, "show what one reached step was given and produced", run=True)
     step.add_argument("path", help="a step path or id")
     add("vars", cmd_vars, "list every recorded value of the run", run=True)
+    check = add("validate", cmd_validate, "check flow files against the flow rules")
+    check.add_argument("flow", nargs="?", help="flow id or flow file (default: every flow)")
+    tree = add("show", cmd_show, "print the static tree of a flow")
+    tree.add_argument("flow", help="flow id, or a path to a flow file")
+    tree.add_argument("--tree", action="store_true", help="the tree form (the default)")
     test = add("test", cmd_test, "run a flow's test cases with fake answers and exits")
     test.add_argument("flow", help="flow id, or a path to a flow file")
     test.add_argument("--case", metavar="FILE", help="one case file (default: all cases)")
@@ -203,3 +244,7 @@ def main(argv: Sequence[str]) -> int:
     except ReplayDiverged as error:
         return problem(f"replay diverged: {error}",
                        "start a new run with `flow start`; this run cannot continue")
+    except Exception as error:   # the CLI boundary: an internal error must exit 2, not 1
+        traceback.print_exc()
+        return problem(f"flow stopped on an internal error: {type(error).__name__}: {error}",
+                       "report this error with the traceback above")

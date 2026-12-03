@@ -51,6 +51,8 @@ def find_flow(skill_root: Path, name: str) -> Path:
     """`name` is a flow id, or a path to a flow file."""
     as_file = Path(name)
     if as_file.suffix == ".py" and as_file.is_file():
+        if as_file.resolve().parent != skill_root / "flows":
+            raise FlowNotFound(f"{name} is not in {skill_root / 'flows'}")
         return as_file.resolve()
     ids = flow_ids(skill_root)
     if name not in ids:

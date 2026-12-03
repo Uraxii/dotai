@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import Any
 
 from . import codec, engine, loader
-from .engine import Done, Failed, RawExec, Replay, Suspended
+from .effects import RawExec
+from .engine import Done, Failed, Replay, Suspended
 from .journal import Run, StepPath, step_name
 
 FIRST_INSTANT = datetime(2026, 1, 1, tzinfo=timezone.utc)

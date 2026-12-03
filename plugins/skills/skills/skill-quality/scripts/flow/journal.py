@@ -215,14 +215,15 @@ def flow_root() -> Path:
     return Path.cwd() / ".flow"
 
 
-def _redactor(names: list[str]) -> Redact:
+def secret_filter(names: list[str]) -> Redact:
+    """Redaction for the values of the named environment variables."""
     return codec.redactor({name: os.environ.get(name, "") for name in names})
 
 
 def create_run(header: Header, skill_root: Path, root: Path) -> Run:
     """Make the run directory, write state.json once, point `current` at it.
     Secret values in the inputs are redacted before they are stored."""
-    redact = _redactor(header.secrets)
+    redact = secret_filter(header.secrets)
     run_dir = root / "runs" / header.run_id
     run_dir.mkdir(parents=True)
     (root / ".gitignore").write_text("*\n", encoding="utf-8")
@@ -253,7 +254,7 @@ def open_run(run_id: str | None, skill_root: Path, root: Path) -> Run:
     if header.source_sha != source_sha(skill_root):
         raise RunError(f"flows/ changed after run {run_id} started",
                        "start a new run with `flow start`; the old run cannot continue")
-    redact = _redactor(header.secrets)
+    redact = secret_filter(header.secrets)
     journal = Journal.load(run_dir / "journal.jsonl", redact)
     return Run(run_dir, header, journal, skill_root, redact)
 

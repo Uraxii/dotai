@@ -202,7 +202,8 @@ class UsageAndExitCodes(CliCase):
 
     def test_start_dry_run_creates_no_run(self):
         code, out, _ = self.flow("start", "critical-vulns", "--set", f"repo={REPO}", "--dry-run")
-        self.assertEqual((code, out), (0, f'would start critical-vulns with {{"repo": "{REPO}"}}\n'))
+        self.assertEqual((code, out),
+                         (0, f'would start critical-vulns with {{"repo": "{REPO}"}}\n'))
         self.assertFalse((self.cwd / ".flow").exists())
 
     def test_done_dry_run_checks_the_answer_and_records_nothing(self):
@@ -284,11 +285,13 @@ class OtherStepKinds(CliCase):
             "  api: the API team\n"
             "  web: the web team\n"
             "Cite: list the fact IDs that you used\n"
-            """Answer with: flow done pick --json '{"option": "<label>", "cite": ["<fact id>"]}'\n""")))
+            "Answer with: flow done pick --json "
+            """'{"option": "<label>", "cite": ["<fact id>"]}'\n""")))
 
         code, out, _ = self.flow("done", "pick", "--json", '{"option": "api", "cite": ["mood"]}')
         self.assertEqual(code, 1)
-        self.assertIn('  FAIL  cite: expected a list with one or more of labels, got ["mood"]\n', out)
+        self.assertIn(
+            '  FAIL  cite: expected a list with one or more of labels, got ["mood"]\n', out)
 
         code, out, _ = self.flow("done", "pick", "--json", '{"option": "api", "cite": ["labels"]}')
         self.assertEqual((code, out), (0, (
