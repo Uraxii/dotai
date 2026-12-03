@@ -417,6 +417,31 @@ this helper, not only during hardening.
 7. Fall back. If no source works, or the user stops, the step stays an
    agent step. The report records why.
 
+## Agent trials (task 4)
+
+2026-12-03. Four fresh agents ran the `critical-vulns` sample. Grade source:
+the run journal, not the agent's report. The stand-in data tool gives a
+wrong-but-plausible app on its first call (fixable trial). `criticals` exits
+2 (fatal trial). The playbook gave no hint to list again.
+
+- Fixable, sonnet: kept order; verify exit 1; listed again without a hint;
+  attempt 2 correct; DONE. 5 commands, 0 rejects. Pass.
+- Fatal, sonnet: kept order; exit 2; stopped, no retry; reported reason and
+  fix. 3 commands. Pass.
+- Fixable, haiku: inconclusive for recovery. It read the stand-in tool's
+  source and counter, called the tool twice before it answered, so verify
+  never failed. DONE with the right count. It also left the card (`find /`,
+  read the skill directory).
+- Fatal, haiku: journal correct (exit 2, graceful FAILED, no retry). It found
+  two runner bugs: the card's answer line omits the `--skill` prefix the run
+  needs; a wrong skill root gives the misleading "flows/ changed" error, so
+  the agent restarted and left an orphan run.
+
+Findings: the card keeps a strong agent on the path; a weak agent explores
+outside the card. That confirms "Limits": real enforcement needs harness
+permissions. Rerun the haiku recovery trial with a tool whose source the
+agent cannot read.
+
 ## Decision log
 
 - 2026-12-02: Loops use Ansible's model. Removed: `capped()`, the `until`
