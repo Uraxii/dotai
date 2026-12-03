@@ -1,12 +1,10 @@
 """Markdown content for steps. Cards read the text."""
 from __future__ import annotations
 
-import hashlib
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-MAX_SECTION_LINES = 150   # a longer section is cut on the card
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _FENCE = re.compile(r"^\s*(```|~~~)")
 
@@ -33,7 +31,6 @@ class DocError(LookupError):
 class Section:
     heading: str | None
     text: str
-    sha: str          # of the text; stored with an answer; a change only warns
 
 
 def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
@@ -62,5 +59,4 @@ def load(doc: Doc, skill_root: Path) -> Section:
             raise DocError(f"{doc.path}: no heading `{doc.heading}`")
         later = [index for index, level, _ in marks if index > start[0] and level <= start[1]]
         lines = lines[start[0] + 1:later[0] if later else len(lines)]
-    text = "\n".join(lines).strip()
-    return Section(doc.heading, text, hashlib.sha256(text.encode()).hexdigest()[:16])
+    return Section(doc.heading, "\n".join(lines).strip())

@@ -25,9 +25,6 @@ if TYPE_CHECKING:
 
 __all__ = ["Branded", "Doc"]
 T = TypeVar("T")
-TAIL_LINES = 20
-MAX_OUTPUT_CHARS = 4000    # of one Command's stdout or stderr that a Result keeps
-MAX_VALUE_STDOUT_CHARS = 100_000   # stdout that a declared `returns` type is parsed from
 
 
 class Exit(IntEnum):
@@ -44,13 +41,11 @@ class Exit(IntEnum):
 
 @dataclass(frozen=True)
 class Result:
-    """What a Command produced. Stored in the journal as-is, so it is bounded.
-    A Command that prints more JSON than the bound declares `returns`: the
-    typed value is parsed from the full stdout."""
+    """What a Command produced. Stored in the journal as-is."""
     exit_code: int
-    json: Any                   # parsed stdout; None when it is not JSON or is over the bound
-    stdout_tail: str            # last 20 lines, 4000 chars at most; all of it: logs/<seq>.log
-    stderr_tail: str
+    json: Any                   # parsed stdout; None when it is not JSON
+    stdout: str
+    stderr: str
     duration: float
 
     @property
@@ -66,7 +61,7 @@ class Result:
 
 
 class FlowError(Exception):
-    """Base. Flow code may catch any subclass. It can never catch a suspension:
+    """Base. Flow code may catch any subclass. It does not catch a suspension:
     the engine stops a replay with a BaseException."""
 
 
@@ -99,19 +94,11 @@ class Failure:
 
 
 class FlowFailed(FlowError):
-    """Raise it to end the run with a Failure. An `except` in the flow can
-    catch it; `self.failed(...)` is the form that nothing can catch."""
+    """Raise it, or call `self.failed(...)`, to end the run with a Failure."""
 
     def __init__(self, failure: Failure):
         super().__init__(failure.reason)
         self.failure = failure
-
-
-@dataclass(frozen=True)
-class Limits:
-    max_steps: int = 200       # core calls in one replay
-    max_minutes: int = 60      # from the start of the run
-    max_parallel: int = 1      # used when Parallel lands
 
 
 @dataclass(frozen=True)
@@ -155,9 +142,7 @@ class Accepted:
 
 def _section_lines(label: str, doc: Doc, args: Mapping[str, Any], skill_root: Path) -> list[str]:
     text = codec.fill(docs.load(doc, skill_root).text, args, strict=False).splitlines()
-    cut = len(text) - docs.MAX_SECTION_LINES
-    body = text[:docs.MAX_SECTION_LINES] + ([f"... {cut} lines cut"] if cut > 0 else [])
-    return [f"{label}: {doc.label}", *(f"  {line}".rstrip() for line in body)]
+    return [f"{label}: {doc.label}", *(f"  {line}".rstrip() for line in text)]
 
 
 class Asked:
@@ -183,9 +168,6 @@ class Asked:
         """What follows `flow done <path>` on the card."""
         return "--json '<value>'"
 
-    def doc_sha(self, skill_root: Path) -> str | None:
-        return None
-
 
 @dataclass(frozen=True)
 class Do(Asked):
@@ -208,9 +190,6 @@ class Do(Asked):
 
     def answer_hint(self) -> str:
         return "" if self.returns is None else "--json '<value>'"
-
-    def doc_sha(self, skill_root: Path) -> str | None:
-        return docs.load(self.doc, skill_root).sha
 
 
 @dataclass(frozen=True)
@@ -260,9 +239,6 @@ class Collect(Asked):
 
     def answer_hint(self) -> str:
         return "--json '<object>'"
-
-    def doc_sha(self, skill_root: Path) -> str | None:
-        return docs.load(self.doc, skill_root).sha
 
 
 def _option_lines(options: Mapping[str, str]) -> list[str]:
@@ -366,7 +342,6 @@ class Flow:
     trigger: ClassVar[str] = ""
     inputs: ClassVar[Any]
     output: ClassVar[Any]
-    limits: ClassVar[Limits] = Limits()
     requires: ClassVar[Sequence[Tool]] = ()
     workdir: ClassVar[str | None] = None
     writes: ClassVar[Sequence[str]] = ()
@@ -407,6 +382,5 @@ class Flow:
         return self._rt.finish_done(output)
 
     def failed(self, failure: Failure) -> NoReturn:
-        """Terminal. Stops the flow; the engine journals `$failed`. No `except`
-        in the flow can catch the stop, and a later done() cannot replace it."""
-        self._rt.fail(failure)
+        """Terminal. Raises FlowFailed; the engine journals `$failed`."""
+        raise FlowFailed(failure)

@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Mapping
-from pathlib import Path
 from typing import Any
 
 from . import codec, loader
@@ -14,8 +13,6 @@ from .journal import Entry, Ok, Run, step_name
 from .model import Asked, Command, StepFailed
 
 MAX_DETAIL_LINES = 10
-MAX_STEPS_LISTED = 30
-MAX_VALUE_CHARS = 120
 
 
 def _indent(text: str, limit: int = MAX_DETAIL_LINES) -> list[str]:
@@ -37,7 +34,7 @@ def _position(run: Run, path: str) -> str:
 
 def _prior(failure: StepFailed, run: Run) -> list[str]:
     result = failure.result
-    detail = (result.stderr_tail or result.stdout_tail) if result else ""
+    detail = (result.stderr or result.stdout) if result else ""
     return [f"Previous attempt failed: {failure.step_path}: {failure.reason}",
             *_indent(detail)]
 
@@ -90,19 +87,16 @@ def failed_card(failed: Failed, run: Run) -> str:
     if failure.safe_state:
         lines.append(f"Safe state: {failure.safe_state}")
     ran = [_ran(entry) for entry in run.journal.entries.values() if entry.kind != "failed"]
-    earlier = len(ran) - MAX_STEPS_LISTED
-    listed = ([f"... {earlier} earlier"] if earlier > 0 else []) + ran[-MAX_STEPS_LISTED:]
-    lines.append(f"Steps that ran: {', '.join(listed) or 'none'}")
+    lines.append(f"Steps that ran: {', '.join(ran) or 'none'}")
     lines.append(f"Record: {os.path.relpath(run.dir)}")
     lines.append("Next: stop. Do not retry. Report the reason to the user.")
     return "\n".join(lines)
 
 
 def value_text(entry: Entry) -> str:
-    """One bounded line for an entry's outcome."""
-    text = (json.dumps(entry.outcome.value) if isinstance(entry.outcome, Ok)
+    """One line for an entry's outcome."""
+    return (json.dumps(entry.outcome.value) if isinstance(entry.outcome, Ok)
             else f"{entry.outcome.type}: {entry.outcome.reason}")
-    return codec.clip(text, MAX_VALUE_CHARS)
 
 
 def vars_table(run: Run) -> str:
@@ -126,6 +120,4 @@ def visit_card(visit: Visit, run: Run) -> str:
         lines.append(f"Argv: {json.dumps(argv)}")
     entry = visit.entry
     lines.append(f"Outcome: {value_text(entry) if entry else 'none yet'}")
-    if entry and "log" in entry.meta:
-        lines.append(f"Log: {Path(os.path.relpath(run.dir)) / entry.meta['log']}")
     return "\n".join(lines)

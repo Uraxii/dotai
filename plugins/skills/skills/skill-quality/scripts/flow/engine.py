@@ -10,8 +10,6 @@ and every replay see the same value.
 """
 from __future__ import annotations
 
-import dataclasses
-import hashlib
 import json
 import os
 import secrets
@@ -19,24 +17,22 @@ import shutil
 import traceback
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal, NoReturn, TypeVar
+from typing import Any, Literal, TypeVar
 
 from . import codec, loader
 from .codec import CodecError
 from .effects import Effects, RawExec
 from .journal import (DONE, FAILED, Entry, Err, Header, Ok, Run, RunError, StepPath,
-                      create_run, source_sha, step_name)
-from .model import (BY_EXIT, MAX_OUTPUT_CHARS, MAX_VALUE_STDOUT_CHARS, STEP_ERRORS, TAIL_LINES,
-                    Asked, Command, Exit, Failure, Fatal, Fixable, Flow, FlowFailed, InvalidAnswer,
-                    Limits, Rejected, Result, Retry, Scope, StepFailed, Timeout)
+                      create_run, step_name)
+from .model import (BY_EXIT, STEP_ERRORS, Asked, Command, Exit, Failure, Fatal, Flow,
+                    FlowFailed, InvalidAnswer, Rejected, Result, Retry, Scope, StepFailed,
+                    Timeout)
 
 T = TypeVar("T")
 TRACEBACK_TAIL_LINES = 6
 
-
-# --- stops that flow code cannot catch --------------------------------------
 
 @dataclass(frozen=True)
 class Pending:
@@ -53,33 +49,13 @@ class Pending:
         return step_name(self.path)
 
 
-class Halt(BaseException):
-    """Ends a replay. A BaseException on purpose: `except Exception` and
-    `except FlowError` in a flow cannot swallow it."""
-
-
-class Suspend(Halt):
-    """`pending` is a tuple so Parallel can carry several."""
+class Suspend(BaseException):
+    """Ends a replay at a step that waits for an answer. A BaseException on
+    purpose: `except Exception` and `except FlowError` in a flow do not catch
+    it. `pending` is empty for a read-only replay that reaches a command."""
     def __init__(self, pending: tuple[Pending, ...]):
         super().__init__("suspended")
         self.pending = pending
-
-
-class LimitReached(Halt):
-    def __init__(self, path: StepPath, reason: str):
-        super().__init__(reason)
-        self.path, self.reason = path, reason
-
-
-class FailRequested(Halt):
-    """The flow called failed(). The run ends FAILED whatever the flow does next."""
-    def __init__(self, failure: Failure):
-        super().__init__(failure.reason)
-        self.failure = failure
-
-
-class ReplayDiverged(Halt):
-    """The flow did not repeat its journaled path. The run fails closed."""
 
 
 class UsageError(Exception):
@@ -150,35 +126,6 @@ class Attempt:
     prior_failure: StepFailed | None
 
 
-def fingerprint(kind: str, spec: Any, args: Mapping[str, Any]) -> str:
-    """Hash of the kind, the spec's declared fields and the arguments. Doc text
-    is left out: a markdown edit must not diverge a run."""
-    fields = ({f.name: getattr(spec, f.name) for f in dataclasses.fields(spec)}
-              if dataclasses.is_dataclass(spec) else {})
-    text = codec.canonical([kind, fields, codec.dump(args)])
-    return hashlib.sha256(text.encode()).hexdigest()[:16]
-
-
-def _tail(text: str) -> str:
-    """The last TAIL_LINES lines, cut to their last MAX_OUTPUT_CHARS characters."""
-    tail = "\n".join(text.splitlines()[-TAIL_LINES:])
-    cut = len(tail) - MAX_OUTPUT_CHARS
-    return tail if cut <= 0 else f"... {cut} chars cut\n{tail[-MAX_OUTPUT_CHARS:]}"
-
-
-def _argv(path: StepPath, spec: Command, args: Mapping[str, Any]) -> list[str]:
-    """The filled argv. A plain text value that fills a whole argv item must
-    not start with `-`: the script would read it as an option. A Branded
-    value may, because its pattern is the author's decision."""
-    for item in spec.argv:
-        for name in codec.placeholders(item):
-            value = args[name]
-            if item == f"{{{name}}}" and type(value) is str and value.startswith("-"):
-                raise Fixable(path, Exit.FIXABLE, None, f"the value of {{{name}}} starts "
-                              "with `-`; the script would read it as an option")
-    return [codec.fill(item, args) for item in spec.argv]
-
-
 def _error_of(entry: Entry, err: Err) -> StepFailed:
     result = None if err.result is None else codec.parse(Result, err.result)
     return STEP_ERRORS[err.type](entry.path, Exit(err.kind), result, err.reason)
@@ -189,55 +136,22 @@ class Runtime:
 
     def __init__(self, run: Run, effects: Effects, flow: type[Flow], read_only: bool = False):
         self.run, self.effects, self.flow, self.read_only = run, effects, flow, read_only
-        self.limits: Limits = flow.limits
         self.journal = run.journal
         self.frames: list[Frame] = [Frame()]
         self.trace: list[Visit] = []
-        self.halt: Halt | None = None
         self.finished: Done | None = None
-        self.calls = self.replayed = self.executed = 0
-
-    def _stop(self, halt: Halt) -> NoReturn:
-        """Latch: after this, every core call raises the same Halt, so a
-        `finally:` block in the flow cannot run a command or end the run."""
-        self.halt = halt
-        raise halt
+        self.replayed = self.executed = 0
 
     def _now(self) -> str:
         return self.effects.now().isoformat()
 
-    def _lookup(self, path: StepPath, kind: str, mark: str, spec: Any,
+    def _lookup(self, path: StepPath, kind: str, spec: Any,
                 args: Mapping[str, Any]) -> Entry | None:
-        if self.halt is not None:
-            raise self.halt
-        self.calls += 1
-        if self.calls > self.limits.max_steps:
-            self._stop(LimitReached(path, f"limit of {self.limits.max_steps} steps reached"))
         entry = self.journal.get(path)
         self.trace.append(Visit(path, kind, spec, args, entry))
-        if entry is None:
-            self._miss(path)
-            return None
-        if entry.fingerprint != mark or entry.kind != kind:
-            self._stop(ReplayDiverged(
-                f"{path}: the flow asked for a different step than the journal holds "
-                f"(journal: {entry.kind})"))
-        self.replayed += 1
+        if entry is not None:
+            self.replayed += 1
         return entry
-
-    def _miss(self, path: StepPath) -> None:
-        """Checks before a step with no entry may run or suspend."""
-        ended = self.journal.terminal
-        if ended is not None:
-            if ended.meta.get("stopped_at") == path:
-                self._stop(LimitReached(path, ended.outcome.reason))   # type: ignore[union-attr]
-            self._stop(ReplayDiverged(f"{path}: the run ended, but this step has no entry"))
-        if self.read_only:
-            return
-        age = self.effects.now() - datetime.fromisoformat(self.run.header.started_at)
-        if age > timedelta(minutes=self.limits.max_minutes):
-            self._stop(LimitReached(
-                path, f"limit of {self.limits.max_minutes} minutes reached"))
 
     def _replayed(self, entry: Entry, returns: Any) -> Any:
         outcome = entry.outcome
@@ -246,22 +160,20 @@ class Runtime:
         return codec.parse(returns, outcome.value)
 
     def effect(self, path: StepPath, kind: str, spec: Any, args: Mapping[str, Any],
-               thunk: Callable[[dict[str, Any]], Any], returns: Any = None) -> Any:
-        """`thunk(meta)` makes the value or raises StepFailed; either way the
+               thunk: Callable[[], Any], returns: Any = None) -> Any:
+        """`thunk()` makes the value or raises StepFailed; either way the
         outcome is appended before the flow sees it."""
-        mark = fingerprint(kind, spec, args)
-        entry = self._lookup(path, kind, mark, spec, args)
+        entry = self._lookup(path, kind, spec, args)
         if entry is None:
             if self.read_only:
-                self._stop(Suspend(()))
-            started, meta = self._now(), {}
+                raise Suspend(())
+            started = self._now()
             try:
-                outcome: Ok | Err = Ok(codec.dump(thunk(meta)))
+                outcome: Ok | Err = Ok(codec.dump(thunk()))
             except StepFailed as error:
                 outcome = Err(type(error).__name__, error.kind, error.reason,
                               None if error.result is None else codec.dump(error.result))
-            entry = self.journal.append(path, kind, "rule", mark, started, self._now(),
-                                        outcome, meta)
+            entry = self.journal.append(path, kind, "rule", started, self._now(), outcome)
             self.executed += 1
         return self._replayed(entry, returns)
 
@@ -270,51 +182,36 @@ class Runtime:
 
     def sleep(self, step_id: str, seconds: float) -> None:
         self.effect(self.path(step_id), "sleep", None, {"seconds": seconds},
-                    lambda meta: self.effects.sleep(seconds))
+                    lambda: self.effects.sleep(seconds))
 
     def now(self, step_id: str) -> datetime:
-        return self.effect(self.path(step_id), "now", None, {},
-                           lambda meta: self.effects.now(), datetime)
+        return self.effect(self.path(step_id), "now", None, {}, self.effects.now, datetime)
 
     def note(self, step_id: str, text: str) -> None:
-        self.effect(self.path(step_id), "note", None, {"text": text}, lambda meta: text)
+        self.effect(self.path(step_id), "note", None, {"text": text}, lambda: text)
 
     def command(self, step_id: str, spec: Command, args: Mapping[str, Any],
                 retry: Retry | None) -> Any:
         def one(at: Attempt) -> Any:
             return self.effect(at.path, "run", spec, args,
-                               lambda meta: self._exec(at.path, spec, args, meta),
-                               spec.value_type)
+                               lambda: self._exec(at.path, spec, args), spec.value_type)
         return self._attempts(self.path(step_id), retry, one)
 
-    def _exec(self, path: StepPath, spec: Command, args: Mapping[str, Any],
-              meta: dict[str, Any]) -> Any:
-        argv = _argv(path, spec, args)
+    def _exec(self, path: StepPath, spec: Command, args: Mapping[str, Any]) -> Any:
+        argv = [codec.fill(item, args) for item in spec.argv]
         env = None if spec.env is None else {
             **os.environ, **{k: codec.fill(v, args) for k, v in spec.env.items()}}
         raw = self.effects.exec(path, argv, timeout=spec.timeout, env=env,
                                 cwd=self.run.skill_root / (spec.cwd or ""))
-        self._log(raw, argv, meta)
         return self._judge(path, spec, raw)
 
-    def _log(self, raw: RawExec, argv: Sequence[str], meta: dict[str, Any]) -> None:
-        """Write the full output to logs/<seq>.log."""
-        log = Path("logs") / f"{self.journal.next_seq}.log"
-        (self.run.dir / "logs").mkdir(exist_ok=True)
-        text = (f"argv: {json.dumps(list(argv))}\n--- stdout\n{raw.stdout}\n"
-                f"--- stderr\n{raw.stderr}\n")
-        (self.run.dir / log).write_text(text, encoding="utf-8")
-        meta["log"] = str(log)
-
     def _judge(self, path: StepPath, spec: Command, raw: RawExec) -> Any:
-        """The step's value, or the StepFailed for its exit. The Result keeps
-        bounded output only; a declared type is parsed from all of stdout."""
+        """The step's value, or the StepFailed for its exit."""
         try:
             parsed = json.loads(raw.stdout)
         except ValueError:
             parsed = None
-        result = Result(raw.exit_code, parsed if len(raw.stdout) <= MAX_OUTPUT_CHARS else None,
-                        _tail(raw.stdout), _tail(raw.stderr), round(raw.duration, 3))
+        result = Result(raw.exit_code, parsed, raw.stdout, raw.stderr, round(raw.duration, 3))
         kind = result.kind
         known = raw.exit_code in Exit._value2member_map_
         label = kind.name.lower() if known else "unknown exit code, treated as fatal"
@@ -327,9 +224,6 @@ class Runtime:
             raise BY_EXIT[kind](path, kind, result, reason)
         if spec.value_type is Result:
             return result
-        if len(raw.stdout) > MAX_VALUE_STDOUT_CHARS:
-            raise Fatal(path, Exit.FATAL, result, f"stdout has {len(raw.stdout)} characters; a "
-                        f"step value may have {MAX_VALUE_STDOUT_CHARS} at most")
         try:
             return codec.parse(spec.returns, parsed)
         except CodecError as error:
@@ -338,15 +232,11 @@ class Runtime:
     def asked(self, step_id: str, spec: Asked, args: Mapping[str, Any],
               retry: Retry | None) -> Any:
         def one(at: Attempt) -> Any:
-            entry = self._lookup(at.path, spec.kind, fingerprint(spec.kind, spec, args),
-                                 spec, args)
+            entry = self._lookup(at.path, spec.kind, spec, args)
             if entry is None:
                 rejects = self.journal.rejects.get(at.path, [])
-                self._stop(Suspend((Pending(at.path, spec, args, at.attempt, at.prior_failure,
-                                            rejects[-1] if rejects else None),)))
-            recorded = entry.meta.get("doc_sha")
-            if recorded and recorded != spec.doc_sha(self.run.skill_root):
-                self.effects.say(f"warning: the markdown for {at.path} changed after its answer")
+                raise Suspend((Pending(at.path, spec, args, at.attempt, at.prior_failure,
+                                       rejects[-1] if rejects else None),))
             return self._replayed(entry, spec.returns)
         return self._attempts(self.path(step_id), retry, one)
 
@@ -386,50 +276,29 @@ class Runtime:
         try:
             if retry is not None and retry.delay and at.attempt and at.attempt[0] > 1:
                 self.effect(StepPath(f"{at.path}/$delay"), "sleep", None,
-                            {"seconds": retry.delay},
-                            lambda meta: self.effects.sleep(retry.delay))
+                            {"seconds": retry.delay}, lambda: self.effects.sleep(retry.delay))
             return one(at)
         finally:
             if scope is not None:
                 self.frames.pop()
 
     def finish_done(self, output: T) -> T:
-        if self.halt is not None:
-            raise self.halt
         dumped = codec.dump(codec.parse(self.flow.output, codec.dump(output)))
         self._terminal(DONE, "done", Ok(dumped), {})
-        self.finished = self._ended(DONE, Done(dumped))
+        self.finished = Done(dumped)
         return output
 
-    def fail(self, failure: Failure) -> NoReturn:
-        if self.halt is not None:
-            raise self.halt
-        self._stop(FailRequested(failure))
-
-    def finish_failed(self, failure: Failure, stopped_at: StepPath | None = None) -> Failed:
-        meta: dict[str, Any] = {"failure": codec.dump(failure)}
-        if stopped_at is not None:
-            meta["stopped_at"] = stopped_at
-        self._terminal(FAILED, "failed", Err("FlowFailed", Exit.FATAL, failure.reason), meta)
-        return self._ended(FAILED, Failed(failure))
-
-    def _ended(self, path: StepPath, computed: T) -> T:
-        """The recorded end of the run. A read-only replay may have none."""
-        stored = self.journal.entries.get(path)
-        return _outcome_of(stored) if stored else computed   # type: ignore[return-value]
+    def finish_failed(self, failure: Failure) -> Failed:
+        self._terminal(FAILED, "failed", Err("FlowFailed", Exit.FATAL, failure.reason),
+                       {"failure": codec.dump(failure)})
+        return Failed(failure)
 
     def _terminal(self, path: StepPath, kind: str, outcome: Ok | Err,
                   meta: Mapping[str, Any]) -> None:
-        """Append the end of the run, or check it against the recorded end. A
-        read-only replay appends nothing."""
-        ended = self.journal.terminal
-        if ended is None:
-            if self.read_only:
-                return
+        """Append the end of the run. A read-only replay appends nothing."""
+        if not self.read_only:
             now = self._now()
-            self.journal.append(path, kind, "rule", "", now, now, outcome, meta)
-        elif ended.path != path or ended.outcome != outcome:
-            self._stop(ReplayDiverged("the flow ended in a different way than the journal holds"))
+            self.journal.append(path, kind, "rule", now, now, outcome, meta)
 
 
 def _outcome_of(terminal: Entry) -> Outcome:
@@ -443,7 +312,7 @@ def _failure_of(error: StepFailed) -> Failure:
                               "error": type(error).__name__}
     if error.result is not None:
         record["exit_code"] = error.result.exit_code
-        record["detail"] = error.result.stderr_tail or error.result.stdout_tail
+        record["detail"] = error.result.stderr or error.result.stdout
     return Failure(str(error), record=record)
 
 
@@ -454,7 +323,7 @@ def _crash_of(error: BaseException) -> Failure:
                            "detail": "\n".join(lines[-TRACEBACK_TAIL_LINES:])})
 
 
-# --- entry points used by cli.py ------------------------------------------
+# --- entry points used by cli.py --------------------------------------------
 
 def start(flow_cls: type[Flow], flow_file: Path, inputs: Any, skill_root: Path, root: Path,
           effects: Effects) -> Run:
@@ -468,17 +337,16 @@ def start(flow_cls: type[Flow], flow_file: Path, inputs: Any, skill_root: Path, 
     now = effects.now()
     run_id = f"{flow_cls.id}-{now:%Y%m%dT%H%M%SZ}-{secrets.token_hex(2)}"
     header = Header(run_id, flow_cls.id, str(flow_file.relative_to(skill_root)),
-                    source_sha(skill_root), codec.dump(inputs), now.isoformat(),
-                    str(skill_root))
-    return create_run(header, root)
+                    codec.dump(inputs), now.isoformat())
+    return create_run(header, root, skill_root)
 
 
-def replay(run: Run, effects: Effects, *, rerun: bool = False, read_only: bool = False) -> Replay:
+def replay(run: Run, effects: Effects, *, read_only: bool = False) -> Replay:
     """Run main() from the top against the journal. A run that has ended
-    returns its recorded outcome without running main(), unless `rerun`
-    (the determinism check) or `read_only` (inspection) asks for the walk."""
+    returns its recorded outcome without running main(), unless `read_only`
+    (inspection) asks for the walk."""
     ended = run.journal.terminal
-    if ended is not None and not rerun and not read_only:
+    if ended is not None and not read_only:
         return Replay(_outcome_of(ended), [])
     flow_cls = loader.load_flow(run.skill_root / run.header.flow_file, run.skill_root)
     runtime = Runtime(run, effects, flow_cls, read_only)
@@ -489,30 +357,19 @@ def replay(run: Run, effects: Effects, *, rerun: bool = False, read_only: bool =
 
 
 def _drive(flow: Flow, runtime: Runtime, inputs: Any) -> Outcome:
-    failure: Failure | None = None
     try:
         flow.main(codec.parse(flow.inputs, inputs))
-    except Halt:
-        pass
+    except Suspend as suspend:
+        return Suspended(suspend.pending)
     except FlowFailed as failed:
-        failure = failed.failure
+        return runtime.finish_failed(failed.failure)
     except StepFailed as error:
-        failure = _failure_of(error)
+        return runtime.finish_failed(_failure_of(error))
     except Exception as error:
-        failure = _crash_of(error)
-    halt = runtime.halt
-    if isinstance(halt, Suspend):
-        return Suspended(halt.pending)
-    if isinstance(halt, LimitReached):
-        record = {"step": halt.path, "kind": Exit.FATAL.name, "error": "LimitReached"}
-        return runtime.finish_failed(Failure(halt.reason, record=record), halt.path)
-    if isinstance(halt, FailRequested):
-        return runtime.finish_failed(halt.failure)
-    if halt is not None:
-        raise halt
+        return runtime.finish_failed(_crash_of(error))
     if runtime.finished is not None:
         return runtime.finished
-    return runtime.finish_failed(failure or Failure("main() returned without done()"))
+    return runtime.finish_failed(Failure("main() returned without done()"))
 
 
 def resolve(run: Run, pending: Sequence[Pending], name: str) -> Pending | StepPath:
@@ -537,15 +394,13 @@ def resolve(run: Run, pending: Sequence[Pending], name: str) -> Pending | StepPa
 @dataclass(frozen=True)
 class Answered:
     replay: Replay
-    status: Literal["recorded", "rejected", "duplicate", "dry-run"]
-    detail: str = ""                # the stored value for dry-run, the finding for rejected
+    status: Literal["recorded", "rejected", "duplicate"]
+    detail: str = ""                # the answered path for duplicate
 
 
-def answer(run: Run, name: str, raw: Any, effects: Effects, *, text: bool = False,
-           dry_run: bool = False) -> Answered:
-    """`flow done`: the only way an agent or human value enters the journal.
-    A dry run replays read-only: it runs no command and appends nothing."""
-    before = replay(run, effects, read_only=dry_run)
+def answer(run: Run, name: str, raw: Any, effects: Effects, *, text: bool = False) -> Answered:
+    """`flow done`: the only way an agent or human value enters the journal."""
+    before = replay(run, effects)
     pending = before.outcome.pending if isinstance(before.outcome, Suspended) else ()
     target = resolve(run, pending, name)
     if not isinstance(target, Pending):
@@ -554,20 +409,14 @@ def answer(run: Run, name: str, raw: Any, effects: Effects, *, text: bool = Fals
     try:
         accepted = spec.accept(raw, target.args, text=text)
     except CodecError as error:
-        if dry_run:
-            return Answered(before, "rejected", error.finding())
         return _refuse(run, target, error, effects)
     except Rejected as error:
         outcome: Ok | Err = Err("Rejected", error.kind, error.reason)
-        meta: dict[str, Any] = {}
+        meta: Mapping[str, Any] = {}
     else:
-        outcome = Ok(accepted.value)
-        meta = {**accepted.meta, "doc_sha": spec.doc_sha(run.skill_root)}
-    if dry_run:
-        return Answered(before, "dry-run", json.dumps(dataclasses.asdict(outcome)))
+        outcome, meta = Ok(accepted.value), accepted.meta
     now = effects.now().isoformat()
-    run.journal.append(path, spec.kind, spec.basis, fingerprint(spec.kind, spec, target.args),
-                       now, now, outcome, {k: v for k, v in meta.items() if v is not None})
+    run.journal.append(path, spec.kind, spec.basis, now, now, outcome, meta)
     return Answered(replay(run, effects), "recorded")
 
 
@@ -577,8 +426,7 @@ def _refuse(run: Run, target: Pending, error: CodecError, effects: Effects) -> A
     finding = error.finding()
     if run.journal.reject(target.path, finding, now) < 2:
         return Answered(replay(run, effects), "rejected", finding)
-    spec, reason = target.spec, f"the answer was invalid twice ({error.message()})"
-    run.journal.append(
-        target.path, spec.kind, spec.basis, fingerprint(spec.kind, spec, target.args), now, now,
-        Err("InvalidAnswer", Exit.FIXABLE, reason))
+    reason = f"the answer was invalid twice ({error.message()})"
+    run.journal.append(target.path, target.spec.kind, target.spec.basis, now, now,
+                       Err("InvalidAnswer", Exit.FIXABLE, reason))
     return Answered(replay(run, effects), "recorded")

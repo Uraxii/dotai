@@ -5,7 +5,6 @@
   runs/<run-id>/
     state.json                  written once by start: Header
     journal.jsonl               append-only: one record per line
-    logs/<seq>.log              full stdout and stderr of a Command
 
 Status, the pending step and every variable are derived from the journal by
 replay. Nothing else stores them, so nothing can disagree with the journal.
@@ -14,7 +13,6 @@ A record is an `entry` (the final outcome of one core call) or a `reject`
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from collections.abc import Mapping
@@ -51,10 +49,8 @@ class Header:
     run_id: str               # <flow-id>-<UTC yyyymmddThhmmssZ>-<4 hex>
     flow_id: str
     flow_file: str            # relative to the skill root
-    source_sha: str           # sha256 over flows/*.py; a mismatch fails closed
     inputs: Any               # dumped Inputs
     started_at: str
-    skill_root: str           # absolute; `next` and `done` find the skill here
 
 
 @dataclass(frozen=True)
@@ -77,18 +73,17 @@ class Entry:
     path: StepPath
     kind: str                 # run collect do decide ask sleep now note done failed
     basis: Basis
-    fingerprint: str          # replay must reproduce it
     started_at: str           # UTC ISO 8601
     ended_at: str
     outcome: Ok | Err
-    meta: Mapping[str, Any] = field(default_factory=dict)   # source_tool, cite, doc_sha, log
+    meta: Mapping[str, Any] = field(default_factory=dict)   # source_tool, cite, failure
 
 
 def _entry_from(record: Mapping[str, Any]) -> Entry:
     outcome: Ok | Err = (Ok(record["ok"]["value"]) if "ok" in record
                          else codec.parse(Err, record["err"]))
     return Entry(record["seq"], StepPath(record["path"]), record["kind"], record["basis"],
-                 record["fingerprint"], record["started_at"], record["ended_at"], outcome,
+                 record["started_at"], record["ended_at"], outcome,
                  record.get("meta", {}))
 
 
@@ -136,15 +131,14 @@ class Journal:
     def next_seq(self) -> int:
         return len(self.entries) + 1
 
-    def append(self, path: StepPath, kind: str, basis: Basis, fingerprint: str,
-               started_at: str, ended_at: str, outcome: Ok | Err,
+    def append(self, path: StepPath, kind: str, basis: Basis, started_at: str, ended_at: str, outcome: Ok | Err,
                meta: Mapping[str, Any] | None = None) -> Entry:
         """Refuses a path that already has an entry."""
         if path in self.entries:
             raise RunError(f"journal already has an entry for {path}", "run `flow next`")
         record: dict[str, Any] = {
             "t": "entry", "seq": self.next_seq, "path": path, "kind": kind, "basis": basis,
-            "fingerprint": fingerprint, "started_at": started_at, "ended_at": ended_at}
+            "started_at": started_at, "ended_at": ended_at}
         if isinstance(outcome, Ok):
             record["ok"] = {"value": outcome.value}
         else:
@@ -173,20 +167,12 @@ class Run:
     skill_root: Path
 
 
-def source_sha(skill_root: Path) -> str:
-    """sha256 over the names and bytes of flows/*.py, sorted by name."""
-    digest = hashlib.sha256()
-    for file in sorted((skill_root / "flows").glob("*.py")):
-        digest.update(file.name.encode() + b"\0" + file.read_bytes() + b"\0")
-    return digest.hexdigest()
-
-
 def flow_root() -> Path:
     """`.flow/` under the current directory (the user's project, not the skill)."""
     return Path.cwd() / ".flow"
 
 
-def create_run(header: Header, root: Path) -> Run:
+def create_run(header: Header, root: Path, skill_root: Path) -> Run:
     """Make the run directory, write state.json once, point `current` at it."""
     run_dir = root / "runs" / header.run_id
     run_dir.mkdir(parents=True)
@@ -194,7 +180,7 @@ def create_run(header: Header, root: Path) -> Run:
     text = json.dumps(codec.dump(header), indent=2)
     (run_dir / "state.json").write_text(text + "\n", encoding="utf-8")
     (root / "current").write_text(header.run_id + "\n", encoding="utf-8")
-    return Run(run_dir, header, Journal(run_dir / "journal.jsonl"), Path(header.skill_root))
+    return Run(run_dir, header, Journal(run_dir / "journal.jsonl"), skill_root)
 
 
 def _read_header(run_id: str | None, root: Path) -> tuple[Path, Header]:
@@ -215,16 +201,7 @@ def _read_header(run_id: str | None, root: Path) -> tuple[Path, Header]:
                        "start a new run with `flow start`") from None
 
 
-def open_run(run_id: str | None, skill_root: Path | None, root: Path) -> Run:
-    """The run with its journal loaded. The skill root comes from the run header. `skill_root` is what the
-    user named, or None; a different skill than the run's is refused. A flow
-    source that changed since `start` fails closed."""
+def open_run(run_id: str | None, skill_root: Path, root: Path) -> Run:
+    """The run with its journal loaded."""
     run_dir, header = _read_header(run_id, root)
-    home = Path(header.skill_root)
-    if skill_root is not None and skill_root != home:
-        raise RunError(f"run {header.run_id} belongs to the skill {home}, not {skill_root}",
-                       f"run the command again without --skill, or with --skill {home}")
-    if header.source_sha != source_sha(home):
-        raise RunError(f"flows/ changed after run {header.run_id} started",
-                       "start a new run with `flow start`; the old run cannot continue")
-    return Run(run_dir, header, Journal.load(run_dir / "journal.jsonl"), home)
+    return Run(run_dir, header, Journal.load(run_dir / "journal.jsonl"), skill_root)
