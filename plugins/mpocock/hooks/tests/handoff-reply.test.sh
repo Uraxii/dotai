@@ -27,14 +27,14 @@ next_session_name: "Move sessions to Redis"
 ## Objective
 EOF
 
-# reply TITLE NEXT_SESSION_NAME: the injected text for $file.
+# reply FILE TITLE NEXT_SESSION_NAME FENCE: the injected text for FILE.
 reply() {
-  printf 'The handoff file changed: %s\nWhen the handoff is complete, end your turn as follows. If you have a tool that sends files to the user, send this file with it. Then write the text below exactly, and write nothing after it. The title and the next session name are copied from the file header.\n\nHandoff: %s\nNext session name: %s\n\n@%s' \
-    "$file" "$1" "$2" "$file"
+  printf 'The handoff file changed: %s\nWhen the handoff is complete, end your turn as follows. If you have a tool that sends files to the user, send this file with it. Then write the text below exactly, and write nothing after it. The title and the next session name are copied from the file header.\n\nHandoff: %s\nNext session name: %s\n\n%s\n@%s\n%s' \
+    "$1" "$2" "$3" "$4" "$1" "$4"
 }
-expected_post=$(jq -cn --arg c "$(reply "Auth migration" "Move sessions to Redis")" \
+expected_post=$(jq -cn --arg c "$(reply "$file" "Auth migration" "Move sessions to Redis" '```')" \
   '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $c}}')
-expected_copilot=$(jq -cn --arg c "$(reply "Auth migration" "Move sessions to Redis")" '{additionalContext: $c}')
+expected_copilot=$(jq -cn --arg c "$(reply "$file" "Auth migration" "Move sessions to Redis" '```')" '{additionalContext: $c}')
 
 claude_payload() {
   jq -cn --arg c "$WORK" --arg p "$1" '{cwd: $c, tool_name: "Write", tool_input: {file_path: $p}}'
@@ -86,6 +86,14 @@ run_hook "$HOOK" --harness codex <<<"$(patch_payload "*** Update File: .handoffs
 expect_equal "codex: the last handoff path wins" \
   "The handoff file changed: $WORK/.handoffs/$second|second|it's next" \
   "$(jq -r '.hookSpecificOutput.additionalContext | [(split("\n")[0]), (split("\n")[3] | ltrimstr("Handoff: ")), (split("\n")[4] | ltrimstr("Next session name: "))] | join("|")' <<<"$STDOUT")"
+
+ticks_dir="$WORK/a\`\`\`b"
+mkdir -p "$ticks_dir"
+cp "$file" "$ticks_dir/$name"
+run_hook "$HOOK" --harness claude <<<"$(claude_payload "$ticks_dir/$name")"
+expect_equal "a path with three backticks gets a four-backtick fence" \
+  "$(reply "$ticks_dir/$name" "Auth migration" "Move sessions to Redis" '````')" \
+  "$(jq -r '.hookSpecificOutput.additionalContext' <<<"$STDOUT")"
 
 touch "$WORK/notes.md"
 run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/notes.md")"

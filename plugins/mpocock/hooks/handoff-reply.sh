@@ -59,13 +59,19 @@ title=${header%%$'\n'*}
 next_session=${header#*$'\n'}
 [ -n "$title" ] && [ -n "$next_session" ] && [ "$title" != "$header" ] || exit 0
 
+# A fence longer than any backtick run in the path, so the path cannot close it.
+fence='```'
+while [[ $file == *"$fence"* ]]; do fence+='`'; done
+
 context="The handoff file changed: $file
 When the handoff is complete, end your turn as follows. If you have a tool that sends files to the user, send this file with it. Then write the text below exactly, and write nothing after it. The title and the next session name are copied from the file header.
 
 Handoff: $title
 Next session name: $next_session
 
-@$file"
+$fence
+@$file
+$fence"
 quoted=$(LC_ALL=C JSON_MODE=quote JSON_TEXT=$context awk -f "$hooks_dir/hook-json.awk" 2>/dev/null) || exit 0
 [ -n "$quoted" ] || exit 0
 
