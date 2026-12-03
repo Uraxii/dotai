@@ -55,11 +55,13 @@ Always deliver the handoff as a file. Do not paste the full document in chat.
 2. A hook can give you the reply text after you write the file. Write that text exactly.
 3. If no hook text arrived, write the reply in the same form yourself:
 
-```
+````
 Handoff: <title>
 Next session name: <next session name>
 
+```
 @<absolute path>
 ```
+````
 
-The last line of your turn is `@<absolute path>` as a plain line. Write nothing after it.
+Your turn ends with the `@<absolute path>` line in a code block. Write nothing after the code block.
