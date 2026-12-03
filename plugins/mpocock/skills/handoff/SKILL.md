@@ -3,7 +3,7 @@ name: handoff
 description: Compact the current conversation into a handoff document for another agent to pick up.
 argument-hint: "What will the next session be used for?"
 disable-model-invocation: true
-compatibility: Needs Python 3 for scripts/handoff, and write access to a handoffs directory. Run it by hand; the model does not load it.
+compatibility: Needs write access to a handoffs directory, and git for the metadata header. Run it by hand; the model does not load it.
 license: MIT
 metadata:
   version: 1.2.0
@@ -18,21 +18,24 @@ Write handoffs into the directory the user's or project's instructions name for 
 
 ## Create the file
 
-The script needs Python 3. It is at `scripts/handoff` in this skill's base directory, which the skill loader prints when it loads this file. Create the file with the script:
+1. Get the current UTC time with `date -u +%Y%m%dT%H%M%SZ`.
+2. Make the file `handoff_<YYYYMMDDTHHMMSSZ>_<name>.md` in the handoffs directory named above, in the project you work in. Use the time from step 1. `<name>` is a short name of lowercase letters, digits, and `_` only. Do not overwrite a file that exists. A hook finds handoffs by this name, so use it exactly.
+3. Copy [references/handoff-template.md](references/handoff-template.md) into the file.
+4. Fill the metadata header. Put each value on one line, in double quotes. Write `\"` for a quote and `\\` for a backslash.
+   - `title`: the handoff title.
+   - `created_utc`: the time from step 1, as `YYYY-MM-DDTHH:MM:SSZ`.
+   - `repository`: the output of `git remote get-url origin`. Remove any user name, password, or token from it. Leave it empty when the remote is a local path.
+   - `branch`: the output of `git symbolic-ref --short -q HEAD`. It is empty on a detached HEAD.
+   - `commit`: the output of `git rev-parse --short HEAD`.
+   - `previous`: the path of the earlier handoff that this one continues, or empty.
+   - `next_session_name`: required. A short, specific name for the next session.
 
-```
-python3 <skill base directory>/scripts/handoff create --dir "<absolute handoffs directory>" --title "<title>" --next-session "<next session name>"
-```
-
-`--dir` is required and must be an absolute path. Give the handoffs directory named above, in the project you work in. The script reads the repository, branch, and commit from that directory. Add `--previous <path>` when this handoff continues an earlier one. The script prints the absolute path of the new file. It never overwrites a file. The script copies the layout from [references/handoff-template.md](references/handoff-template.md). Read the template only when the script cannot run.
-
-Then fill every section of the file. Replace each placeholder text. Keep the metadata header and the notice below it intact.
+   Run the git commands in the project. Outside a git repository, leave `repository`, `branch`, and `commit` empty.
+5. Fill every section of the file. Replace each placeholder text. Keep the notice below the header.
 
 Rules:
 
-- The file name is `handoff_<YYYYMMDDTHHMMSSZ>_<name>.md`. Do not rename the file.
-- The metadata header is required.
-- `next_session_name` is required. Make it a short, specific name for the next session.
+- Do not rename the file.
 - Do not edit a handoff that an earlier session wrote. Write a new handoff, and set `previous` to the earlier file.
 
 ## Content
