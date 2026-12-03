@@ -197,11 +197,8 @@ def dump(value: Any) -> JsonValue:
 
 
 def canonical(value: Any) -> str:
-    """Stable JSON text: sorted keys, dataclasses as objects,
-    a type as its description, a callable left out by the caller."""
+    """Stable JSON text: sorted keys, dataclasses as objects."""
     def fallback(obj: Any) -> Any:
-        if isinstance(obj, type) or typing.get_origin(obj) is not None:
-            return describe(obj)
         if dataclasses.is_dataclass(obj):
             return {f.name: getattr(obj, f.name) for f in dataclasses.fields(obj)}
         if isinstance(obj, Mapping):

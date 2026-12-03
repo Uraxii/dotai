@@ -56,8 +56,8 @@ def _report(run: Run, replayed: Replay) -> int:
     """Print the card for the outcome. A failed run exits 2: it is over."""
     outcome = replayed.outcome
     if isinstance(outcome, Suspended):
-        for pending in outcome.pending:
-            print(card.step_card(pending, run))
+        if outcome.pending is not None:
+            print(card.step_card(outcome.pending, run))
         return 0
     if isinstance(outcome, Done):
         print(card.done_card(outcome, run.header.flow_id))

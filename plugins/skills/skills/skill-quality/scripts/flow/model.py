@@ -50,13 +50,6 @@ class Result:
     def kind(self) -> Exit:
         return Exit.of(self.exit_code)
 
-    @property
-    def ok(self) -> bool:
-        return self.exit_code == 0
-
-    def parse(self, tp: type[T]) -> T:
-        return codec.parse(tp, self.json)
-
 
 class FlowError(Exception):
     """Base. Flow code may catch any subclass. It does not catch a suspension:
@@ -128,7 +121,7 @@ class Accepted:
 
 
 def _section_lines(label: str, doc: Doc, args: Mapping[str, Any], skill_root: Path) -> list[str]:
-    text = codec.fill(docs.load(doc, skill_root).text, args, strict=False).splitlines()
+    text = codec.fill(docs.load(doc, skill_root), args, strict=False).splitlines()
     return [f"{label}: {doc.label}", *(f"  {line}".rstrip() for line in text)]
 
 
@@ -201,7 +194,9 @@ class Collect(Asked):
         return [*lines, f"Return: {{{inner}, source_tool: one of Use}}"]
 
     def accept(self, raw: JsonValue, args: Mapping[str, Any], *, text: bool = False) -> Accepted:
-        tool = raw.get("source_tool") if isinstance(raw, dict) else raw
+        if not isinstance(raw, dict):
+            raise CodecError("", "an object with source_tool", raw)
+        tool = raw.get("source_tool")
         if tool not in self.use:
             raise CodecError("source_tool", f"one of {', '.join(self.use)}", tool)
         rest = {k: v for k, v in raw.items() if k != "source_tool"}
@@ -291,12 +286,6 @@ def step(fn: Callable[..., T] | None = None, *, id: str | None = None,
             return self._rt.scope(scope, lambda: method(self, *args, **kwargs))
         return scoped
     return wrap(fn) if fn is not None else wrap
-
-
-def expect(condition: bool, reason: str) -> None:
-    """Raise Fatal(reason) when the condition is false."""
-    if not condition:
-        raise Fatal("expect", Exit.FATAL, None, reason)
 
 
 class Flow:

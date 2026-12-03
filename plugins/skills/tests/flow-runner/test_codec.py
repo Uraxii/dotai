@@ -112,13 +112,5 @@ class TextTest(unittest.TestCase):
         self.assertEqual(codec.fill(text, {"app_id": "a1", "repo": "r"}),
                          'run a1 with {"key": 1} and r')
 
-    def test_canonical_sorts_keys_and_expands_dataclasses(self):
-        left = codec.canonical({"b": 1, "a": codec.parse(OxApp, GOOD), "t": OxApp})
-        self.assertEqual(
-            left,
-            '{"a":{"app_id":"5f3a9c0de1b2a3c4d5e6f7a8","matched_on":"repo_url",'
-            '"name":"billing-api"},"b":1,"t":"{app_id: str matching ^[0-9a-f]{24}$, '
-            'name: str, matched_on: repo_url|repo_name}"}')
-
 if __name__ == "__main__":
     unittest.main()

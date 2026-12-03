@@ -27,12 +27,6 @@ class DocError(LookupError):
     """A Doc names a file or heading that does not exist."""
 
 
-@dataclass(frozen=True)
-class Section:
-    heading: str | None
-    text: str
-
-
 def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
     """(line index, level, text) of each ATX heading outside fenced code."""
     found, fenced = [], False
@@ -45,7 +39,7 @@ def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
     return found
 
 
-def load(doc: Doc, skill_root: Path) -> Section:
+def load(doc: Doc, skill_root: Path) -> str:
     """A section runs from its heading to the next heading of the same or a
     higher level. A Doc without a heading is the whole file."""
     file = skill_root / doc.path
@@ -59,4 +53,4 @@ def load(doc: Doc, skill_root: Path) -> Section:
             raise DocError(f"{doc.path}: no heading `{doc.heading}`")
         later = [index for index, level, _ in marks if index > start[0] and level <= start[1]]
         lines = lines[start[0] + 1:later[0] if later else len(lines)]
-    return Section(doc.heading, "\n".join(lines).strip())
+    return "\n".join(lines).strip()

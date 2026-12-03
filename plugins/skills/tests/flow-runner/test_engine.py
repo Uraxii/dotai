@@ -31,7 +31,7 @@ class CriticalVulns(unittest.TestCase):
     def test_happy_path_ends_done(self):
         skill = self.start({"verify-app": [FakeExec(0)],
                             "criticals": [FakeExec(0, {"count": 3})]})
-        self.assertEqual(self.first.outcome.pending[0].path, "map-repo/attempt-1/find-app")
+        self.assertEqual(self.first.outcome.pending.path, "map-repo/attempt-1/find-app")
         after = skill.answer("find-app", RIGHT).replay
         self.assertEqual(after.outcome, Done({"repo": "github.com/acme/billing-api",
                                               "app_id": "5f3a9c0de1b2a3c4d5e6f7a8",
@@ -52,7 +52,7 @@ class CriticalVulns(unittest.TestCase):
 
     def test_exit_1_asks_the_scope_again_with_the_reason(self):
         skill, after = self.repaired()
-        pending = after.outcome.pending[0]
+        pending = after.outcome.pending
         self.assertEqual(pending.path, "map-repo/attempt-2/find-app")
         self.assertEqual(pending.attempt, (2, 2))
         self.assertEqual(str(pending.prior_failure),
@@ -63,26 +63,8 @@ class CriticalVulns(unittest.TestCase):
         skill, _ = self.repaired()
         ran = len(skill.effects.ran)
         again = skill.replay()
-        self.assertEqual(again.outcome.pending[0].path, "map-repo/attempt-2/find-app")
+        self.assertEqual(again.outcome.pending.path, "map-repo/attempt-2/find-app")
         self.assertEqual(len(skill.effects.ran), ran)
-
-    def test_hole_1_repeated_done_cannot_answer_attempt_2_with_the_old_answer(self):
-        skill, _ = self.repaired()
-        records = len(skill.records())
-        with self.assertRaises(UsageError) as caught:
-            skill.answer("find-app", WRONG)
-        self.assertEqual(str(caught.exception),
-                         "`find-app` names 2 steps: map-repo/attempt-2/find-app, "
-                         "map-repo/attempt-1/find-app")
-        self.assertEqual(caught.exception.fix,
-                         "name the step by its full path, as the card shows it")
-        repeat = skill.answer("map-repo/attempt-1/find-app", WRONG)
-        self.assertEqual((repeat.status, repeat.detail),
-                         ("duplicate", "map-repo/attempt-1/find-app"))
-        self.assertEqual(repeat.replay.outcome.pending[0].path, "map-repo/attempt-2/find-app")
-        self.assertEqual(len(skill.records()), records)
-        done = skill.answer("map-repo/attempt-2/find-app", RIGHT).replay
-        self.assertEqual(done.outcome.output["app_id"], "5f3a9c0de1b2a3c4d5e6f7a8")
 
     def test_hole_8_first_invalid_answer_is_refused_and_not_recorded(self):
         skill = self.start({})
@@ -90,7 +72,7 @@ class CriticalVulns(unittest.TestCase):
         finding = ('FAIL  app_id: expected str matching ^[0-9a-f]{24}$, got "billing"\n'
                    "      fix: answer again with a value of that shape")
         self.assertEqual((refused.status, refused.detail), ("rejected", finding))
-        self.assertEqual(refused.replay.outcome.pending[0].rejected, finding)
+        self.assertEqual(refused.replay.outcome.pending.rejected, finding)
         self.assertEqual(skill.paths(), [])
 
     def test_hole_8_second_invalid_answer_fails_the_run_without_a_retry(self):
@@ -108,6 +90,14 @@ class CriticalVulns(unittest.TestCase):
         self.assertEqual(refused.status, "rejected")
         self.assertEqual(refused.detail.splitlines()[0],
                          f'FAIL  source_tool: expected one of {TOOL}, got "WebFetch"')
+        self.assertEqual(skill.paths(), [])
+
+    def test_a_non_object_answer_is_an_invalid_answer(self):
+        skill = self.start({})
+        refused = skill.answer("find-app", TOOL)
+        self.assertEqual((refused.status, refused.detail), ("rejected", (
+            f'FAIL  expected an object with source_tool, got "{TOOL}"\n'
+            "      fix: answer again with a value of that shape")))
         self.assertEqual(skill.paths(), [])
 
     def test_done_for_an_unknown_step_is_a_usage_error(self):
@@ -146,10 +136,10 @@ class LoopAddressing(unittest.TestCase):
     def test_hole_2_second_iteration_is_addressable_by_id_and_by_path(self):
         skill = support.Skill(self, LOOP)
         first = skill.start()
-        self.assertEqual(first.outcome.pending[0].path, "batch/review")
+        self.assertEqual(first.outcome.pending.path, "batch/review")
         second = skill.answer("review", "one").replay
-        self.assertEqual(second.outcome.pending[0].path, "batch/review#2")
-        self.assertEqual(second.outcome.pending[0].name, "review#2")
+        self.assertEqual(second.outcome.pending.path, "batch/review#2")
+        self.assertEqual(second.outcome.pending.name, "review#2")
         self.assertEqual(skill.answer("review#2", "two").replay.outcome,
                          Done({"notes": ["one", "two"]}))
 
@@ -230,7 +220,7 @@ class ExitCodes(unittest.TestCase):
                          ["deploy/build/attempt-1", "deploy/build/attempt-2", "$done"])
 
 
-def plain_flow(body: str, extra: str = "") -> str:
+def plain_flow(body: str) -> str:
     return f'''
     @dataclass(frozen=True)
     class In:
@@ -248,7 +238,6 @@ def plain_flow(body: str, extra: str = "") -> str:
         id = "plain"
         inputs = In
         output = Out
-        {extra}
         work = Do(Doc("playbooks/p.md").section("Work"))
         fetch = Command(["scripts/fetch.sh"], returns=Token)
         probe = Command(["scripts/probe.sh"], check=False)
@@ -286,6 +275,13 @@ class Failures(unittest.TestCase):
         skill = support.Skill(self, plain_flow(body))
         self.assertEqual(skill.start(commands={"probe": [FakeExec(1)]}).outcome,
                          Done({"text": "1"}))
+
+    def test_check_false_returns_the_result_for_an_unknown_exit_code(self):
+        body = ('code = self.run("probe", self.probe).exit_code\n            '
+                "return self.done(Out(text=str(code)))")
+        skill = support.Skill(self, plain_flow(body))
+        self.assertEqual(skill.start(commands={"probe": [FakeExec(3)]}).outcome,
+                         Done({"text": "3"}))
 
     def test_wrong_stdout_shape_is_fatal(self):
         body = 'self.run("fetch", self.fetch)\n            return self.done(Out())'

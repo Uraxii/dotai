@@ -56,7 +56,7 @@ PLAYBOOK = "# Playbook\n\n## Work\n\nDo the work for {repo}.\n\n## Other\n\nOthe
 class Skill:
     """A temp runbook with one flow file, driven through the engine with fakes."""
 
-    def __init__(self, test, source: str, playbook: str = PLAYBOOK, load: bool = True):
+    def __init__(self, test, source: str, playbook: str = PLAYBOOK):
         from flow import loader
         tmp = tempfile.TemporaryDirectory()
         test.addCleanup(tmp.cleanup)
@@ -67,7 +67,7 @@ class Skill:
         self.file = self.root / "flows" / "main.py"
         self.file.write_text(PRELUDE + textwrap.dedent(source))
         (self.root / "playbooks" / "p.md").write_text(playbook)
-        self.flow = loader.load_flow(self.file, self.root) if load else None
+        self.flow = loader.load_flow(self.file, self.root)
 
     def start(self, inputs=None, commands=None, effects=None):
         from flow import codec, engine

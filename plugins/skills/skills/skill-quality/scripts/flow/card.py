@@ -25,7 +25,7 @@ def _inputs(args: Mapping[str, Any]) -> list[str]:
     return [f"Inputs: {', '.join(shown)}"] if args else []
 
 
-def _prior(failure: StepFailed, run: Run) -> list[str]:
+def _prior(failure: StepFailed) -> list[str]:
     result = failure.result
     detail = (result.stderr or result.stdout) if result else ""
     return [f"Previous attempt failed: {failure.step_path}: {failure.reason}",
@@ -50,7 +50,7 @@ def step_card(pending: Pending, run: Run) -> str:
         lines.append(f"Path: {pending.path}")
     lines += _inputs(args)
     if pending.prior_failure is not None:
-        lines += _prior(pending.prior_failure, run)
+        lines += _prior(pending.prior_failure)
     if pending.rejected is not None:
         lines += ["Your last answer was invalid. This is the last try.",
                   *_indent(pending.rejected)]

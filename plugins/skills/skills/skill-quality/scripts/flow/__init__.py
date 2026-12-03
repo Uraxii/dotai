@@ -2,12 +2,12 @@
 from .model import (
     Ask, Branded, Collect, Command, Decide, Do, Doc, Exit, Failure, Fatal, Fixable,
     Flow, FlowError, FlowFailed, InvalidAnswer, Result, Retry,
-    StepFailed, Transient, expect, step,
+    StepFailed, Transient, step,
 )
 
 __all__ = [
     "Ask", "Branded", "Collect", "Command", "Decide", "Do", "Doc", "Exit", "Failure",
     "Fatal", "Fixable", "Flow", "FlowError", "FlowFailed", "InvalidAnswer",
     "Result", "Retry", "StepFailed",
-    "Transient", "expect", "step",
+    "Transient", "step",
 ]

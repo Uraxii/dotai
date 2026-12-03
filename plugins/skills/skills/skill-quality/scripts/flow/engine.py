@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import secrets
 import traceback
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,8 +49,8 @@ class Pending:
 class Suspend(BaseException):
     """Ends a replay at a step that waits for an answer. A BaseException on
     purpose: `except Exception` and `except FlowError` in a flow do not catch
-    it. `pending` is empty for a read-only replay that reaches a command."""
-    def __init__(self, pending: tuple[Pending, ...]):
+    it. `pending` is None for a read-only replay that reaches a command."""
+    def __init__(self, pending: Pending | None):
         super().__init__("suspended")
         self.pending = pending
 
@@ -65,7 +65,7 @@ class UsageError(Exception):
 
 @dataclass(frozen=True)
 class Suspended:
-    pending: tuple[Pending, ...]
+    pending: Pending | None
 
 
 @dataclass(frozen=True)
@@ -155,7 +155,7 @@ class Runtime:
         entry = self._lookup(path, kind, spec, args)
         if entry is None:
             if self.read_only:
-                raise Suspend(())
+                raise Suspend(None)
             try:
                 outcome: Ok | Err = Ok(codec.dump(thunk()))
             except StepFailed as error:
@@ -188,13 +188,14 @@ class Runtime:
         result = Result(raw.exit_code, parsed, raw.stdout, raw.stderr, round(raw.duration, 3))
         kind = result.kind
         known = raw.exit_code in Exit._value2member_map_
-        label = kind.name.lower() if known else "unknown exit code, treated as fatal"
+        label = (kind.name.lower() if known else "unknown exit code"
+                 + (", treated as fatal" if spec.check else ""))
         reason = (f"timed out after {spec.timeout:g}s" if raw.timed_out
                   else f"exit {raw.exit_code} ({label})")
         self.effects.say(f"run {path} ... {reason if kind else 'exit 0'} ({raw.duration:.1f}s)")
         if raw.timed_out:
             raise Transient(path, Exit.TRANSIENT, result, reason)
-        if kind is not Exit.OK and (spec.check or not known):
+        if kind is not Exit.OK and spec.check:
             raise BY_EXIT[kind](path, kind, result, reason)
         if spec.value_type is Result:
             return result
@@ -209,8 +210,8 @@ class Runtime:
             entry = self._lookup(at.path, spec.kind, spec, args)
             if entry is None:
                 rejects = self.journal.rejects.get(at.path, [])
-                raise Suspend((Pending(at.path, spec, args, at.attempt, at.prior_failure,
-                                       rejects[-1] if rejects else None),))
+                raise Suspend(Pending(at.path, spec, args, at.attempt, at.prior_failure,
+                                      rejects[-1] if rejects else None))
             return self._replayed(entry, spec.returns)
         return self._attempts(self.path(step_id), retry, one)
 
@@ -337,12 +338,12 @@ def _drive(flow: Flow, runtime: Runtime, inputs: Any) -> Outcome:
     return runtime.finish_failed(Failure("main() returned without done()"))
 
 
-def resolve(run: Run, pending: Sequence[Pending], name: str) -> Pending | StepPath:
+def resolve(run: Run, pending: Pending | None, name: str) -> Pending | StepPath:
     """The step that `flow done <name>` means: a waiting step, or the path of
     a step that already has its answer. `name` is a full path or a step id.
     An id that fits more than one of them is refused, so a repeated command
     can never answer a later attempt with an old answer."""
-    waiting = {p.path: p for p in pending}
+    waiting = {pending.path: pending} if pending is not None else {}
     answered = [e.path for e in run.journal.entries.values() if e.basis != "rule"]
     paths = [*waiting, *answered]
     matches = [name] if name in paths else [p for p in paths if step_name(p) == name]
@@ -366,7 +367,7 @@ class Answered:
 def answer(run: Run, name: str, raw: Any, effects: Effects, *, text: bool = False) -> Answered:
     """`flow done`: the only way an agent or human value enters the journal."""
     before = replay(run, effects)
-    pending = before.outcome.pending if isinstance(before.outcome, Suspended) else ()
+    pending = before.outcome.pending if isinstance(before.outcome, Suspended) else None
     target = resolve(run, pending, name)
     if not isinstance(target, Pending):
         return Answered(before, "duplicate", target)
