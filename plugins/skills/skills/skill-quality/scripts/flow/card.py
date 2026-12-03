@@ -7,7 +7,7 @@ import os
 from collections.abc import Mapping
 from typing import Any
 
-from . import codec, loader
+from . import codec
 from .engine import Done, Failed, Pending, Visit
 from .journal import Entry, Ok, Run, step_name
 from .model import Asked, Command, StepFailed
@@ -25,13 +25,6 @@ def _inputs(args: Mapping[str, Any]) -> list[str]:
     return [f"Inputs: {', '.join(shown)}"] if args else []
 
 
-def _position(run: Run, path: str) -> str:
-    """`step 2 of 3`: the place of the step's call in the flow file."""
-    ids = loader.site_ids(run.skill_root / run.header.flow_file)
-    bare = step_name(path).split("#")[0]
-    return f"step {ids.index(bare) + 1} of {len(ids)}" if bare in ids else f"{len(ids)} steps"
-
-
 def _prior(failure: StepFailed, run: Run) -> list[str]:
     result = failure.result
     detail = (result.stderr or result.stdout) if result else ""
@@ -42,7 +35,7 @@ def _prior(failure: StepFailed, run: Run) -> list[str]:
 def step_card(pending: Pending, run: Run) -> str:
     """Lines in brackets appear only when they apply:
 
-        COLLECT find-app (critical-vulns, step 1 of 3[, attempt 2 of 2])
+        COLLECT find-app (critical-vulns[, attempt 2 of 2])
         [Path: map-repo/attempt-2/find-app]
         Inputs: repo=github.com/acme/billing-api
         [Previous attempt failed: <path>: <reason>, then its output tail]
@@ -52,7 +45,7 @@ def step_card(pending: Pending, run: Run) -> str:
     """
     spec, name, args = pending.spec, pending.name, pending.args
     attempt = f", attempt {pending.attempt[0]} of {pending.attempt[1]}" if pending.attempt else ""
-    lines = [f"{spec.title} {name} ({run.header.flow_id}, {_position(run, pending.path)}{attempt})"]
+    lines = [f"{spec.title} {name} ({run.header.flow_id}{attempt})"]
     if pending.path != name:
         lines.append(f"Path: {pending.path}")
     lines += _inputs(args)

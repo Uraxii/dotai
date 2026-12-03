@@ -54,7 +54,6 @@ def _raw_value(items: Sequence[str], as_json: str | None) -> tuple[Any, bool]:
 
 def _report(run: Run, replayed: Replay) -> int:
     """Print the card for the outcome. A failed run exits 2: it is over."""
-    LiveEffects().say(f"replayed {replayed.replayed}, executed {replayed.executed}")
     outcome = replayed.outcome
     if isinstance(outcome, Suspended):
         for pending in outcome.pending:
@@ -69,7 +68,7 @@ def _report(run: Run, replayed: Replay) -> int:
 
 def _open(args: argparse.Namespace) -> Run:
     """The run that the command names."""
-    return journal.open_run(args.run, _skill(args), journal.flow_root())
+    return journal.open_run(_skill(args), journal.flow_root())
 
 
 def _skill(args: argparse.Namespace) -> Path:
@@ -85,11 +84,9 @@ def cmd_start(args: argparse.Namespace) -> int:
         inputs = codec.parse(flow_cls.inputs, raw or {}, text=text)
     except codec.CodecError as error:
         return problem(f"input {error.message()}", "pass each input as --set name=value")
-    run_id = engine.start(flow_cls, file, inputs, skill, journal.flow_root(),
-                          LiveEffects()).header.run_id
-    say(f"run {run_id}")
-    args.run = run_id
-    return cmd_next(args)
+    run = engine.start(flow_cls, file, inputs, skill, journal.flow_root())
+    say(f"run {run.header.run_id}")
+    return _report(run, engine.replay(run, LiveEffects()))
 
 
 def cmd_next(args: argparse.Namespace) -> int:
@@ -139,11 +136,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="skill root (default: the skill that holds this runner)")
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
 
-    def add(name: str, handler: Any, text: str, run: bool = False) -> argparse.ArgumentParser:
+    def add(name: str, handler: Any, text: str) -> argparse.ArgumentParser:
         sub = commands.add_parser(name, help=text, description=text)
         sub.set_defaults(handler=handler)
-        if run:
-            sub.add_argument("--run", metavar="ID", help="run id (default: the current run)")
         return sub
 
     start = add("start", cmd_start, "start a run of a flow and print its first card")
@@ -151,14 +146,14 @@ def build_parser() -> argparse.ArgumentParser:
     start.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
                        help="one input field; repeat for each field")
     start.add_argument("--json", metavar="OBJECT", help="all inputs as one JSON object")
-    add("next", cmd_next, "print the card of the step that waits; run what can run", run=True)
-    done = add("done", cmd_done, "record the answer for a waiting step, then go on", run=True)
+    add("next", cmd_next, "print the card of the step that waits; run what can run")
+    done = add("done", cmd_done, "record the answer for a waiting step, then go on")
     done.add_argument("path", help="the step path or id from the card")
     done.add_argument("values", nargs="*", metavar="NAME=VALUE", help="the answer as fields")
     done.add_argument("--json", metavar="VALUE", help="the answer as one JSON value")
-    step = add("step", cmd_step, "show what one reached step was given and produced", run=True)
+    step = add("step", cmd_step, "show what one reached step was given and produced")
     step.add_argument("path", help="a step path or id")
-    add("vars", cmd_vars, "list every recorded value of the run", run=True)
+    add("vars", cmd_vars, "list every recorded value of the run")
     return parser
 
 

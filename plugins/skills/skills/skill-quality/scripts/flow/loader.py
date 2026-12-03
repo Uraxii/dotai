@@ -8,9 +8,6 @@ from pathlib import Path
 
 from .model import Flow
 
-STEP_METHODS = ("run", "do", "collect", "decide", "ask", "sleep", "now", "note")
-
-
 class FlowNotFound(LookupError):
     pass
 
@@ -68,23 +65,3 @@ def load_flow(file: Path, skill_root: Path) -> type[Flow]:
     if len(classes) != 1:
         raise FlowNotFound(f"{file}: expected one Flow subclass, found {len(classes)}")
     return classes[0]
-
-
-def step_calls(tree: ast.AST) -> list[ast.Call]:
-    """Each `self.<step method>(...)` call, in source order."""
-    calls = [node for node in ast.walk(tree)
-             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-             and isinstance(node.func.value, ast.Name) and node.func.value.id == "self"
-             and node.func.attr in STEP_METHODS]
-    return sorted(calls, key=lambda call: (call.lineno, call.col_offset))
-
-
-def literal_id(call: ast.Call) -> str | None:
-    first = call.args[0] if call.args else None
-    return first.value if isinstance(first, ast.Constant) and isinstance(first.value, str) else None
-
-
-def site_ids(file: Path) -> list[str]:
-    """Step ids in source order. A card's `step N of M` is an index into it."""
-    tree = ast.parse(file.read_text(encoding="utf-8"))
-    return [step_id for call in step_calls(tree) if (step_id := literal_id(call))]

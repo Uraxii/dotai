@@ -5,11 +5,8 @@ from pathlib import Path
 from flow import journal
 from flow.journal import Err, Header, Journal, Ok, RunError, StepPath
 
-T0, T1 = "2026-12-03T10:00:00+00:00", "2026-12-03T10:00:01+00:00"
-
-
 def add(log: Journal, path: str, outcome=Ok({"n": 1}), kind="run"):
-    return log.append(StepPath(path), kind, "rule", T0, T1, outcome)
+    return log.append(StepPath(path), kind, "rule", outcome)
 
 
 class JournalTest(unittest.TestCase):
@@ -26,7 +23,6 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(list(again.entries), ["a", "b"])
         self.assertEqual(again.get("a").outcome, Ok({"n": 1}))
         self.assertEqual(again.get("b").outcome, Err("Fixable", 1, "exit 1", {"exit_code": 1}))
-        self.assertEqual(again.get("b").seq, 2)
 
     def test_second_entry_for_a_path_is_refused(self):
         log = Journal(self.file)
@@ -43,8 +39,8 @@ class JournalTest(unittest.TestCase):
 
     def test_rejects_are_counted_per_path(self):
         log = Journal(self.file)
-        self.assertEqual(log.reject(StepPath("a"), "bad", T0), 1)
-        self.assertEqual(log.reject(StepPath("a"), "worse", T0), 2)
+        self.assertEqual(log.reject(StepPath("a"), "bad"), 1)
+        self.assertEqual(log.reject(StepPath("a"), "worse"), 2)
         again = Journal.load(self.file)
         self.assertEqual(again.rejects, {"a": ["bad", "worse"]})
         self.assertIsNone(again.terminal)
@@ -65,16 +61,16 @@ class RunDirTest(unittest.TestCase):
         self.root = Path(self.tmp.name) / ".flow"
 
     def header(self, run_id="demo-1"):
-        return Header(run_id, "demo", "flows/main.py", {"repo": "r"}, T0)
+        return Header(run_id, "demo", "flows/main.py", {"repo": "r"})
 
     def test_open_reads_the_current_run(self):
         journal.create_run(self.header(), self.root, self.skill)
-        self.assertEqual(journal.open_run(None, self.skill, self.root).header, self.header())
+        self.assertEqual(journal.open_run(self.skill, self.root).header, self.header())
         self.assertEqual((self.root / ".gitignore").read_text(), "*\n")
 
     def test_missing_run_names_the_fix(self):
         with self.assertRaises(RunError) as caught:
-            journal.open_run(None, self.skill, self.root)
+            journal.open_run(self.skill, self.root)
         self.assertEqual(caught.exception.fix, "start one with `flow start <flow-id>`")
 
 if __name__ == "__main__":
