@@ -435,10 +435,16 @@ PROBE = """
         show = Command(["python3", "scripts/show.py", "{name}"], check=False)
         typed = Command(["python3", "scripts/show.py", "{name}"], returns=str)
         work = Do(Doc("playbooks/p.md").section("Work"), returns=int)
+        say = Do(Doc("playbooks/p.md").section("Work"), returns=str)
 
         def main(self, i: In) -> Out:
             if i.name == "ask":
                 self.do("work", self.work, repo="r")
+            elif i.name.startswith("late-"):
+                self.do("hold", self.work, repo="r")
+                self.run("late", self.show, name=i.name)
+            elif i.name == "answer":
+                self.run("echo", self.show, name=self.do("say", self.say, repo="r"))
             elif i.name == "big-value":
                 self.run("typed", self.typed, name=i.name)
             else:
@@ -447,6 +453,8 @@ PROBE = """
 """
 SHOW_SCRIPT = """\
 import json, os, sys, time
+with open("argv.log", "a") as log:
+    log.write(sys.argv[1] + "\\n")
 if sys.argv[1] == "secret":
     print(json.dumps({"token": os.environ["FLOW_TEST_KEY"]}, ensure_ascii=False))
 if sys.argv[1] in ("big", "big-value"):
@@ -472,10 +480,14 @@ class SecretsAndBounds(CliCase):
         (skill.root / "scripts" / "show.py").write_text(SHOW_SCRIPT)
         self.skill = skill.root
 
-    def kept(self) -> str:
+    def kept(self, step: str = "show") -> str:
         """Every file of the run, and what `vars` and `step` print."""
         stored = "".join(f.read_text() for f in self.run_dir().rglob("*") if f.is_file())
-        return stored + self.flow("vars")[1] + self.flow("step", "show")[1]
+        return stored + self.flow("vars")[1] + self.flow("step", step)[1]
+
+    def argv(self) -> list[str]:
+        """The value of {name} that each run of show.py got."""
+        return (self.skill / "argv.log").read_text().splitlines()
 
     def result(self) -> dict:
         return next(r for r in self.journal_lines() if r.get("path") == "show"
@@ -494,6 +506,51 @@ class SecretsAndBounds(CliCase):
         once = json.dumps(secret)[1:-1]
         for form in (secret, once, json.dumps(once)[1:-1], "w\\\\\\\\"):
             self.assertNotIn(form, stored + shown)
+
+    def test_a_start_input_with_a_secret_reaches_the_script_as_the_real_value(self):
+        self.env["FLOW_TEST_KEY"] = "s3cr3t-value"
+        code, out, _ = self.flow("start", "probe", "--set", "name=x-s3cr3t-value")
+        self.assertEqual((code, out), (0, 'DONE probe\n{"text": ""}\n'))
+        self.assertEqual(self.argv(), ["x-s3cr3t-value"])
+        self.assertNotIn("s3cr3t-value", self.kept())
+
+    def test_a_start_input_with_a_secret_reaches_the_script_on_a_replay(self):
+        self.env["FLOW_TEST_KEY"] = "s3cr3t-value"
+        self.assertEqual(self.flow("start", "probe", "--set", "name=late-s3cr3t-value")[0], 0)
+        code, out, _ = self.flow("done", "hold", "--json", "1")
+        self.assertEqual((code, out), (0, 'DONE probe\n{"text": ""}\n'))
+        self.assertEqual(self.argv(), ["late-s3cr3t-value"])
+        self.assertNotIn("s3cr3t-value", self.kept("late"))
+
+    def test_an_answer_with_a_secret_reaches_a_later_script_as_the_real_value(self):
+        self.env["FLOW_TEST_KEY"] = "s3cr3t-value"
+        self.flow("start", "probe", "--set", "name=answer")
+        code, out, _ = self.flow("done", "say", "--json", json.dumps("my-s3cr3t-value"))
+        self.assertEqual((code, out), (0, 'DONE probe\n{"text": ""}\n'))
+        self.assertEqual(self.argv(), ["my-s3cr3t-value"])
+        self.assertNotIn("s3cr3t-value", self.kept("echo"))
+
+    def test_a_one_letter_secret_gives_one_marker_per_place_and_the_script_the_input(self):
+        self.env["FLOW_TEST_KEY"] = "t"
+        self.flow("start", "probe", "--set", "name=late-t")
+        self.assertEqual(self.flow("done", "hold", "--json", "1")[0], 0)
+        self.assertEqual(self.argv(), ["late-t"])
+        stored = json.loads((self.run_dir() / "state.json").read_text())["inputs"]["name"]
+        self.assertEqual(stored, f"la{REDACTED}e-{REDACTED}")
+        self.assertIn(f"Inputs: name=la{REDACTED}e-{REDACTED}\n", self.flow("step", "late")[1])
+
+    def test_a_replay_that_needs_a_secret_that_is_not_set_names_it_and_records_nothing(self):
+        self.env["FLOW_TEST_KEY"] = "s3cr3t-value"
+        self.flow("start", "probe", "--set", "name=late-s3cr3t-value")
+        before = self.journal_lines()
+        del self.env["FLOW_TEST_KEY"]
+        self.assertEqual(self.flow("done", "hold", "--json", "1"), (2, "", (
+            "FAIL  the run holds a value of the secret FLOW_TEST_KEY, and FLOW_TEST_KEY is "
+            "not set\n"
+            "      fix: set FLOW_TEST_KEY to its value at `flow start`, then run the command "
+            "again\n")))
+        self.assertEqual(self.journal_lines(), before)
+        self.assertFalse((self.skill / "argv.log").exists())
 
     def test_a_huge_output_line_is_cut_in_the_journal(self):
         self.assertEqual(self.flow("start", "probe", "--set", "name=big")[0], 0)

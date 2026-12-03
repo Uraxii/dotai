@@ -40,8 +40,8 @@ def bounded(text: str) -> str:
 
 
 def emit(text: str) -> None:
-    """Print data on stdout, bounded. The run's values are redacted where they
-    entered it, so a card shows each step path whole."""
+    """Print data on stdout, bounded. Each value in it comes redacted, so a
+    card shows each step path whole."""
     print(bounded(text))
 
 
@@ -143,11 +143,12 @@ def cmd_start(args: argparse.Namespace) -> int:
     args.redact = journal.secret_filter([secret.name for secret in flow_cls.secrets])
     raw, text = _raw_value(args.set, args.json)
     try:
-        inputs = codec.parse(flow_cls.inputs, codec.redacted(raw or {}, args.redact), text=text)
+        inputs = codec.parse(flow_cls.inputs, raw or {}, text=text)
     except codec.CodecError as error:
-        return problem(f"input {error}", "pass each input as --set name=value", args.redact)
+        return problem(f"input {error.message(args.redact)}",
+                       "pass each input as --set name=value", args.redact)
     if args.dry_run:
-        emit(f"would start {flow_cls.id} with {json.dumps(codec.dump(inputs))}")
+        emit(f"would start {flow_cls.id} with {args.redact(json.dumps(codec.dump(inputs)))}")
         return 0
     root = journal.flow_root()
     try:
@@ -178,7 +179,7 @@ def _answer(run: Run, args: argparse.Namespace, raw: Any, text: bool) -> int:
     answered = engine.answer(run, args.path, raw, LiveEffects(), text=text,
                              dry_run=args.dry_run)
     if answered.status == "dry-run":
-        emit(f"would record {args.path}: {answered.detail}")
+        emit(f"would record {args.path}: {run.redact(answered.detail)}")
         return 0
     if answered.status == "rejected" and args.dry_run:
         emit(answered.detail)

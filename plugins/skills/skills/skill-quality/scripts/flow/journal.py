@@ -16,6 +16,12 @@ Status, the pending step and every variable are derived from the journal by
 replay. Nothing else stores them, so nothing can disagree with the journal.
 A record is an `entry` (the final outcome of one core call), an `intent`
 (a command is about to run) or a `reject` (one invalid answer).
+
+Secrets: the runner works with real values. What it stores is redacted: the
+journal redacts each value it writes, and `create_run` the inputs in
+state.json. Ids (paths, seq, fingerprints, kinds, times) stay whole. When the
+engine reads a stored value back for use, `Run.restore` puts each secret back
+in place of its marker, from the environment.
 """
 from __future__ import annotations
 
@@ -39,6 +45,7 @@ Redact = Callable[[str], str]
 DONE = StepPath("$done")
 FAILED = StepPath("$failed")
 _ATTEMPT = re.compile(r"attempt-\d+")
+_ID_META = ("log", "stopped_at", "doc_sha")   # meta keys that hold ids, never redacted
 
 
 def step_name(path: str) -> str:
@@ -116,8 +123,8 @@ class Journal:
     """Lookup by path is the hot access (once per core call per replay): a
     dict. Listing in order is dict order, because entries are only appended."""
 
-    def __init__(self, file: Path):
-        self.file = file
+    def __init__(self, file: Path, redact: Redact = str):
+        self.file, self.redact = file, redact
         self.entries: dict[StepPath, Entry] = {}
         self.rejects: dict[StepPath, list[str]] = {}
         self.intents: set[StepPath] = set()
@@ -125,12 +132,12 @@ class Journal:
         self.repaired = False     # load cut a torn last line
 
     @classmethod
-    def load(cls, file: Path, *, repair: bool = False) -> Journal:
+    def load(cls, file: Path, redact: Redact = str, *, repair: bool = False) -> Journal:
         """Read every whole line. A torn last line (crash mid-write) is never
         read. `repair` also cuts it from the file, so that a later append
         starts on a new line. Only the holder of the exclusive lock may
         repair: without that lock, the torn line can be a write in progress."""
-        journal = cls(file)
+        journal = cls(file, redact)
         if not file.exists():
             return journal
         data = file.read_bytes()
@@ -159,9 +166,8 @@ class Journal:
         self.records += 1
 
     def _write(self, record: Mapping[str, Any]) -> None:
-        """One line, flushed and synced. Values come in redacted: the engine
-        redacts each one where it enters the run. The index is built from the
-        stored text, so memory never holds a value the file does not."""
+        """One line, flushed and synced. The index is built from the stored
+        text, so the journal in memory holds the redacted values too."""
         line = json.dumps(record, separators=(",", ":"))
         self.file.parent.mkdir(parents=True, exist_ok=True)
         with self.file.open("a", encoding="utf-8") as out:
@@ -169,6 +175,11 @@ class Journal:
             out.flush()
             os.fsync(out.fileno())
         self._index(json.loads(line))
+
+    def stored(self, outcome: Ok | Err) -> Ok | Err:
+        """The outcome as the journal keeps it: its values redacted. The
+        redaction leaves markers as they are, so it never nests one."""
+        return _changed(outcome, self.redact)
 
     def get(self, path: StepPath) -> Entry | None:
         return self.entries.get(path)
@@ -186,12 +197,14 @@ class Journal:
         record: dict[str, Any] = {
             "t": "entry", "seq": self.next_seq, "path": path, "kind": kind, "basis": basis,
             "fingerprint": fingerprint, "started_at": started_at, "ended_at": ended_at}
+        outcome = self.stored(outcome)
         if isinstance(outcome, Ok):
             record["ok"] = {"value": outcome.value}
         else:
             record["err"] = codec.dump(outcome)
         if meta:
-            record["meta"] = dict(meta)
+            record["meta"] = {k: v if k in _ID_META else codec.map_strings(v, self.redact)
+                              for k, v in meta.items()}
         self._write(record)
         return self.entries[path]
 
@@ -201,13 +214,21 @@ class Journal:
 
     def reject(self, path: StepPath, reason: str, at: str) -> int:
         """Record one invalid answer. Returns the count for the path."""
-        self._write({"t": "reject", "path": path, "reason": reason, "at": at})
+        self._write({"t": "reject", "path": path, "reason": self.redact(reason), "at": at})
         return len(self.rejects[path])
 
     @property
     def terminal(self) -> Entry | None:
         """The $done or $failed entry, if the run has ended."""
         return self.entries.get(DONE) or self.entries.get(FAILED)
+
+
+def _changed(outcome: Ok | Err, change: Redact) -> Ok | Err:
+    """`change` applied to each value in the outcome; its ids stay whole."""
+    if isinstance(outcome, Ok):
+        return Ok(codec.map_strings(outcome.value, change))
+    return dataclasses.replace(outcome, reason=change(outcome.reason),
+                               result=codec.map_strings(outcome.result, change))
 
 
 @dataclass(frozen=True)
@@ -217,6 +238,19 @@ class Run:
     journal: Journal
     skill_root: Path
     redact: Redact
+    restore: Redact
+
+    def restored(self, outcome: Ok | Err) -> Ok | Err:
+        """A stored outcome with each secret put back, for the flow to use.
+        Raises RunError when a secret in it is not set now."""
+        return _changed(outcome, self.restore)
+
+    def restored_inputs(self) -> Any:
+        """The start inputs with each secret put back. It restores every
+        stored value once, so a secret that a replay needs and that is not
+        set fails here, before the flow runs."""
+        stored = [self.header.inputs, *map(codec.dump, self.journal.entries.values())]
+        return self.restored(Ok(stored)).value[0]
 
 
 def source_sha(skill_root: Path) -> str:
@@ -237,19 +271,34 @@ def secret_filter(names: list[str]) -> Redact:
     return codec.redactor({name: os.environ.get(name, "") for name in names})
 
 
+def secret_restorer(names: list[str]) -> Redact:
+    """The inverse of `secret_filter`: each marker of a named secret becomes
+    its value in the environment. A marker of a secret that is not set now
+    raises RunError, because the run cannot get its real value back."""
+    def value(match: re.Match[str]) -> str:
+        name = match.group(1)
+        if name not in names:
+            return match.group()
+        if not os.environ.get(name):
+            raise RunError(f"the run holds a value of the secret {name}, and {name} is not set",
+                           f"set {name} to its value at `flow start`, then run the command again")
+        return os.environ[name]
+    return lambda text: codec.MARKER.sub(value, text)
+
+
 def create_run(header: Header, root: Path) -> Run:
     """Make the run directory, write state.json once, point `current` at it.
     Secret values in the inputs are redacted before they are stored."""
     redact = secret_filter(header.secrets)
-    stored = dataclasses.replace(header, inputs=codec.redacted(header.inputs, redact))
+    stored = dataclasses.replace(header, inputs=codec.map_strings(header.inputs, redact))
     run_dir = root / "runs" / header.run_id
     run_dir.mkdir(parents=True)
     (root / ".gitignore").write_text("*\n", encoding="utf-8")
     text = json.dumps(codec.dump(stored), indent=2)
     (run_dir / "state.json").write_text(text + "\n", encoding="utf-8")
     (root / "current").write_text(header.run_id + "\n", encoding="utf-8")
-    return Run(run_dir, stored, Journal(run_dir / "journal.jsonl"),
-               Path(header.skill_root), redact)
+    return Run(run_dir, stored, Journal(run_dir / "journal.jsonl", redact),
+               Path(header.skill_root), redact, secret_restorer(header.secrets))
 
 
 def _read_header(run_id: str | None, root: Path) -> tuple[Path, Header]:
@@ -287,8 +336,8 @@ def opened(run_id: str | None, skill_root: Path | None, root: Path, *,
                        "start a new run with `flow start`; the old run cannot continue")
     redact = secret_filter(header.secrets)
     with locked(run_dir, exclusive=write):
-        journal = Journal.load(run_dir / "journal.jsonl", repair=write)
-        yield Run(run_dir, header, journal, home, redact)
+        journal = Journal.load(run_dir / "journal.jsonl", redact, repair=write)
+        yield Run(run_dir, header, journal, home, redact, secret_restorer(header.secrets))
 
 
 def waiting_run(root: Path) -> str | None:
