@@ -6,26 +6,18 @@
     state.json                  written once by start: Header
     journal.jsonl               append-only: one record per line
     logs/<seq>.log              full stdout and stderr of a Command
-    lock                        flock, held for one CLI invocation
-
-The journal is read only under the lock (`opened`). A command that can write
-holds it exclusive. A command that only reads holds it shared and never
-changes the file, so it cannot cut a line that a writer has not finished.
 
 Status, the pending step and every variable are derived from the journal by
 replay. Nothing else stores them, so nothing can disagree with the journal.
-A record is an `entry` (the final outcome of one core call), an `intent`
-(a command is about to run) or a `reject` (one invalid answer).
+A record is an `entry` (the final outcome of one core call) or a `reject`
+(one invalid answer).
 """
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import json
-import os
 import re
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, NewType
@@ -52,15 +44,6 @@ class RunError(Exception):
     def __init__(self, message: str, fix: str):
         super().__init__(message)
         self.fix = fix
-
-
-class RunBusy(RunError):
-    """Another flow command holds the lock of the run."""
-
-    def __init__(self, run_id: str):
-        super().__init__(f"another flow command holds the run {run_id}",
-                         "wait for it to end, then run this command again")
-        self.run_id = run_id
 
 
 @dataclass(frozen=True)
@@ -117,25 +100,13 @@ class Journal:
         self.file = file
         self.entries: dict[StepPath, Entry] = {}
         self.rejects: dict[StepPath, list[str]] = {}
-        self.intents: set[StepPath] = set()
-        self.records = 0          # lines in the file
-        self.repaired = False     # load cut a torn last line
 
     @classmethod
-    def load(cls, file: Path, *, repair: bool = False) -> Journal:
-        """Read every whole line. A torn last line (crash mid-write) is never
-        read. `repair` also cuts it from the file, so that a later append
-        starts on a new line. Only the holder of the exclusive lock may
-        repair: without that lock, the torn line can be a write in progress."""
+    def load(cls, file: Path) -> Journal:
         journal = cls(file)
         if not file.exists():
             return journal
-        data = file.read_bytes()
-        whole = data[:data.rfind(b"\n") + 1]
-        if repair and len(whole) != len(data):
-            os.truncate(file, len(whole))
-            journal.repaired = True
-        for number, line in enumerate(whole.decode().splitlines(), start=1):
+        for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), start=1):
             try:
                 journal._index(json.loads(line))
             except (ValueError, KeyError, TypeError) as error:
@@ -147,22 +118,15 @@ class Journal:
         path = StepPath(record["path"])
         if record["t"] == "reject":
             self.rejects.setdefault(path, []).append(record["reason"])
-        elif record["t"] == "intent":
-            self.intents.add(path)
         elif path in self.entries:
             raise ValueError(f"two entries for {path}")
         else:
             self.entries[path] = _entry_from(record)
-        self.records += 1
 
     def _write(self, record: Mapping[str, Any]) -> None:
-        """One line, flushed and synced."""
         line = json.dumps(record, separators=(",", ":"))
-        self.file.parent.mkdir(parents=True, exist_ok=True)
         with self.file.open("a", encoding="utf-8") as out:
             out.write(line + "\n")
-            out.flush()
-            os.fsync(out.fileno())
         self._index(json.loads(line))
 
     def get(self, path: StepPath) -> Entry | None:
@@ -189,10 +153,6 @@ class Journal:
             record["meta"] = dict(meta)
         self._write(record)
         return self.entries[path]
-
-    def intent(self, path: StepPath, at: str) -> None:
-        """Write-ahead mark: the command at `path` is about to run."""
-        self._write({"t": "intent", "path": path, "at": at})
 
     def reject(self, path: StepPath, reason: str, at: str) -> int:
         """Record one invalid answer. Returns the count for the path."""
@@ -255,11 +215,8 @@ def _read_header(run_id: str | None, root: Path) -> tuple[Path, Header]:
                        "start a new run with `flow start`") from None
 
 
-@contextmanager
-def opened(run_id: str | None, skill_root: Path | None, root: Path, *,
-           write: bool) -> Iterator[Run]:
-    """The run, with its journal loaded under the lock, for the length of the
-    block. The skill root comes from the run header. `skill_root` is what the
+def open_run(run_id: str | None, skill_root: Path | None, root: Path) -> Run:
+    """The run with its journal loaded. The skill root comes from the run header. `skill_root` is what the
     user named, or None; a different skill than the run's is refused. A flow
     source that changed since `start` fails closed."""
     run_dir, header = _read_header(run_id, root)
@@ -270,32 +227,4 @@ def opened(run_id: str | None, skill_root: Path | None, root: Path, *,
     if header.source_sha != source_sha(home):
         raise RunError(f"flows/ changed after run {header.run_id} started",
                        "start a new run with `flow start`; the old run cannot continue")
-    with locked(run_dir, exclusive=write):
-        journal = Journal.load(run_dir / "journal.jsonl", repair=write)
-        yield Run(run_dir, header, journal, home)
-
-
-def waiting_run(root: Path) -> str | None:
-    """The id of the current run when it has not ended. A run that cannot be
-    opened cannot continue, so it does not wait. A busy run raises RunBusy."""
-    try:
-        with opened(None, None, root, write=False) as run:
-            return None if run.journal.terminal else run.header.run_id
-    except RunBusy:
-        raise
-    except RunError:
-        return None
-
-
-@contextmanager
-def locked(run_dir: Path, *, exclusive: bool = True) -> Iterator[None]:
-    """One writer per run, or any number of readers. Nobody waits: a held lock
-    is refused. The kernel drops the lock when the process dies, so a crash
-    never leaves a stale lock."""
-    mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
-    with (run_dir / "lock").open("a") as handle:
-        try:
-            fcntl.flock(handle, mode | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise RunBusy(run_dir.name) from None
-        yield
+    return Run(run_dir, header, Journal.load(run_dir / "journal.jsonl"), home)

@@ -1,11 +1,9 @@
 import json
 import os
 import re
-import signal
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
@@ -82,21 +80,6 @@ class CliCase(unittest.TestCase):
 
     def run_dir(self) -> Path:
         return next(self.cwd.glob(".flow/runs/*"))
-
-    def hold(self, run_dir: Path) -> None:
-        """Another process holds the lock of the run until the test ends."""
-        holder = subprocess.Popen(
-            [sys.executable, "-c",
-             "import sys, time; sys.path.insert(0, sys.argv[1])\n"
-             "from pathlib import Path\nfrom flow import journal\n"
-             "with journal.locked(Path(sys.argv[2])):\n"
-             "    print('held', flush=True); time.sleep(60)",
-             str(support.SCRIPTS), str(run_dir)],
-            stdout=subprocess.PIPE, text=True)
-        self.addCleanup(holder.stdout.close)
-        self.addCleanup(holder.wait)
-        self.addCleanup(holder.kill)
-        self.assertEqual(holder.stdout.readline(), "held\n")
 
     def journal_lines(self) -> list[dict]:
         files = list(self.cwd.glob(".flow/runs/*/journal.jsonl"))
@@ -344,59 +327,6 @@ class SkillRoot(CliCase):
             "      fix: run the command again without --skill, or with --skill "
             f"{support.FIXTURE}\n"))
 
-    def test_start_warns_about_a_run_that_still_waits_and_not_about_an_ended_run(self):
-        self.start()
-        waiting = self.run_dir().name
-        code, out, err = self.start()
-        self.assertEqual((code, out), (0, FIRST_CARD))
-        self.assertIn(f"# warning: run {waiting} still waits for an answer; "
-                      f"`flow next --run {waiting}` goes back to it\n", err)
-        self.assertEqual(self.flow("done", "find-app", "--json", json.dumps(RIGHT_APP))[0], 2)
-        self.assertNotIn("warning", self.start()[2])
-
-    def test_start_warns_about_a_run_that_another_command_holds(self):
-        self.start()
-        busy = self.run_dir().name
-        self.hold(self.run_dir())
-        code, out, err = self.start()
-        self.assertEqual((code, out), (0, FIRST_CARD))
-        self.assertIn(f"# warning: another flow command still works on run {busy}; "
-                      f"`flow next --run {busy}` goes back to it\n", err)
-
-
-TORN = '{"t":"entry","seq":1,"pa'
-WHOLE = '{"t":"intent","path":"criticals","at":"2026-12-03T10:00:00+00:00"}\n'
-
-
-class JournalReaders(CliCase):
-    def torn_journal(self) -> Path:
-        self.start()
-        file = self.run_dir() / "journal.jsonl"
-        file.write_text(WHOLE + TORN)
-        return file
-
-    def test_a_reader_is_refused_while_a_writer_holds_the_run_and_cuts_nothing(self):
-        file = self.torn_journal()
-        self.hold(file.parent)
-        for command in ("vars", "next"):
-            with self.subTest(command):
-                code, out, err = self.flow(command)
-                self.assertEqual((code, out, err), (2, "", (
-                    f"FAIL  another flow command holds the run {file.parent.name}\n"
-                    "      fix: wait for it to end, then run this command again\n")))
-                self.assertEqual(file.read_text(), WHOLE + TORN)
-
-    def test_a_reader_never_repairs_a_torn_line_and_the_next_writer_does(self):
-        file = self.torn_journal()
-        self.assertEqual(self.flow("vars"), (0, "\n", ""))
-        self.assertEqual(file.read_text(), WHOLE + TORN)
-        code, out, err = self.flow("next")
-        self.assertEqual((code, out), (0, FIRST_CARD))
-        self.assertEqual(err, "# cut a torn last line from the journal\n"
-                              "# replayed 0, executed 0\n")
-        self.assertEqual(file.read_text(), WHOLE)
-
-
 PROBE = """
     @dataclass(frozen=True)
     class In:
@@ -430,14 +360,11 @@ PROBE = """
             return self.done(Out())
 """
 SHOW_SCRIPT = """\
-import json, os, sys, time
+import json, sys
 with open("argv.log", "a") as log:
     log.write(sys.argv[1] + "\\n")
 if sys.argv[1] in ("big", "big-value"):
     print(json.dumps("x" * 2_000_000))
-if sys.argv[1] == "wait" and not os.path.exists("started"):
-    open("started", "w").close()
-    time.sleep(60)
 """
 class Bounds(CliCase):
     def setUp(self):
@@ -491,28 +418,6 @@ class Bounds(CliCase):
             "FAILED probe", "Reason: typed: stdout has 2000003 characters; a step value may "
             "have 100000 at most"])
         self.assertLess((self.run_dir() / "journal.jsonl").stat().st_size, 20_000)
-
-    def test_ctrl_c_prints_no_traceback_and_the_run_can_go_on(self):
-        named = ["--skill", str(self.skill), "start", "probe", "--set", "name=wait"]
-        running = subprocess.Popen([sys.executable, str(support.RUNNER), *named], cwd=self.cwd,
-                                   env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                   text=True)
-        self.addCleanup(running.kill)
-        deadline = time.monotonic() + 30
-        while not (self.skill / "started").exists() and time.monotonic() < deadline:
-            time.sleep(0.05)
-        running.send_signal(signal.SIGINT)
-        out, err = running.communicate(timeout=30)
-        self.assertEqual((running.returncode, out), (130, ""))
-        self.assertEqual(err.splitlines()[-2:], [
-            "FAIL  flow was interrupted; the run is still open",
-            "      fix: run `flow next` to go on with the run"])
-        self.assertNotIn("Traceback", err)
-        code, out, err = self.flow("next")
-        self.assertEqual((code, out), (0, 'DONE probe\n{"text": ""}\n'))
-        self.assertIn("# run again show: an earlier run stopped before its result was "
-                      "recorded\n", err)
-
 
 if __name__ == "__main__":
     unittest.main()
