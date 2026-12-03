@@ -3,7 +3,7 @@ import unittest
 import support
 from flow import loader
 from flow.engine import Done, UsageError
-from support import FakeExec, SealedEffects
+from support import FakeExec
 
 TOOL = "mcp__ox-security__getApplications"
 WRONG = {"app_id": "5f3a9c0de1b2a3c4d5e6f701", "name": "billing-web",
@@ -28,7 +28,7 @@ class CriticalVulns(unittest.TestCase):
         self.first = skill.start(REPO, commands)
         return skill
 
-    def test_happy_path_ends_done_and_counts_replayed_and_executed(self):
+    def test_happy_path_ends_done(self):
         skill = self.start({"verify-app": [FakeExec(0)],
                             "criticals": [FakeExec(0, {"count": 3})]})
         self.assertEqual(self.first.outcome.pending[0].path, "map-repo/attempt-1/find-app")
@@ -36,7 +36,6 @@ class CriticalVulns(unittest.TestCase):
         self.assertEqual(after.outcome, Done({"repo": "github.com/acme/billing-api",
                                               "app_id": "5f3a9c0de1b2a3c4d5e6f7a8",
                                               "critical": 3}))
-        self.assertEqual((after.replayed, after.executed), (1, 2))
         self.assertEqual(skill.effects.ran, [
             ["scripts/ox-app.py", "verify", "5f3a9c0de1b2a3c4d5e6f7a8", "--repo",
              "github.com/acme/billing-api"],
@@ -65,7 +64,7 @@ class CriticalVulns(unittest.TestCase):
         ran = len(skill.effects.ran)
         again = skill.replay()
         self.assertEqual(again.outcome.pending[0].path, "map-repo/attempt-2/find-app")
-        self.assertEqual((again.replayed, again.executed, len(skill.effects.ran)), (2, 0, ran))
+        self.assertEqual(len(skill.effects.ran), ran)
 
     def test_hole_1_repeated_done_cannot_answer_attempt_2_with_the_old_answer(self):
         skill, _ = self.repaired()
@@ -209,13 +208,11 @@ class ExitCodes(unittest.TestCase):
                          "deploy/build/attempt-1: exit -9 (unknown exit code, treated as fatal)")
         self.assertEqual(len(skill.effects.ran), 1)
 
-    def test_transient_exit_is_retried_after_a_journaled_delay(self):
-        skill, ended = self.run_build([FakeExec(75), FakeExec(0)],
-                                      "retry=Retry(retries=2, delay=5),")
+    def test_transient_exit_is_retried(self):
+        skill, ended = self.run_build([FakeExec(75), FakeExec(0)], "retry=Retry(retries=2),")
         self.assertEqual(ended.outcome, Done({}))
-        self.assertEqual(skill.paths(), ["deploy/build/attempt-1", "deploy/build/attempt-2/$delay",
-                                         "deploy/build/attempt-2", "$done"])
-        self.assertEqual(skill.effects.slept, [5])
+        self.assertEqual(skill.paths(),
+                         ["deploy/build/attempt-1", "deploy/build/attempt-2", "$done"])
 
     def test_retries_used_up_raises_the_last_failure(self):
         skill, ended = self.run_build([FakeExec(1), FakeExec(1)], "retry=Retry(retries=1),")
@@ -266,13 +263,13 @@ def plain_flow(body: str, extra: str = "") -> str:
 class Failures(unittest.TestCase):
     def test_hole_9_uncaught_python_error_is_journaled_as_failed(self):
         skill = support.Skill(self, plain_flow(
-            'self.note("seen", "before")\n            raise ValueError("boom")'))
-        ended = skill.start()
+            'self.run("probe", self.probe)\n            raise ValueError("boom")'))
+        ended = skill.start(commands={"probe": [FakeExec(0)]})
         self.assertEqual(ended.outcome.failure.reason,
                          "uncaught ValueError in the flow code: boom")
         self.assertEqual(ended.outcome.failure.record["detail"].splitlines()[-1],
                          "ValueError: boom")
-        self.assertEqual(skill.paths(), ["seen", "$failed"])
+        self.assertEqual(skill.paths(), ["probe", "$failed"])
         skill.reopen()
         self.assertEqual(skill.replay().outcome, ended.outcome)
 
@@ -299,14 +296,6 @@ class Failures(unittest.TestCase):
         self.assertEqual(ended.outcome.failure.reason,
                          "fetch: stdout is not the declared type: count: expected one of token, "
                          'got "an unknown key"')
-
-    def test_clock_value_is_journaled_and_replayed(self):
-        body = 'return self.done(Out(text=self.now("t", "Europe/Paris").isoformat()))'
-        skill = support.Skill(self, plain_flow(body))
-        ended = skill.start()
-        self.assertEqual(ended.outcome, Done({"text": "2026-01-01T01:00:03+01:00"}))
-        skill.effects = SealedEffects()
-        self.assertEqual(skill.replay(read_only=True).outcome, ended.outcome)
 
 if __name__ == "__main__":
     unittest.main()

@@ -50,7 +50,6 @@ class Header:
     flow_id: str
     flow_file: str            # relative to the skill root
     inputs: Any               # dumped Inputs
-    started_at: str
 
 
 @dataclass(frozen=True)
@@ -69,12 +68,9 @@ class Err:
 @dataclass(frozen=True)
 class Entry:
     """The final outcome of one core call."""
-    seq: int
     path: StepPath
-    kind: str                 # run collect do decide ask sleep now note done failed
+    kind: str                 # run collect do decide ask done failed
     basis: Basis
-    started_at: str           # UTC ISO 8601
-    ended_at: str
     outcome: Ok | Err
     meta: Mapping[str, Any] = field(default_factory=dict)   # source_tool, cite, failure
 
@@ -82,8 +78,7 @@ class Entry:
 def _entry_from(record: Mapping[str, Any]) -> Entry:
     outcome: Ok | Err = (Ok(record["ok"]["value"]) if "ok" in record
                          else codec.parse(Err, record["err"]))
-    return Entry(record["seq"], StepPath(record["path"]), record["kind"], record["basis"],
-                 record["started_at"], record["ended_at"], outcome,
+    return Entry(StepPath(record["path"]), record["kind"], record["basis"], outcome,
                  record.get("meta", {}))
 
 
@@ -127,18 +122,13 @@ class Journal:
     def get(self, path: StepPath) -> Entry | None:
         return self.entries.get(path)
 
-    @property
-    def next_seq(self) -> int:
-        return len(self.entries) + 1
-
-    def append(self, path: StepPath, kind: str, basis: Basis, started_at: str, ended_at: str, outcome: Ok | Err,
+    def append(self, path: StepPath, kind: str, basis: Basis, outcome: Ok | Err,
                meta: Mapping[str, Any] | None = None) -> Entry:
         """Refuses a path that already has an entry."""
         if path in self.entries:
             raise RunError(f"journal already has an entry for {path}", "run `flow next`")
         record: dict[str, Any] = {
-            "t": "entry", "seq": self.next_seq, "path": path, "kind": kind, "basis": basis,
-            "started_at": started_at, "ended_at": ended_at}
+            "t": "entry", "path": path, "kind": kind, "basis": basis}
         if isinstance(outcome, Ok):
             record["ok"] = {"value": outcome.value}
         else:
@@ -148,9 +138,9 @@ class Journal:
         self._write(record)
         return self.entries[path]
 
-    def reject(self, path: StepPath, reason: str, at: str) -> int:
+    def reject(self, path: StepPath, reason: str) -> int:
         """Record one invalid answer. Returns the count for the path."""
-        self._write({"t": "reject", "path": path, "reason": reason, "at": at})
+        self._write({"t": "reject", "path": path, "reason": reason})
         return len(self.rejects[path])
 
     @property
@@ -183,13 +173,12 @@ def create_run(header: Header, root: Path, skill_root: Path) -> Run:
     return Run(run_dir, header, Journal(run_dir / "journal.jsonl"), skill_root)
 
 
-def _read_header(run_id: str | None, root: Path) -> tuple[Path, Header]:
-    """`run_id` None reads `.flow/current`."""
-    if run_id is None:
-        current = root / "current"
-        if not current.exists():
-            raise RunError(f"no run in {root}", "start one with `flow start <flow-id>`")
-        run_id = current.read_text(encoding="utf-8").strip()
+def _read_header(root: Path) -> tuple[Path, Header]:
+    """The run that `.flow/current` names."""
+    current = root / "current"
+    if not current.exists():
+        raise RunError(f"no run in {root}", "start one with `flow start <flow-id>`")
+    run_id = current.read_text(encoding="utf-8").strip()
     run_dir = root / "runs" / run_id
     state = run_dir / "state.json"
     if not state.exists():
@@ -201,7 +190,7 @@ def _read_header(run_id: str | None, root: Path) -> tuple[Path, Header]:
                        "start a new run with `flow start`") from None
 
 
-def open_run(run_id: str | None, skill_root: Path, root: Path) -> Run:
-    """The run with its journal loaded."""
-    run_dir, header = _read_header(run_id, root)
+def open_run(skill_root: Path, root: Path) -> Run:
+    """The current run with its journal loaded."""
+    run_dir, header = _read_header(root)
     return Run(run_dir, header, Journal.load(run_dir / "journal.jsonl"), skill_root)

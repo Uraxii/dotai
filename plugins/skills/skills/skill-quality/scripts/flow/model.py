@@ -9,11 +9,9 @@ import dataclasses
 import functools
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
 from enum import IntEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, NoReturn, TypeVar
-from zoneinfo import ZoneInfo
 
 from . import codec, docs
 from .codec import Branded, CodecError, JsonValue
@@ -102,19 +100,12 @@ class FlowFailed(FlowError):
 
 
 @dataclass(frozen=True)
-class Tool:
-    name: str
-    min_version: str = ""
-
-
-@dataclass(frozen=True)
 class Retry:
     """`retries` = extra attempts after the first. `until(value)` false means
     try again; `until=None` means "until the attempt raises no retryable
     StepFailed" (FIXABLE or TRANSIENT). FATAL is never retried."""
     until: Callable[[Any], bool] | None = None
     retries: int = 3
-    delay: float = 0
 
 
 @dataclass(frozen=True)
@@ -338,13 +329,8 @@ def expect(condition: bool, reason: str) -> None:
 
 class Flow:
     id: ClassVar[str]
-    version: ClassVar[str] = "0"
-    trigger: ClassVar[str] = ""
     inputs: ClassVar[Any]
     output: ClassVar[Any]
-    requires: ClassVar[Sequence[Tool]] = ()
-    workdir: ClassVar[str | None] = None
-    writes: ClassVar[Sequence[str]] = ()
 
     _rt: Runtime     # set by the engine before main() runs
 
@@ -367,15 +353,6 @@ class Flow:
 
     def ask(self, id: str, spec: Ask, *, retry: Retry | None = None, **args: Any) -> str:
         return self._rt.asked(id, spec, args, retry)
-
-    def sleep(self, id: str, seconds: float) -> None:
-        self._rt.sleep(id, seconds)
-
-    def now(self, id: str, tz: str = "UTC") -> datetime:
-        return self._rt.now(id).astimezone(ZoneInfo(tz))
-
-    def note(self, id: str, text: str) -> None:
-        self._rt.note(id, text)
 
     def done(self, output: T) -> T:
         """Terminal. Journals `$done`. Use as `return self.done(...)`."""

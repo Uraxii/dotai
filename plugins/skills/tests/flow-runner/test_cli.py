@@ -25,12 +25,12 @@ Use: {TOOL}
 Return: {{app_id: str matching ^[0-9a-f]{{24}}$, name: str, matched_on: repo_url|repo_name, \
 source_tool: one of Use}}
 """
-FIRST_CARD = f"""COLLECT find-app (critical-vulns, step 1 of 3, attempt 1 of 2)
+FIRST_CARD = f"""COLLECT find-app (critical-vulns, attempt 1 of 2)
 Path: map-repo/attempt-1/find-app
 Inputs: repo={REPO}
 {SECTION}Answer with: flow done map-repo/attempt-1/find-app --json '<object>'
 """
-INVALID_CARD = f"""COLLECT find-app (critical-vulns, step 1 of 3, attempt 1 of 2)
+INVALID_CARD = f"""COLLECT find-app (critical-vulns, attempt 1 of 2)
 Path: map-repo/attempt-1/find-app
 Inputs: repo={REPO}
 Your last answer was invalid. This is the last try.
@@ -38,7 +38,7 @@ Your last answer was invalid. This is the last try.
         fix: answer again with a value of that shape
 {SECTION}Answer with: flow done map-repo/attempt-1/find-app --json '<object>'
 """
-REPAIR_CARD = f"""COLLECT find-app (critical-vulns, step 1 of 3, attempt 2 of 2)
+REPAIR_CARD = f"""COLLECT find-app (critical-vulns, attempt 2 of 2)
 Path: map-repo/attempt-2/find-app
 Inputs: repo={REPO}
 Previous attempt failed: map-repo/attempt-1/verify-app: exit 1 (fixable)
@@ -101,17 +101,17 @@ class EndToEnd(CliCase):
                                    json.dumps(WRONG_APP))
         self.assertEqual((code, out), (0, REPAIR_CARD))
         self.assertRegex(err, r"# run map-repo/attempt-1/verify-app \.\.\. exit 1 \(fixable\) "
-                              r"\(\d+\.\ds\)\n# replayed 1, executed 1\n")
+                              r"\(\d+\.\ds\)\n$")
 
         code, out, err = self.flow("next")
-        self.assertEqual((code, out, err), (0, REPAIR_CARD, "# replayed 2, executed 0\n"))
+        self.assertEqual((code, out, err), (0, REPAIR_CARD, ""))
 
         code, out, err = self.flow("done", "map-repo/attempt-2/find-app", "--json",
                                    json.dumps(RIGHT_APP))
         self.assertEqual((code, out), (0, DONE_CARD))
-        self.assertIn("# replayed 3, executed 2\n", err)
+        self.assertIn("# run criticals ... exit 0", err)
 
-        self.assertEqual(self.flow("next"), (0, DONE_CARD, "# replayed 0, executed 0\n"))
+        self.assertEqual(self.flow("next"), (0, DONE_CARD, ""))
         self.assertEqual([r["path"] for r in self.journal_lines() if r["t"] == "entry"], [
             "map-repo/attempt-1/find-app", "map-repo/attempt-1/verify-app",
             "map-repo/attempt-2/find-app", "map-repo/attempt-2/verify-app", "criticals", "$done"])
@@ -121,7 +121,7 @@ class EndToEnd(CliCase):
         code, out, err = self.flow("done", "find-app", "--json", json.dumps(RIGHT_APP))
         self.assertEqual((code, out), (2, FAILED_CARD))
         self.assertRegex(err, r"# run criticals \.\.\. exit 2 \(fatal\)")
-        self.assertEqual(self.flow("next"), (2, FAILED_CARD, "# replayed 0, executed 0\n"))
+        self.assertEqual(self.flow("next"), (2, FAILED_CARD, ""))
 
     def test_hole_1_repeated_done_reprints_the_current_card_and_records_nothing(self):
         self.start()
@@ -131,7 +131,7 @@ class EndToEnd(CliCase):
         code, out, err = self.flow(*answer)
         self.assertEqual((code, out), (0, REPAIR_CARD))
         self.assertEqual(err, "# map-repo/attempt-1/find-app already has an answer; nothing was "
-                              "recorded\n# replayed 2, executed 0\n")
+                              "recorded\n")
         code, out, err = self.flow("done", "find-app", "--json", json.dumps(WRONG_APP))
         self.assertEqual((code, out), (2, ""))
         self.assertEqual(err, "FAIL  `find-app` names 2 steps: map-repo/attempt-2/find-app, "
@@ -245,7 +245,7 @@ class OtherStepKinds(CliCase):
     def test_decide_ask_and_do_cards_and_answers(self):
         code, out, _ = self.flow("start", "triage", "--set", "ticket=T-1")
         self.assertEqual((code, out), (0, (
-            "DECIDE pick (triage, step 1 of 3)\n"
+            "DECIDE pick (triage)\n"
             'Inputs: ticket=T-1, labels=["backend","p1"]\n'
             "Question: Which team owns T-1?\n"
             "Facts:\n"
@@ -264,7 +264,7 @@ class OtherStepKinds(CliCase):
 
         code, out, _ = self.flow("done", "pick", "--json", '{"option": "api", "cite": ["labels"]}')
         self.assertEqual((code, out), (0, (
-            "ASK confirm (triage, step 2 of 3)\n"
+            "ASK confirm (triage)\n"
             "Inputs: ticket=T-1, team=api\n"
             "Ask the user this question. Do not answer it yourself.\n"
             "Question: Send T-1 to api?\n"
@@ -275,7 +275,7 @@ class OtherStepKinds(CliCase):
 
         code, out, _ = self.flow("done", "confirm", "answer=yes")
         self.assertEqual((code, out), (0, (
-            "DO apply (triage, step 3 of 3)\n"
+            "DO apply (triage)\n"
             "Inputs: repo=api\n"
             "From: playbooks/p.md > Work\n"
             "  Do the work for api.\n"

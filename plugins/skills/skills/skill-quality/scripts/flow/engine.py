@@ -1,7 +1,7 @@
 """Replay engine. One CLI invocation = one replay of main() from the top.
 
 The whole runtime is two primitives over one journal:
-  effect(...)  the runner produces the value   (Command, sleep, now, note)
+  effect(...)  the runner produces the value   (Command)
   asked(...)   somebody else produces the value (Do, Collect, Decide, Ask)
 Both make the path, then look in the journal. A hit returns or raises the
 recorded outcome. A miss runs the effect and appends, or suspends.
@@ -13,18 +13,17 @@ from __future__ import annotations
 import json
 import os
 import secrets
-import shutil
 import traceback
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal, TypeVar
 
 from . import codec, loader
 from .codec import CodecError
 from .effects import Effects, RawExec
-from .journal import (DONE, FAILED, Entry, Err, Header, Ok, Run, RunError, StepPath,
+from .journal import (DONE, FAILED, Entry, Err, Header, Ok, Run, StepPath,
                       create_run, step_name)
 from .model import (BY_EXIT, STEP_ERRORS, Asked, Command, Exit, Failure, Fatal, Flow,
                     FlowFailed, InvalidAnswer, Rejected, Result, Retry, Scope, StepFailed,
@@ -98,8 +97,6 @@ class Visit:
 class Replay:
     outcome: Outcome
     trace: list[Visit]
-    replayed: int = 0               # core calls answered from the journal
-    executed: int = 0               # effects that ran in this replay
 
 
 # --- the runtime ------------------------------------------------------------
@@ -140,17 +137,11 @@ class Runtime:
         self.frames: list[Frame] = [Frame()]
         self.trace: list[Visit] = []
         self.finished: Done | None = None
-        self.replayed = self.executed = 0
-
-    def _now(self) -> str:
-        return self.effects.now().isoformat()
 
     def _lookup(self, path: StepPath, kind: str, spec: Any,
                 args: Mapping[str, Any]) -> Entry | None:
         entry = self.journal.get(path)
         self.trace.append(Visit(path, kind, spec, args, entry))
-        if entry is not None:
-            self.replayed += 1
         return entry
 
     def _replayed(self, entry: Entry, returns: Any) -> Any:
@@ -167,28 +158,16 @@ class Runtime:
         if entry is None:
             if self.read_only:
                 raise Suspend(())
-            started = self._now()
             try:
                 outcome: Ok | Err = Ok(codec.dump(thunk()))
             except StepFailed as error:
                 outcome = Err(type(error).__name__, error.kind, error.reason,
                               None if error.result is None else codec.dump(error.result))
-            entry = self.journal.append(path, kind, "rule", started, self._now(), outcome)
-            self.executed += 1
+            entry = self.journal.append(path, kind, "rule", outcome)
         return self._replayed(entry, returns)
 
     def path(self, step_id: str) -> StepPath:
         return self.frames[-1].path(step_id)
-
-    def sleep(self, step_id: str, seconds: float) -> None:
-        self.effect(self.path(step_id), "sleep", None, {"seconds": seconds},
-                    lambda: self.effects.sleep(seconds))
-
-    def now(self, step_id: str) -> datetime:
-        return self.effect(self.path(step_id), "now", None, {}, self.effects.now, datetime)
-
-    def note(self, step_id: str, text: str) -> None:
-        self.effect(self.path(step_id), "note", None, {"text": text}, lambda: text)
 
     def command(self, step_id: str, spec: Command, args: Mapping[str, Any],
                 retry: Retry | None) -> Any:
@@ -274,9 +253,6 @@ class Runtime:
             self.frames.append(Frame(f"{at.path}/", attempt=at.attempt,
                                      prior_failure=at.prior_failure))
         try:
-            if retry is not None and retry.delay and at.attempt and at.attempt[0] > 1:
-                self.effect(StepPath(f"{at.path}/$delay"), "sleep", None,
-                            {"seconds": retry.delay}, lambda: self.effects.sleep(retry.delay))
             return one(at)
         finally:
             if scope is not None:
@@ -297,8 +273,7 @@ class Runtime:
                   meta: Mapping[str, Any]) -> None:
         """Append the end of the run. A read-only replay appends nothing."""
         if not self.read_only:
-            now = self._now()
-            self.journal.append(path, kind, "rule", now, now, outcome, meta)
+            self.journal.append(path, kind, "rule", outcome, meta)
 
 
 def _outcome_of(terminal: Entry) -> Outcome:
@@ -325,19 +300,14 @@ def _crash_of(error: BaseException) -> Failure:
 
 # --- entry points used by cli.py --------------------------------------------
 
-def start(flow_cls: type[Flow], flow_file: Path, inputs: Any, skill_root: Path, root: Path,
-          effects: Effects) -> Run:
-    """Check `requires`, build the header, create the run. `inputs` is a parsed
+def start(flow_cls: type[Flow], flow_file: Path, inputs: Any, skill_root: Path,
+          root: Path) -> Run:
+    """Build the header and create the run. `inputs` is a parsed
     `flow_cls.inputs` value."""
-    for tool in flow_cls.requires:
-        if shutil.which(tool.name) is None:
-            needs = f" {tool.min_version} or later" if tool.min_version else ""
-            raise RunError(f"{flow_cls.id} needs {tool.name}{needs}; it is not installed",
-                           f"install {tool.name}, then run `flow start` again")
-    now = effects.now()
+    now = datetime.now(timezone.utc)
     run_id = f"{flow_cls.id}-{now:%Y%m%dT%H%M%SZ}-{secrets.token_hex(2)}"
     header = Header(run_id, flow_cls.id, str(flow_file.relative_to(skill_root)),
-                    codec.dump(inputs), now.isoformat())
+                    codec.dump(inputs))
     return create_run(header, root, skill_root)
 
 
@@ -353,7 +323,7 @@ def replay(run: Run, effects: Effects, *, read_only: bool = False) -> Replay:
     flow = flow_cls()
     flow._rt = runtime
     outcome = _drive(flow, runtime, run.header.inputs)
-    return Replay(outcome, runtime.trace, runtime.replayed, runtime.executed)
+    return Replay(outcome, runtime.trace)
 
 
 def _drive(flow: Flow, runtime: Runtime, inputs: Any) -> Outcome:
@@ -415,18 +385,16 @@ def answer(run: Run, name: str, raw: Any, effects: Effects, *, text: bool = Fals
         meta: Mapping[str, Any] = {}
     else:
         outcome, meta = Ok(accepted.value), accepted.meta
-    now = effects.now().isoformat()
-    run.journal.append(path, spec.kind, spec.basis, now, now, outcome, meta)
+    run.journal.append(path, spec.kind, spec.basis, outcome, meta)
     return Answered(replay(run, effects), "recorded")
 
 
 def _refuse(run: Run, target: Pending, error: CodecError, effects: Effects) -> Answered:
     """First invalid answer: show the card again. Second: the step fails."""
-    now = effects.now().isoformat()
     finding = error.finding()
-    if run.journal.reject(target.path, finding, now) < 2:
+    if run.journal.reject(target.path, finding) < 2:
         return Answered(replay(run, effects), "rejected", finding)
     reason = f"the answer was invalid twice ({error.message()})"
-    run.journal.append(target.path, target.spec.kind, target.spec.basis, now, now,
+    run.journal.append(target.path, target.spec.kind, target.spec.basis,
                        Err("InvalidAnswer", Exit.FIXABLE, reason))
     return Answered(replay(run, effects), "recorded")
