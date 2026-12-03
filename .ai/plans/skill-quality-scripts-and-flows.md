@@ -472,38 +472,37 @@ agent cannot read.
 - 2026-12-03: Runner design chosen by an architect arena (4 candidates,
   1 cross-judge). Base: candidate 2 (journal is the only state; two runtime
   primitives `effect` and `asked`; specs own `card_lines` and `accept`;
-  one codec). Grafts: replay check of the finished run with zero new
-  entries; factual failure card (steps that ran, record dir, next line);
-  write-ahead intent entry before each command, with a stderr notice when
-  a command runs again after a crash; `begin` entry for irreversible steps
-  that fails closed; `replayed` and `executed` counters; `flock` lock.
-  Design files: scratchpad `arena-flow-runner/` (not durable).
-- 2026-12-03: New validator rule (user approved): FAIL on bare `except:`,
-  `except BaseException`, and `return`, `break` or `continue` inside
-  `finally`. They can swallow the runner's suspend signal.
+  one codec). The base stays. All grafts are removed by the simplification
+  below: replay check of the finished run, write-ahead intent entry and
+  crash-rerun notice, `begin` entry for irreversible steps, `flock` lock.
 - 2026-12-03: `Collect.if_empty` is removed (user choice). Empty can be a
   valid result. The `returns` type says whether empty is allowed, and the
   flow code decides what to do with it.
-- 2026-12-03: Smaller runner choices: `source_tool` is a field in the
-  answer object, not a `--tool` flag; a failed run exits 2 even when the
+- 2026-12-03: Smaller runner choices that stay: `source_tool` is a field in
+  the answer object, not a `--tool` flag; a failed run exits 2 even when the
   cause was a used-up fixable retry; the card shows `Path:` and
   `attempt k of n`, and its answer line names the full path when the path
-  differs from the step id; step ids may not contain `$`, `/` or `#`;
-  `flow start` refuses a flow with validate FAILs; the validator imports the
-  flow in a second phase (flows are trusted code); a second invalid answer
-  raises `InvalidAnswer`, which a `Retry` does not retry; an unknown exit
-  code is FATAL; an uncaught Python error goes to `failed()`.
-- 2026-12-03: Threat model (user decision): the flow author is trusted.
-  Redaction of declared `secrets` is a convenience against accidental
-  leaks in tool output, not a sandbox. Do not harden the validator
-  against flow code that reads the environment, and do not fix leaks that
-  need hostile flow code or a secret value that equals flow text (a field
-  name, option label, or step id). The round 2 review of `a155ed0` raised
-  only such findings, so they are closed as out of scope. Four hardening
-  rules from the review rounds are removed for the same reason: the
-  validator no longer bans `KeyboardInterrupt`, payload dict keys are not
-  redacted (string values only), a short secret value is not refused, and
-  `--run` takes any run id.
+  differs from the step id; a second invalid answer raises `InvalidAnswer`,
+  which a `Retry` does not retry; an unknown exit code is FATAL.
+- 2026-12-03: Threat model (user decision): flow authors and callers are
+  trusted. The runner does not protect against a bad author.
+- 2026-12-03: Simplified to core (user decision). The user's goal: "flow
+  control with input and output structuring + validation". A flow controls
+  the path. Each step gets typed inputs and returns a typed output, which
+  the runner validates before the next step uses it. A wrong answer gets one
+  retry, then the run stops with a clear reason. Security, crash recovery
+  and protection against a bad author are not goals. Removed: secrets and
+  redaction (scripts read their own secrets from the environment); the
+  author tools `flow validate`, `flow test` and `flow show`, with all
+  validator rules; write-ahead intent records, the crash-rerun notice and
+  the `begin` record; reader and writer locks and the busy-run warning;
+  flow-file and markdown hash checks, replay fingerprints and "replay
+  diverged"; output byte caps and the value-length limit; Ctrl-C exit 130
+  handling, `exit()` capture and the `failed()` latch; `done --dry-run`,
+  the argv leading-`-` check, and the skill root in the run header.
+  Superseded by this entry: the earlier validator rule on bare `except:`
+  and `finally` (no validator), "`flow start` refuses validate FAILs", and
+  the secret-redaction hardening rules.
 - 2026-12-02: The plan is committed to the feature branch (`git add -f`),
   so that it survives a container reset.
 
