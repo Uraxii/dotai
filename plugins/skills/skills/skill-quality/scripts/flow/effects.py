@@ -1,5 +1,5 @@
 """Everything non-deterministic that a run touches: processes, the clock,
-sleep and progress lines. LiveEffects here; fakes in testing.py."""
+sleep and progress lines. LiveEffects here; the tests use fakes."""
 from __future__ import annotations
 
 import subprocess

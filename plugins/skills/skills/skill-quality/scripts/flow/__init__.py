@@ -1,4 +1,4 @@
-"""Everything a flow file may import. The validator allows `from flow import ...` only."""
+"""Everything a flow file imports from the runner."""
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 

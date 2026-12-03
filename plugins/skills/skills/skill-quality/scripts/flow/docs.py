@@ -1,5 +1,4 @@
-"""Markdown content for steps. Cards read the text; the validator checks that
-each file and heading exists."""
+"""Markdown content for steps. Cards read the text."""
 from __future__ import annotations
 
 import hashlib
@@ -47,12 +46,6 @@ def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
         if match:
             found.append((index, len(match.group(1)), match.group(2)))
     return found
-
-
-def headings(path: Path) -> list[tuple[int, str]]:
-    """(level, text) of every heading in the file, in order."""
-    lines = path.read_text(encoding="utf-8").splitlines()
-    return [(level, text) for _, level, text in _headings(lines)]
 
 
 def load(doc: Doc, skill_root: Path) -> Section:

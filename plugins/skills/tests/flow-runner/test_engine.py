@@ -1,9 +1,9 @@
 import unittest
 
 import support
-from flow import engine, loader, testing
+from flow import engine, loader
 from flow.engine import Done, ReplayDiverged, Suspended, UsageError
-from flow.testing import FakeEffects, FakeExec, SealedEffects
+from support import FakeEffects, FakeExec, SealedEffects
 
 TOOL = "mcp__ox-security__getApplications"
 WRONG = {"app_id": "5f3a9c0de1b2a3c4d5e6f701", "name": "billing-web",
@@ -489,44 +489,6 @@ class Failures(unittest.TestCase):
         self.assertEqual(ended.outcome, Done({"text": "2026-01-01T01:00:04+01:00"}))
         skill.effects = SealedEffects()
         self.assertEqual(skill.replay(rerun=True).outcome, ended.outcome)
-
-class FlowTestCommand(unittest.TestCase):
-    CASES = support.FIXTURE / "flows" / "tests" / "critical-vulns"
-
-    def test_every_sample_case_passes(self):
-        lines = testing.run_cases(support.FIXTURE / "flows" / "critical_vulns.py",
-                                  sorted(self.CASES.glob("*.json")), support.FIXTURE)
-        self.assertEqual(lines, ["ok    exit-1-repair", "ok    exit-1-twice", "ok    exit-2-fatal",
-                                 "ok    happy", "ok    invalid-answer-twice"])
-
-    def case(self, name: str, **changes) -> list[str]:
-        raw = support.json.loads((self.CASES / f"{name}.json").read_text())
-        raw["expect"].update(changes.pop("expect", {}))
-        raw.update(changes)
-        case = testing.codec.parse(testing.Case, raw)
-        return testing.run_case(case, support.FIXTURE / "flows" / "critical_vulns.py",
-                                support.FIXTURE)
-
-    def test_wrong_expected_output_fails_the_case(self):
-        self.assertEqual(self.case("happy", expect={"output": {"critical": 4}}), [
-            'output: expected {"critical": 4}, got {"repo": "github.com/acme/billing-api", '
-            '"app_id": "5f3a9c0de1b2a3c4d5e6f7a8", "critical": 3}'])
-
-    def test_missing_fake_answer_fails_the_case(self):
-        self.assertEqual(self.case("happy", answers={}),
-                         ["no fake answer is left for map-repo/attempt-1/find-app"])
-
-    def test_unused_fake_fails_the_case(self):
-        problems = self.case("exit-2-fatal", commands={
-            "verify-app": [{"exit": 0}], "criticals": [{"exit": 2}, {"exit": 0}]})
-        self.assertEqual(problems, ["the flow did not use: command result for criticals"])
-
-    def test_wrong_step_order_fails_the_case(self):
-        problems = self.case("exit-2-fatal", expect={"steps": ["criticals", "$failed"]})
-        self.assertEqual(problems, [
-            "steps: expected ['criticals', '$failed'], got ['map-repo/attempt-1/find-app', "
-            "'map-repo/attempt-1/verify-app', 'criticals', '$failed']"])
-
 
 if __name__ == "__main__":
     unittest.main()

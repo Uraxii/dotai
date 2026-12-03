@@ -2,8 +2,7 @@
 
 Exit codes, the same for every command:
   0  it worked: a step card, DONE, or the requested data is on stdout
-  1  the caller can fix it: an invalid answer (the card is printed again),
-     or FAIL lines from validate or test
+  1  the caller can fix it: an invalid answer (the card is printed again)
   2  stop: usage error, missing run, changed flow source, diverged replay,
      missing tool, or the run ended FAILED
   130  interrupted (Ctrl-C); the run stays open for `flow next`
@@ -21,7 +20,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from . import card, codec, engine, journal, loader, show, testing, validate
+from . import card, codec, engine, journal, loader
 from .docs import DocError
 from .effects import LiveEffects
 from .engine import Done, Replay, ReplayDiverged, Suspended, UsageError
@@ -98,44 +97,9 @@ def _skill(args: argparse.Namespace) -> Path:
     return args.skill or SKILL_ROOT
 
 
-def _findings(files: Sequence[Path], skill_root: Path, *, warnings: bool) -> tuple[int, int]:
-    """Print the findings: all of them, or none unless one is a FAIL. Returns
-    the count of FAIL and of WARN lines."""
-    found = [finding for file in files for finding in validate.validate(file, skill_root)]
-    fails = sum(finding.level == "FAIL" for finding in found)
-    if found and (fails or warnings):
-        emit("\n".join(finding.render() for finding in found))
-    return fails, len(found) - fails
-
-
-def cmd_validate(args: argparse.Namespace) -> int:
-    skill = _skill(args)
-    files = ([loader.find_flow(skill, args.flow)] if args.flow
-             else sorted(set(loader.flow_ids(skill).values())))
-    if not files:
-        raise UsageError(f"no flow in {skill / 'flows'}", "name a flow id or a flow file")
-    fails, warns = _findings(files, skill, warnings=True)
-    print(f"flow validate: {fails} failed, {warns} warnings", file=sys.stderr)
-    return 1 if fails else 0
-
-
-def cmd_show(args: argparse.Namespace) -> int:
-    skill = _skill(args)
-    file = loader.find_flow(skill, args.flow)
-    if _findings([file], skill, warnings=False)[0]:
-        return 1
-    src = validate.read(file, skill)
-    assert isinstance(src, validate.FlowSource)
-    emit(show.tree(src, loader.load_flow(file, skill)))
-    return 0
-
-
 def cmd_start(args: argparse.Namespace) -> int:
     skill, say = _skill(args), LiveEffects().say
     file = loader.find_flow(skill, args.flow)
-    if _findings([file], skill, warnings=False)[0]:
-        return problem(f"{args.flow} has FAIL lines; a run cannot start",
-                       f"fix each FAIL line, then check with `flow validate {args.flow}`")
     flow_cls = loader.load_flow(file, skill)
     raw, text = _raw_value(args.set, args.json)
     try:
@@ -207,20 +171,6 @@ def _step(run: Run, name: str) -> int:
     return 0
 
 
-def cmd_test(args: argparse.Namespace) -> int:
-    skill = _skill(args)
-    file = loader.find_flow(skill, args.flow)
-    flow_id = loader.load_flow(file, skill).id
-    cases = ([Path(args.case)] if args.case
-             else sorted((skill / "flows" / "tests" / flow_id).glob("*.json")))
-    if not cases:
-        raise UsageError(f"no test cases in flows/tests/{flow_id}/",
-                         "add one JSON case file, or pass --case FILE")
-    lines = testing.run_cases(file, cases, skill)
-    emit("\n".join(lines))
-    return 1 if any(line.startswith("FAIL") for line in lines) else 0
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="flow", formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -253,14 +203,6 @@ def build_parser() -> argparse.ArgumentParser:
     step = add("step", cmd_step, "show what one reached step was given and produced", run=True)
     step.add_argument("path", help="a step path or id")
     add("vars", cmd_vars, "list every recorded value of the run", run=True)
-    check = add("validate", cmd_validate, "check flow files against the flow rules")
-    check.add_argument("flow", nargs="?", help="flow id or flow file (default: every flow)")
-    tree = add("show", cmd_show, "print the static tree of a flow")
-    tree.add_argument("flow", help="flow id, or a path to a flow file")
-    tree.add_argument("--tree", action="store_true", help="the tree form (the default)")
-    test = add("test", cmd_test, "run a flow's test cases with fake answers and exits")
-    test.add_argument("flow", help="flow id, or a path to a flow file")
-    test.add_argument("--case", metavar="FILE", help="one case file (default: all cases)")
     return parser
 
 

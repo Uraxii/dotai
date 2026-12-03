@@ -464,7 +464,7 @@ def _crash_of(error: BaseException) -> Failure:
                            "detail": "\n".join(lines[-TRACEBACK_TAIL_LINES:])})
 
 
-# --- entry points used by cli.py and testing.py -----------------------------
+# --- entry points used by cli.py ------------------------------------------
 
 def start(flow_cls: type[Flow], flow_file: Path, inputs: Any, skill_root: Path, root: Path,
           effects: Effects) -> Run:
