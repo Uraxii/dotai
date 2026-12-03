@@ -10,7 +10,7 @@ function sheet_roles(roles, panel,    n) {
   split("", roles)
   split("", panel)
   n = 0
-  # Stamped from plugins/pstack/models.json; edit there and rerun tools/generate.mjs.
+  # A hand copy of the plugins/pstack/models.json roles; keep it in sync by hand.
   roles[++n] = "feature, refactoring"
   roles[++n] = "bug-fix"
   roles[++n] = "perf-issue"

@@ -6,7 +6,8 @@ Every plugin in the repository needs a `plugin.json`, a
 must appear in `.claude-plugin/marketplace.json`, in
 `.agents/plugins/marketplace.json`, and in the plugin table in `README.md`.
 Each plugin and each of its skills also gets a `README.md`, except a
-plugin README listed in HAND_WRITTEN_READMES.
+plugin README listed in HAND_WRITTEN_READMES. The pstack skills' copies of
+the model defaults in `plugins/pstack/models.json` are restamped too.
 That is three manifests, two marketplace entries, and one table row per
 plugin, whose names, versions, and descriptions all have to agree.
 
@@ -23,6 +24,7 @@ import argparse
 import json
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 
@@ -47,10 +49,12 @@ HOOK_WIRING_PATHS = {
 }
 
 def pstack_entry() -> dict[str, object]:
-    """pstack is the unmodified michael-denyer/pstack-claude plugin.
+    """pstack is the michael-denyer/pstack-claude plugin.
 
     Its own manifest is the source, so the generator reads its name,
-    version, and description and never writes under plugins/pstack.
+    version, and description and never writes pstack's manifests. The
+    generator does restamp the model sections in pstack's SKILL.md files
+    from models.json; see pstack_model_files.
     """
     manifest = json.loads(
         (REPOSITORY_ROOT / "plugins/pstack/.claude-plugin/plugin.json").read_text()
@@ -657,6 +661,111 @@ def readme_with_plugin_table(root: Path) -> str:
     return f"{before}{start}\n\n{plugin_table()}\n\n{end}{after}"
 
 
+PSTACK_SKILLS = Path("plugins/pstack/skills")
+MODELS_SOURCE = (
+    "stamped from `plugins/pstack/models.json` "
+    "(edit there, rerun `python3 scripts/generate-plugin-manifests.py`)"
+)
+
+
+def next_section(rest: str) -> int:
+    """Where the next `## ` heading outside a code fence starts, else the end."""
+    fence, offset = "", 0
+    for line in rest.split("\n"):
+        if not fence and line.startswith("## "):
+            return offset
+        if line[:3] in ("```", "~~~"):
+            fence = "" if fence == line[:3] else fence or line[:3]
+        offset += len(line) + 1
+    return len(rest)
+
+
+def restamp(
+    text: str, start: str, end: str | Callable[[str], int], body: str, label: object
+) -> str:
+    """Replace what lies between `start` and the first `end` after it.
+
+    An `end` of next_section runs to the next `## ` heading, which then
+    follows one blank line, or to the end of the file, keeping its trailing
+    newlines, so the stamped section may be the last one.
+    """
+    before, found_start, rest = text.partition(start)
+    if callable(end):
+        cut = end(rest)
+        old, after = rest[:cut], rest[cut:]
+        found_end = "\n\n" if after else "\n" * (len(old) - len(old.rstrip("\n")))
+    else:
+        _, found_end, after = rest.partition(end)
+    if not found_start or (not found_end and isinstance(end, str)):
+        raise SystemExit(f"{label} needs a block from {start!r} to {end!r}")
+    return f"{before}{start}{body}{found_end}{after}"
+
+
+def code_list(models: list[str]) -> str:
+    return ", ".join(f"`{model}`" for model in models)
+
+
+def pstack_model_files(root: Path) -> dict[Path, str]:
+    """Each pstack SKILL.md with only its copies of models.json restamped.
+
+    These copies drifted once already: models.json moved the strongest tier
+    to opus and every skill went on naming fable.
+    """
+    if not (root / "plugins/pstack").is_dir():
+        return {}  # a partial tree, as the generator tests build
+    source = root / "plugins/pstack/models.json"
+    if not source.is_file():
+        raise SystemExit(f"{source.relative_to(root)} is missing")
+    models = json.loads(source.read_text())
+    tiers = models["tiers"]
+
+    def role_models(role: dict[str, str]) -> list[str]:
+        tier = tiers[role["models"]]
+        return tier if isinstance(tier, list) else [tier]
+
+    files: dict[Path, str] = {}
+
+    def stamp(
+        skill: str, start: str, end: str | Callable[[str], int], body: str
+    ) -> None:
+        path = PSTACK_SKILLS / skill / "SKILL.md"
+        text = files.get(path) or (root / path).read_text()
+        files[path] = restamp(text, start, end, body, path)
+
+    for skill in dict.fromkeys(role["skill"] for role in models["roles"]):
+        if skill == "interrogate":
+            continue  # its defaults are the reviewer table below
+        bullets = "\n".join(
+            f"- {role['role']}: {code_list(role_models(role))}"
+            for role in models["roles"] if role["skill"] == skill
+        )
+        stamp(skill, "\n## Models\n\n", next_section, (
+            f"Role defaults, {MODELS_SOURCE}. A matching role line in the "
+            "`pstack-models.md` override sheet overrides each at runtime; "
+            "`/setup-pstack` writes it and lists its path per runtime.\n\n"
+            f"{bullets}"
+        ))
+
+    (reviewers,) = (r for r in models["roles"] if r["role"] == "interrogate reviewers")
+    stamp("interrogate", "|----------|---------------|\n", "\n\nFor each reviewer:", "\n".join(
+        f"| Reviewer {chr(ord('A') + index)} | `{model}` |"
+        for index, model in enumerate(role_models(reviewers))
+    ))
+
+    stamp("setup-pstack", "leaves it on.\n\n", "\nsession hook:", "\n".join(
+        f"{role['role']}: {', '.join(role_models(role))}" for role in models["roles"]
+    ) + f"\n\ndefault effort: {models['defaultEffort']}")
+    stamp("setup-pstack", "\n## Models\n\n", next_section, (
+        f"{MODELS_SOURCE[0].upper()}{MODELS_SOURCE[1:]}.\n\n"
+        f"- Available Claude models: {code_list(models['available'])}\n"
+        f"- Default panel: {code_list(tiers['panel'])}\n"
+        f"- Reasoning effort levels: {code_list(models['efforts'])}\n"
+        f"- Default reasoning effort: `{models['defaultEffort']}`\n"
+        f"- Single-role default: `{tiers['default']}`"
+    ))
+    return files
+
+
 def scalar(value: str) -> str:
     """Decode one YAML scalar: double-quoted, single-quoted, or plain."""
     if value[:1] == '"':
@@ -809,6 +918,7 @@ def wanted_files(root: Path) -> dict[Path, str]:
         Path(".agents/plugins/marketplace.json"): render(agents_marketplace()),
         Path("README.md"): readme_with_plugin_table(root),
         **readme_files(root),
+        **pstack_model_files(root),
     }
     for plugin in PLUGINS:
         if plugin is PSTACK:
@@ -1013,7 +1123,10 @@ def main(arguments: list[str] | None = None, root: Path = REPOSITORY_ROOT) -> in
             print("These generated files do not match generate-plugin-manifests.py:")
             for relative in changed:
                 print(f"  {relative}")
-            print("Edit PLUGINS in the generator and rerun it, never the file itself.")
+            print(
+                "Edit PLUGINS in the generator or plugins/pstack/models.json "
+                "and rerun it, never the file itself."
+            )
         if missing_wiring:
             print("These declared plugin hook wiring files are missing:")
             for relative in missing_wiring:

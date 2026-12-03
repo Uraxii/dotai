@@ -4,7 +4,7 @@ description: "Use for \"how does X work\", code walkthroughs before changing som
 compatibility: Requires a harness that can spawn subagents with a model choice.
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   author: Michael Denyer
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/how
@@ -69,7 +69,7 @@ The explanation uses the sections defined in `references/explainer-prompt.md`, d
 
 ## Models
 
-Role defaults, stamped from `plugins/pstack/models.json` (edit there, rerun `tools/generate.mjs`). A matching role line in the `pstack-models.md` override sheet overrides each at runtime; `/setup-pstack` writes it and lists its path per runtime.
+Role defaults, stamped from `plugins/pstack/models.json` (edit there, rerun `python3 scripts/generate-plugin-manifests.py`). A matching role line in the `pstack-models.md` override sheet overrides each at runtime; `/setup-pstack` writes it and lists its path per runtime.
 
 - how explorer: `opus`
 - how explainer: `opus`
