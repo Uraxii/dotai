@@ -14,6 +14,66 @@ if str(SCRIPTS) not in sys.path:
 import json  # noqa: E402
 import tempfile  # noqa: E402
 import textwrap  # noqa: E402
+from dataclasses import dataclass  # noqa: E402
+from datetime import datetime, timedelta, timezone  # noqa: E402
+from typing import Any  # noqa: E402
+
+from flow.effects import RawExec  # noqa: E402
+from flow.journal import step_name  # noqa: E402
+
+FIRST_INSTANT = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+
+@dataclass(frozen=True)
+class FakeExec:
+    exit: int = 0
+    stdout: Any = ""          # a str, or a JSON value that is dumped
+    stderr: str = ""
+    timed_out: bool = False
+
+
+class FakeEffects:
+    """engine.Effects. exec pops the next FakeExec for the step id being run;
+    sleep returns at once; now() counts seconds from a fixed instant."""
+
+    def __init__(self, commands=None):
+        self.queues = {name: list(items) for name, items in (commands or {}).items()}
+        self.ran: list[list[str]] = []
+        self.said: list[str] = []
+        self.slept: list[float] = []
+        self.ticks = 0
+
+    def exec(self, path, argv, *, timeout, env, cwd) -> RawExec:
+        queue = self.queues.get(step_name(path))
+        if not queue:
+            raise LookupError(f"no fake command result is left for {path}")
+        fake = queue.pop(0)
+        self.ran.append(list(argv))
+        stdout = fake.stdout if isinstance(fake.stdout, str) else json.dumps(fake.stdout)
+        return RawExec(fake.exit, stdout, fake.stderr, 0.0, fake.timed_out)
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+
+    def now(self) -> datetime:
+        self.ticks += 1
+        return FIRST_INSTANT + timedelta(seconds=self.ticks)
+
+    def say(self, line: str) -> None:
+        self.said.append(line)
+
+
+class SealedEffects(FakeEffects):
+    """Any effect is an error. Used to replay a finished run."""
+
+    def exec(self, path, argv, **_):
+        raise LookupError(f"replay ran the command at {path} again")
+
+    def sleep(self, seconds: float) -> None:
+        raise LookupError("replay slept again")
+
+    def now(self) -> datetime:
+        raise LookupError("replay read the clock again")
 
 PRELUDE = "from dataclasses import dataclass\nfrom flow import *\n\n"
 PLAYBOOK = "# Playbook\n\n## Work\n\nDo the work for {repo}.\n\n## Other\n\nOther text.\n"
@@ -36,8 +96,8 @@ class Skill:
         self.flow = loader.load_flow(self.file, self.root) if load else None
 
     def start(self, inputs=None, commands=None, effects=None):
-        from flow import codec, engine, testing
-        self.effects = effects or testing.FakeEffects(commands or {})
+        from flow import codec, engine
+        self.effects = effects or FakeEffects(commands or {})
         parsed = codec.parse(self.flow.inputs, inputs or {})
         self.run = engine.start(self.flow, self.file, parsed, self.root, self.state, self.effects)
         return self.replay()

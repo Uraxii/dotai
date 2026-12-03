@@ -246,22 +246,6 @@ class UsageAndExitCodes(CliCase):
         self.assertEqual((done.returncode, done.stdout, done.stderr),
                          (2, "", "flow: needs Python 3.11 or later, found 3.10.4\n"))
 
-    def test_test_command_runs_every_case(self):
-        code, out, err = self.flow("test", "critical-vulns")
-        self.assertEqual((code, err), (0, ""))
-        self.assertEqual(out, "ok    exit-1-repair\nok    exit-1-twice\nok    exit-2-fatal\n"
-                              "ok    happy\nok    invalid-answer-twice\n")
-
-    def test_test_command_exits_1_on_a_failing_case(self):
-        case = json.loads((self.skill / "flows/tests/critical-vulns/happy.json").read_text())
-        case["expect"]["status"] = "failed"
-        (self.cwd / "wrong.json").write_text(json.dumps(case))
-        code, out, _ = self.flow("test", "critical-vulns", "--case", "wrong.json")
-        self.assertEqual((code, out), (1, (
-            "FAIL  wrong: status: expected failed, got done\n"
-            "      fix: change the flow or the case file wrong.json\n")))
-
-
 TRIAGE = '''
     @dataclass(frozen=True)
     class In:

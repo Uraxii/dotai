@@ -1,9 +1,0 @@
-{
-  "inputs": {"repo": "github.com/acme/billing-api"},
-  "answers": {"find-app": [{"app_id": "billing", "name": "billing-api", "matched_on": "repo_url", "source_tool": "mcp__ox-security__getApplications"}, {"app_id": "still-wrong", "name": "billing-api", "matched_on": "repo_url", "source_tool": "mcp__ox-security__getApplications"}]},
-  "expect": {
-    "status": "failed",
-    "reason_contains": "the answer was invalid twice",
-    "steps": ["map-repo/attempt-1/find-app", "$failed"]
-  }
-}
