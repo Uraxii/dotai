@@ -42,12 +42,14 @@ def split_front_matter(text: str) -> tuple[list[str], str] | None:
     return None
 
 
-def read_template() -> tuple[list[str], str, list[str]]:
-    """The header keys in order, the body, and the body's section headings."""
+def read_template() -> tuple[list[str], str, list[str], list[str]]:
+    """The header keys in order, the body, its section headings, and its notice lines."""
     header, body = split_front_matter(TEMPLATE.read_text(encoding="utf-8"))
     keys = [line.split(":", 1)[0] for line in header if ":" in line]
-    headings = [line.rstrip() for line in body.splitlines() if line.startswith("## ")]
-    return keys, body, headings
+    lines = [line.rstrip() for line in body.splitlines()]
+    headings = [line for line in lines if line.startswith("## ")]
+    notices = [line for line in lines if line.startswith("> ")]
+    return keys, body, headings, notices
 
 
 def clean(value: str) -> str:
@@ -98,7 +100,7 @@ def git_facts(cwd: Path) -> dict[str, str]:
 
 
 def create(args: argparse.Namespace) -> int:
-    keys, body, _ = read_template()
+    keys, body, _, _ = read_template()
     cwd = Path.cwd()
     top = git(cwd, "rev-parse", "--show-toplevel")
     directory = Path(args.dir) if args.dir else Path(top or cwd) / ".handoffs"
@@ -153,7 +155,9 @@ def time_matches(name_time: str, created: str) -> bool:
     return created.replace("-", "").replace(":", "") == name_time
 
 
-def problems(path: Path, keys: list[str], headings: list[str]) -> Iterator[str]:
+def problems(
+    path: Path, keys: list[str], headings: list[str], notices: list[str]
+) -> Iterator[str]:
     name_match = NAME_PATTERN.match(path.name)
     if not name_match:
         yield "file name does not match handoff_<YYYYMMDDTHHMMSSZ>_<name>.md"
@@ -175,16 +179,19 @@ def problems(path: Path, keys: list[str], headings: list[str]) -> Iterator[str]:
     if name_match and created is not None and not time_matches(name_match.group(1), created):
         yield "created_utc does not match the time in the file name"
     body = {line.rstrip() for line in parts[1].splitlines()}
+    for notice in notices:
+        if notice not in body:
+            yield f"missing notice: {notice}"
     for heading in headings:
         if heading not in body:
             yield f"missing heading: {heading}"
 
 
 def check(args: argparse.Namespace) -> int:
-    keys, _, headings = read_template()
+    keys, _, headings, notices = read_template()
     found = False
     for file in args.files:
-        for problem in problems(Path(file), keys, headings):
+        for problem in problems(Path(file), keys, headings, notices):
             print(f"{file}: {problem}")
             found = True
     return 1 if found else 0

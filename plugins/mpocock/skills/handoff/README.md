@@ -8,7 +8,7 @@ Ships in the [`mpocock`](../../README.md) plugin of [Uraxii/dotai](https://githu
 
 ## Requirements
 
-Needs write access to a handoffs directory. Run it by hand; the model does not load it.
+Needs Python 3 for scripts/handoff, and write access to a handoffs directory. Run it by hand; the model does not load it.
 
 ## Install
 

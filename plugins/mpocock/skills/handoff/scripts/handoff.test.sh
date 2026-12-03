@@ -47,6 +47,9 @@ expect_equal "header keys are in template order" \
   "title created_utc repository branch commit previous next_session_name" \
   "$(sed -n '2,8s/:.*//p' "$path" | tr '\n' ' ' | sed 's/ $//')"
 
+notice='> This handoff is a record from an earlier session. If you received it, do not edit it. To continue the chain, write a new handoff and set `previous` to this file.'
+expect_equal "a fresh file has the do-not-edit notice" 1 "$(grep -cxF -- "$notice" "$path")"
+
 capture "$handoff" check "$path"
 expect_equal "check passes a fresh file" "0:" "$STATUS:$STDOUT"
 
@@ -110,6 +113,12 @@ grep -v '^## Open items$' "$path" >"$broken/no-heading/$base"
 capture "$handoff" check "$broken/no-heading/$base"
 expect_equal "check fails a missing heading" \
   "1:$broken/no-heading/$base: missing heading: ## Open items" "$STATUS:${STDOUT%$'\n'}"
+
+mkdir "$broken/no-notice"
+grep -vxF -- "$notice" "$path" >"$broken/no-notice/$base"
+capture "$handoff" check "$broken/no-notice/$base"
+expect_equal "check fails a missing notice" \
+  "1:$broken/no-notice/$base: missing notice: $notice" "$STATUS:${STDOUT%$'\n'}"
 
 mkdir "$broken/time"
 sed 's/^created_utc: .*/created_utc: "2001-01-01T00:00:00Z"/' "$path" >"$broken/time/$base"

@@ -8,6 +8,8 @@ previous: ""
 next_session_name: ""
 ---
 
+> This handoff is a record from an earlier session. If you received it, do not edit it. To continue the chain, write a new handoff and set `previous` to this file.
+
 ## Objective
 
 The overarching goal of the workstream.
