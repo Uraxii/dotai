@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 __all__ = ["Branded", "Doc"]
 T = TypeVar("T")
 TAIL_LINES = 20
+MAX_OUTPUT_CHARS = 4000    # of one Command's stdout or stderr that a Result keeps
 
 
 class Exit(IntEnum):
@@ -42,10 +43,12 @@ class Exit(IntEnum):
 
 @dataclass(frozen=True)
 class Result:
-    """What a Command produced. Stored in the journal as-is (tails are bounded)."""
+    """What a Command produced. Stored in the journal as-is, so it is bounded.
+    A Command that prints more JSON than the bound declares `returns`: the
+    typed value is parsed from the full stdout."""
     exit_code: int
-    json: Any                   # parsed stdout, or None when stdout is not JSON
-    stdout_tail: str            # last 20 lines; the full text is in logs/<seq>.log
+    json: Any                   # parsed stdout; None when it is not JSON or is over the bound
+    stdout_tail: str            # last 20 lines, 4000 chars at most; all of it: logs/<seq>.log
     stderr_tail: str
     duration: float
 
@@ -95,7 +98,8 @@ class Failure:
 
 
 class FlowFailed(FlowError):
-    """Raised by Flow.failed(). Carries the Failure. Ends the run."""
+    """Raise it to end the run with a Failure. An `except` in the flow can
+    catch it; `self.failed(...)` is the form that nothing can catch."""
 
     def __init__(self, failure: Failure):
         super().__init__(failure.reason)
@@ -413,5 +417,6 @@ class Flow:
         return self._rt.finish_done(output)
 
     def failed(self, failure: Failure) -> NoReturn:
-        """Terminal. Raises FlowFailed; the engine journals `$failed`."""
+        """Terminal. Stops the flow; the engine journals `$failed`. No `except`
+        in the flow can catch the stop, and a later done() cannot replace it."""
         self._rt.fail(failure)

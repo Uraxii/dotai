@@ -18,6 +18,7 @@ T = TypeVar("T")
 JsonValue = Any  # what json.loads returns
 _PLACEHOLDER = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
 _TRUE, _FALSE = "true", "false"
+MAX_SHOWN_CHARS = 200     # a wrong value quoted in an error message
 
 
 class CodecError(ValueError):
@@ -37,11 +38,17 @@ class CodecError(ValueError):
                 "      fix: answer again with a value of that shape")
 
 
+def clip(text: str, limit: int) -> str:
+    """`text`, or its first `limit` characters and a count of the rest."""
+    cut = len(text) - limit
+    return text if cut <= 0 else f"{text[:limit]}... {cut} chars cut"
+
+
 def _show(value: Any) -> str:
     try:
-        return json.dumps(value)
+        return clip(json.dumps(value), MAX_SHOWN_CHARS)
     except TypeError:
-        return repr(value)
+        return clip(repr(value), MAX_SHOWN_CHARS)
 
 
 def Branded(base: type[T], *, pattern: str) -> type[T]:
@@ -253,15 +260,31 @@ def fill(text: str, values: Mapping[str, Any], *, strict: bool = True) -> str:
 
 
 def redactor(secrets: Mapping[str, str]) -> typing.Callable[[str], str]:
-    """Text filter that replaces each secret value with `[redacted:NAME]`. The
-    JSON-escaped form is replaced too, so a journal line stays valid JSON."""
-    pairs = []
+    """Text filter that replaces each secret value with `[redacted:NAME]`, in
+    one pass, so a marker is never redacted again. A value is also found in
+    its two JSON-escaped forms, because command output often holds JSON text.
+    The filter is for one string value or for output text. It must not run
+    over a whole JSON document: use `redacted` for that."""
+    names: dict[str, str] = {}
     for name, value in secrets.items():
         if value:
-            pairs += [(value, name), (json.dumps(value)[1:-1], name)]
+            for form in (value, json.dumps(value)[1:-1],
+                         json.dumps(value, ensure_ascii=False)[1:-1]):
+                names.setdefault(form, name)
+    if not names:
+        return str
+    longest_first = sorted(names, key=len, reverse=True)
+    found = re.compile("|".join(re.escape(form) for form in longest_first))
+    return lambda text: found.sub(lambda match: f"[redacted:{names[match.group()]}]", text)
 
-    def clean(text: str) -> str:
-        for value, name in pairs:
-            text = text.replace(value, f"[redacted:{name}]")
-        return text
-    return clean
+
+def redacted(value: JsonValue, clean: typing.Callable[[str], str]) -> JsonValue:
+    """A copy of a JSON value with `clean` applied to each string value. Keys
+    stay as they are, so a record keeps its shape whatever the secret is."""
+    if isinstance(value, str):
+        return clean(value)
+    if isinstance(value, dict):
+        return {key: redacted(item, clean) for key, item in value.items()}
+    if isinstance(value, list):
+        return [redacted(item, clean) for item in value]
+    return value

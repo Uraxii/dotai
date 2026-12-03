@@ -8,11 +8,16 @@ log). This handoff replaces `skill-quality-execute-plan.md`.
 
 ## Status
 
-- Branch `claude/dotai-skill-quality-docs-mcplih`, pushed. Head `5cba4e1`.
+- Branch `claude/dotai-skill-quality-docs-mcplih`, pushed. Head: the
+  fix-round commit `fix(skill-quality): close 12 review findings in the flow
+  runner`. Its parent is `1755b63`.
 - Done: tasks 1, 2, 3 (commits 417b3de, 424bf74, c7d42b5, review fix
-  d233a9d). Task 4 core runner: 0614207, 149e917, 9b67ad6, 5418ae1.
-  114 runner tests pass; `bash scripts/run-hook-tests.sh` passes; skill lint
+  d233a9d). Task 4 core runner: 0614207, 149e917, 9b67ad6, 5418ae1. The fix
+  round below: all 12 findings, each with a behavior test.
+  134 runner tests pass; `bash scripts/run-hook-tests.sh` passes; skill lint
   0 failed, 0 warnings.
+- Not done: the fresh `ocr` review of the fix commit
+  (`/open-code-review:delegate-review --from 1755b63 --to <head>`).
 - Runner master copy: `plugins/skills/skills/skill-quality/scripts/flow/`.
   Tests: `plugins/skills/tests/flow-runner/` (fixture
   `fixtures/critical-vulns`). Run: `python3 -m unittest discover -s
@@ -20,7 +25,29 @@ log). This handoff replaces `skill-quality-execute-plan.md`.
 - Design came from an architect arena. The design files were in the
   scratchpad and are not durable; the decision log holds the result.
 
-## Next: one fix round on the runner (delegate; one commit; each fix gets a behavior test)
+## Fix round result (for the reviewer)
+
+Where the fix differs from the finding text below:
+
+- 1: a held lock is refused, for readers too (`LOCK_SH | LOCK_NB`). A reader
+  does not wait for a command that runs.
+- 3: the smallest secret is 8 characters. Only the header `inputs` are
+  redacted in `state.json`; the other header fields are ids and paths.
+- 4: `KeyboardInterrupt` still leaves the run open (crash recovery needs
+  it). Every other `BaseException` is journaled as `$failed`. The validator
+  fails on the names `SystemExit`, `exit` and `quit` anywhere.
+- 5: `failed()` stops the flow with a signal that no `except` catches. A
+  direct `raise FlowFailed(...)` stays a normal exception.
+- 6: 4000 characters, not bytes. `Result.json` is `None` over the bound; a
+  declared `returns` type is parsed from the full stdout. Each output line
+  is cut at 4000 characters, the DONE line too.
+- 7: the id pattern is `[A-Za-z0-9][A-Za-z0-9._-]*`, because run ids hold
+  `T` and `Z`. No resolved-parent check: the pattern leaves no path.
+- 9: runtime refusal (Fixable), not a validator WARN. Only a plain `str`
+  that fills a whole argv item; a Branded value may start with `-`.
+- 11, 12: `--skill` is optional for `next`, `done`, `step` and `vars`.
+
+## Done: the fix round on the runner (the findings as reviewed)
 
 From the independent review of 645201d..5418ae1 (ocr ran, 16/31 files; the
 rest hand-reviewed). "Repro" = the reviewer reproduced it.
@@ -74,8 +101,8 @@ From the agent trials (fatal, haiku):
 Cosmetic: fixture stub `ox-app.py` prints FAIL on stdout (fine; the card
 reads `stdout_tail`).
 
-After the fix round: fresh `ocr` review of the fix commit
-(`/open-code-review:delegate-review --from 5cba4e1 --to <head>`), fix or
+Next: fresh `ocr` review of the fix commit
+(`/open-code-review:delegate-review --from 1755b63 --to <head>`), fix or
 answer each finding.
 
 ## Then

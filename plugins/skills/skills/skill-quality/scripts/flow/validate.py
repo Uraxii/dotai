@@ -26,6 +26,7 @@ from .model import Ask, Asked, Collect, Command, Decide, Do, Flow
 
 ALLOWED_IMPORTS = ("flow", "dataclasses", "enum", "typing")
 BANNED_CALLS = ("eval", "exec", "open", "__import__")
+PROCESS_ENDERS = ("SystemExit", "exit", "quit")
 STEP_ID = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
 ATTEMPT_ID = re.compile(r"attempt-\d+")
 SPEC_OF = {"run": Command, "do": Do, "collect": Collect, "decide": Decide, "ask": Ask}
@@ -236,6 +237,13 @@ def rule_no_catch_all(src: FlowSource) -> Iterator[Finding]:
                          f"move the `{word}` out of the `finally` block")
 
 
+def rule_no_process_exit(src: FlowSource) -> Iterator[Finding]:
+    for node in ast.walk(src.tree):
+        if isinstance(node, ast.Name) and node.id in PROCESS_ENDERS:
+            yield src.at(node, f"`{node.id}` stops the runner and leaves no record of the run",
+                         "end the run with `self.failed(Failure(...))`")
+
+
 def _is_self_call(node: ast.AST | None, method: str) -> bool:
     return (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
             and node.func.attr == method and isinstance(node.func.value, ast.Name)
@@ -392,7 +400,8 @@ def rule_assigned_before_use(src: FlowSource) -> Iterator[Finding]:
 
 AST_RULES: tuple[AstRule, ...] = (
     rule_imports, rule_no_while_or_recursion, rule_step_ids, rule_for_and_retry,
-    rule_no_catch_all, rule_ends_in_done_or_failed, rule_assigned_before_use,
+    rule_no_catch_all, rule_no_process_exit, rule_ends_in_done_or_failed,
+    rule_assigned_before_use,
 )
 
 

@@ -136,6 +136,14 @@ class Rules(unittest.TestCase):
                          "catch FlowError or one of its subclasses",
                          body=[*STEPS, "try:", "    pass", handler, "    pass", DONE])
 
+    def test_names_that_end_the_python_process(self):
+        for line, name in (("raise SystemExit(1)", "SystemExit"), ("exit()", "exit"),
+                           ("quit(1)", "quit")):
+            with self.subTest(line):
+                self.one(27, f"`{name}` stops the runner and leaves no record of the run",
+                         "end the run with `self.failed(Failure(...))`",
+                         body=[*STEPS, line, DONE])
+
     def test_return_break_and_continue_inside_finally(self):
         for word in ("return", "break", "continue"):
             with self.subTest(word):
