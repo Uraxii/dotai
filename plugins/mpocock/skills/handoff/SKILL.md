@@ -41,11 +41,10 @@ If the user passed arguments, treat them as a description of what the next sessi
 
 ## Deliver the handoff
 
-Always deliver the handoff as a file. Do not paste the full document in chat.
+Deliver the handoff as a file. Do not paste the full document in chat.
 
 1. If you have a tool that sends files to the user, send the file with it.
-2. A hook can give you the reply text after you write the file. Write that text exactly.
-3. If no hook text arrived, write the reply in the same form yourself:
+2. End your turn with this reply. Write nothing after it.
 
 ````
 Handoff: <title>
@@ -55,5 +54,3 @@ Next session name: <next session name>
 @<absolute path>
 ```
 ````
-
-Your turn ends with the `@<absolute path>` line in a code block. Write nothing after the code block.
