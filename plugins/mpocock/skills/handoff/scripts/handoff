@@ -77,7 +77,10 @@ def git(cwd: Path, *args: str) -> str:
 def public_remote(url: str) -> str:
     """The remote without user info, query, or fragment, which can hold tokens.
     Empty for a local path or file:// URL, which would show a machine path."""
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return ""
     if parts.scheme == "file":
         return ""
     if parts.scheme and parts.netloc:

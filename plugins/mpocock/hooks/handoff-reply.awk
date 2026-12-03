@@ -89,8 +89,11 @@ function yaml_scalar(raw) {
 # The value as the reply shows it: each byte that is not part of valid UTF-8
 # becomes ?, U+2028, U+2029 and control characters become one space, and the
 # text is cut to 120 characters on a character boundary.
-function shown(value,    i, count) {
-  value = valid_utf8(value)
+function shown(value,    i, count, max_bytes) {
+  # 121 characters of up to 4 bytes: enough for the 120-character cut, and
+  # valid_utf8 stays fast on a huge line.
+  max_bytes = 484
+  value = valid_utf8(substr(value, 1, max_bytes))
   gsub(/\342\200[\250\251]/, " ", value)
   gsub(/[\001-\037\177]+/, " ", value)
   gsub(/^ +| +$/, "", value)
