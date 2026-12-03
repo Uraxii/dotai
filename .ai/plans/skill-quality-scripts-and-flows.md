@@ -493,6 +493,13 @@ agent cannot read.
   flow in a second phase (flows are trusted code); a second invalid answer
   raises `InvalidAnswer`, which a `Retry` does not retry; an unknown exit
   code is FATAL; an uncaught Python error goes to `failed()`.
+- 2026-12-03: Threat model (user decision): the flow author is trusted.
+  Redaction of declared `secrets` is a convenience against accidental
+  leaks in tool output, not a sandbox. Do not harden the validator
+  against flow code that reads the environment, and do not fix leaks that
+  need hostile flow code or a secret value that equals flow text (a field
+  name, option label, or step id). The round 2 review of `a155ed0` raised
+  only such findings, so they are closed as out of scope.
 - 2026-12-02: The plan is committed to the feature branch (`git add -f`),
   so that it survives a container reset.
 
