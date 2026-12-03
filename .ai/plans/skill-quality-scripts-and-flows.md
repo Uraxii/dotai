@@ -171,7 +171,7 @@ my-skill/
 - Step kinds:
   - `Command(argv, timeout, check, returns)`: a script. The runner runs it
     in the skill root, with no shell. `returns` parses stdout JSON into a
-    type. With `check=False` the step returns a `Result`.
+    type. With `check=False` the step returns a `Result` for any exit code.
   - `Do(doc, context, returns)`: an instruction for the agent. `returns`
     can be `None` (the agent only marks the step done).
   - `Collect(doc, use, returns)`: the agent gets data with the named tools
@@ -187,8 +187,7 @@ my-skill/
   `FATAL = 2`, `TRANSIENT = 75`. An unknown exit code is `FATAL`.
 - Errors: `StepFailed` > `Transient`, `Fixable`, `Fatal`, `InvalidAnswer`
   (a second invalid answer; a `Retry` does not retry it). `FlowFailed`
-  carries a `Failure(reason, safe_state, record)`. `expect(cond, reason)`
-  raises `Fatal`. An uncaught error ends the run as FAILED with its reason.
+  carries a `Failure(reason, safe_state, record)`. An uncaught error ends the run as FAILED with its reason.
 
 Methods on the flow: `self.run`, `self.do`, `self.collect`, `self.decide`,
 `self.ask`, `self.done`, `self.failed`. Each step method takes a step id,
@@ -427,9 +426,11 @@ agent cannot read.
   the argv leading-`-` check, and the skill root in the run header;
   `Collect.forbid` and `Collect.args`, `Decide.cite`, `Command.env` and
   `Command.cwd`, the `Rejected` and `Timeout` errors (a timeout is
-  `Transient`), and journal corruption checks. A `source_tool` outside
+  `Transient`), journal corruption checks, `expect()`, and `Result.ok` and
+  `Result.parse`. A `source_tool` outside
   `use` is now an invalid answer: one retry, then `InvalidAnswer`. Runner
-  3,043 lines before, 1,648 after; tests 1,925 before, 998 after.
+  3,043 lines before, 1,629 after; tests with fixtures 2,008 before, 986
+  after.
   Superseded by this entry: the earlier validator rule on bare `except:`
   and `finally` (no validator), "`flow start` refuses validate FAILs", and
   the secret-redaction hardening rules.

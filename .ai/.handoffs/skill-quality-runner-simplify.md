@@ -56,38 +56,24 @@ structuring + validation."
    match: record "simplified to core (user decision, 2026-12-03)" and drop
    or mark the arena and hardening entries as removed.
 
-## State (paused 2026-12-03)
+## State (2026-12-03, second session)
 
-- Branch `claude/dotai-skill-quality-docs-mcplih`, pushed. The cut is in
-  five commits after `6c48d4f`: `f809897` (secrets), `63aa312` (author
-  tools: `validate.py`, `testing.py`, `show.py`), `c922cba` (crash
-  recovery, locks), `63005d2` (replay checks, caps, guards), `71c7619`
-  (API trim). Tree clean.
-- Runner: 3,043 lines before, 1,710 now (`engine.py` 596 to 400). Tests:
-  1,925 lines before, 998 now. 53 runner tests pass.
-- Not done yet:
-  - The agent was stopped as it began a further `engine.py` cut. Read
-    `engine.py`, `effects.py`, `docs.py` and `journal.py` once more against
-    the core goal. Cut only what the core does not need.
-  - Step 5: the plan's "Flow-runner design" and decision log are not
-    changed yet.
-  - Not run yet: `run-hook-tests.sh`, `lint-skills.sh`, the try-it steps.
-    The try-it steps may no longer need `OX_API_KEY`.
-  - No fresh-agent review of the cut yet.
-  - SKILL.md and references may still name removed features (`validate`,
-    `testing`, secrets). Check with grep.
-- Tasks 1, 2, 3 of the plan: done. Task 4: runner exists, now being cut
-  down. Tasks 5, 6, 7 (guidance, `runbook-builder` helper skill): not
-  started. Do them only after the runner is simple and the user has tried
-  it.
-- Try-it steps for the user (they worked on `5d6c9d6`; check them again
-  after the cut): copy `plugins/skills/tests/flow-runner/fixtures/critical-vulns`
-  to a temp dir, `cd` there, `export OX_API_KEY=dummy`, run
-  `flow --skill <copy> start critical-vulns --set repo=github.com/acme/billing-api`,
-  then `flow done map-repo/attempt-1/find-app --json '{"app_id":"5f3a9c0de1b2a3c4d5e6f7a8","name":"billing-api","matched_on":"repo_url","source_tool":"mcp__ox-security__getApplications"}'`.
-  Expect `DONE critical-vulns` with `"critical": 3`. Then `flow vars`,
-  `flow step criticals`. The runner keeps runs in `.flow/` in the current
-  directory.
+- Branch `claude/nifty-allen-l3xggo` (the session branch; it holds all the
+  work of `claude/dotai-skill-quality-docs-mcplih` plus the commits below).
+  The old branch still has the wrong trailer on its copy of `ae2ef56`.
+- Steps 1 to 5 are done. Runner 3,043 lines before, 1,629 now. Tests with
+  fixtures 2,008 before, 986 now. 51 runner tests, 171 hook tests pass.
+  Lint: 0 failed, 0 warnings. The try-it steps give `DONE critical-vulns`
+  with `"critical": 3` (`OX_API_KEY=dummy` is still needed; the stub
+  script exits 2 without it, on purpose).
+- A fresh-agent review of the cut ran. Its two bugs are fixed (a non-object
+  Collect answer crashed; `check=False` stopped on unknown exit codes). Its
+  unused code is deleted.
+- Kept, but the reviewer named them as candidates to delete. They are the
+  user's call: the step `Retry` and attempt machinery, the `Collect`,
+  `Decide` and `Ask` step kinds, and `Failure.safe_state`.
+- Not done: the `ocr` review of the whole branch before merge. Tasks 5, 6
+  and 7 wait until the user has tried the runner.
 
 ## Verify
 
@@ -113,11 +99,6 @@ structuring + validation."
 - Do not edit `README.md` by hand. `metadata.version` is 1.4.0. No PR
   unless the user asks. Before merge: fresh-agent ocr review of the whole
   branch (base `origin/develop`).
-
-## Open decision (user's)
-
-Commit `ae2ef56` has a wrong `Co-Authored-By` trailer. Fixing it needs a
-rebase and force-push. No answer yet. Do not force-push without a yes.
 
 ## Suggested skills
 
