@@ -1,6 +1,6 @@
 #!/bin/bash
 # Lints every hook manifest, runs every plugin hook test, every skill script
-# test and the shunt evals, and checks that the files each plugin carries its
+# test, the flow-runner tests and the shunt evals, and checks that the files each plugin carries its
 # own copy of have not drifted apart.
 #
 # Usage: scripts/run-hook-tests.sh
@@ -31,6 +31,8 @@ for test in "$root"/plugins/*/hooks/tests/*.test.py; do
 done
 (cd "$root/plugins/pstack/skills/principle-code-quality/scripts" \
   && python3 -m unittest -q) || failed=1
+python3 -m unittest discover -q -s "$root/plugins/skills/tests/flow-runner" \
+  || failed=1
 bash "$root/plugins/shunt/evals/run.sh" 2>&1 | grep -E 'FAIL|^Total'
 [ "${PIPESTATUS[0]}" = 0 ] || failed=1
 exit "$failed"
