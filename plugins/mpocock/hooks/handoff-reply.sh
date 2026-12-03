@@ -51,7 +51,10 @@ while IFS= read -r path; do
 done <<<"$paths"
 [ -n "$file" ] || exit 0
 # Git Bash: pwd -W gives C:/... where pwd gives /c/...; elsewhere -W fails.
-dir=$(CDPATH= cd -- "${file%/*}" 2>/dev/null && { pwd -W 2>/dev/null || pwd; }) || exit 0
+dir=${file%/*}
+# A file at a root leaves "" or a bare drive such as C:, and cd "" stays put.
+case "$dir" in "" | [A-Za-z]:) dir+=/ ;; esac
+dir=$(CDPATH= cd -- "$dir" 2>/dev/null && { pwd -W 2>/dev/null || pwd; }) || exit 0
 file="${dir%/}/${file##*/}"
 
 header=$(read_with header "$file") || exit 0

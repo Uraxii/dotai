@@ -95,6 +95,18 @@ expect_equal "a path with three backticks gets a four-backtick fence" \
   "$(reply "$ticks_dir/$name" "Auth migration" "Move sessions to Redis" '````')" \
   "$(jq -r '.hookSpecificOutput.additionalContext' <<<"$STDOUT")"
 
+root_name=handoff_20261203T142537Z_root_$$.md
+if cp "$file" "/$root_name" 2>/dev/null; then
+  root_dir=$(cd / && { pwd -W 2>/dev/null || pwd; })
+  run_hook "$HOOK" --harness claude <<<"$(claude_payload "/$root_name")"
+  expect_equal "a file at the filesystem root names the root, not cwd" \
+    "The handoff file changed: ${root_dir%/}/$root_name" \
+    "$(jq -r '.hookSpecificOutput.additionalContext' <<<"$STDOUT" | sed -n 1p)"
+  rm -f "/$root_name"
+else
+  echo "skip: / is not writable, root-level path case not run"
+fi
+
 touch "$WORK/notes.md"
 run_hook "$HOOK" --harness claude <<<"$(claude_payload "$WORK/notes.md")"
 expect_equal "a non-handoff path prints nothing" "0:" "$STATUS:$STDOUT"

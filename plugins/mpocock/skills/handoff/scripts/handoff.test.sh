@@ -80,16 +80,19 @@ expect_equal "a --dir that is a file is refused" "1:handoff: error: $WORK/a-file
 # Every second the next run could land in is already taken.
 taken="$WORK/taken"
 mkdir "$taken"
-now=$(date -u +%s)
-for offset in 0 1 2 3 4 5; do
-  stamp=$(python3 -c 'import sys, time; print(time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(int(sys.argv[1]))))' "$((now + offset))")
-  printf 'mine\n' >"$taken/handoff_${stamp}_same.md"
-done
+# One process and a wide window, so a slow runner cannot outrun the taken seconds.
+python3 -c '
+import sys, time
+now = int(time.time())
+for t in range(now, now + 120):
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(t))
+    open(sys.argv[1] + "/handoff_" + stamp + "_same.md", "w").write("mine\n")
+' "$taken"
 capture "$handoff" create --title same --next-session next --dir "$taken"
 expect_equal "create refuses to overwrite" 1 "$STATUS"
 expect_contains "the error names the file" "already exists and was not changed" "$STDERR"
-expect_equal "no file was changed" 6 "$(grep -lx mine "$taken"/*.md | wc -l | tr -d ' ')"
-expect_equal "no file was added" 6 "$(find "$taken" -type f | wc -l | tr -d ' ')"
+expect_equal "no file was changed" 120 "$(grep -lx mine "$taken"/*.md | wc -l | tr -d ' ')"
+expect_equal "no file was added" 120 "$(find "$taken" -type f | wc -l | tr -d ' ')"
 
 outside="$WORK/outside"
 mkdir "$outside"
