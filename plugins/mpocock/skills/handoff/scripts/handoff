@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create and check handoff files in the layout of the handoff template.
 
-handoff create --title T --next-session N [--dir D] [--previous P]
+handoff create --title T --next-session N --dir D [--previous P]
     Writes a new handoff file and prints its absolute path. It never
     overwrites a file.
 handoff check FILE...
@@ -110,14 +110,16 @@ def git_facts(cwd: Path) -> dict[str, str]:
 
 def create(args: argparse.Namespace) -> int:
     keys, body, _, _ = read_template()
-    cwd = Path.cwd()
-    top = git(cwd, "rev-parse", "--show-toplevel")
-    directory = Path(top or cwd) / (args.dir or ".handoffs")
+    directory = Path(args.dir)
+    if not directory.is_absolute():
+        return fail(f"--dir must be an absolute path: {args.dir}")
+    # The directory may not exist yet, so git runs in its nearest existing ancestor.
+    existing = next((p for p in (directory, *directory.parents) if p.is_dir()), directory)
     now = datetime.now(timezone.utc).replace(microsecond=0)
     values = {
         "title": args.title,
         "created_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        **git_facts(cwd),
+        **git_facts(existing),
         "previous": args.previous or "",
         "next_session_name": args.next_session,
     }
@@ -221,7 +223,10 @@ def main() -> int:
     make = commands.add_parser("create", help="create a handoff file, print its absolute path")
     make.add_argument("--title", required=True)
     make.add_argument("--next-session", required=True, help="name for the next session")
-    make.add_argument("--dir", help="directory for the file (default: .handoffs at the git root)")
+    make.add_argument(
+        "--dir", required=True,
+        help="absolute path of the handoffs directory; git facts come from its repository",
+    )
     make.add_argument("--previous", help="path of the previous handoff in the chain")
     make.set_defaults(run=create)
     verify = commands.add_parser("check", help="check handoff files against the template")

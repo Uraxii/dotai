@@ -24,9 +24,9 @@ header_line() {
   sed -n "s/^$1: //p" "$2"
 }
 
-path=$(cd "$repo/sub" && "$handoff" create --title "Auth migration" --next-session "Move sessions to Redis")
+path=$(cd "$repo/sub" && "$handoff" create --title "Auth migration" --next-session "Move sessions to Redis" --dir "$repo/.handoffs")
 expect_equal "create exits 0" 0 "$?"
-expect_equal "create writes into .handoffs at the git root" "$repo/.handoffs" "${path%/*}"
+expect_equal "create writes into --dir" "$repo/.handoffs" "${path%/*}"
 expect_equal "the file name has the handoff form" match \
   "$([[ "${path##*/}" =~ $name_pattern ]] && echo match || echo "${path##*/}")"
 expect_equal "the friendly name comes from the title" _auth_migration.md "${path: -18}"
@@ -53,10 +53,21 @@ expect_equal "a fresh file has the do-not-edit notice" 1 "$(grep -cxF -- "$notic
 capture "$handoff" check "$path"
 expect_equal "check passes a fresh file" "0:" "$STATUS:$STDOUT"
 
-path=$(cd "$repo/sub" && "$handoff" create --title "Relative dir" --next-session n --dir .handoffs)
-expect_equal "a relative --dir resolves against the git root" "$repo/.handoffs" "${path%/*}"
+capture "$handoff" create --title x --next-session n --dir .handoffs
+expect_equal "a relative --dir is refused" "1:handoff: error: --dir must be an absolute path: .handoffs" \
+  "$STATUS:${STDERR%$'\n'}"
+capture "$handoff" create --title x --next-session n
+expect_equal "a missing --dir is refused" 2 "$STATUS"
+expect_contains "the error names --dir" "the following arguments are required: --dir" "$STDERR"
 
-remotes="$WORK/remotes"
+other="$WORK/other"
+mkdir "$other" && git -C "$other" init -q -b other
+git -C "$other" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m other
+made=$(cd "$other" && "$handoff" create --title "From elsewhere" --next-session n --dir "$repo/new/nested")
+expect_equal "git facts come from --dir, not the current directory" "\"feature/auth\" \"$commit\"" \
+  "$(header_line branch "$made") $(header_line commit "$made")"
+
+remotes="$repo/remotes"
 for case in 'scp_token|user:tok@host.com:o/r.git|"host.com:o/r.git"' \
   'scp_user|git@git.example.org:o/r.git|"git.example.org:o/r.git"' \
   'ssh_url|ssh://git:pw@host.com/o/r.git|"ssh://host.com/o/r.git"' \
