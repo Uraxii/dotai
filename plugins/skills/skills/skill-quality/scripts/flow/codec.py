@@ -19,7 +19,6 @@ JsonValue = Any  # what json.loads returns
 _PLACEHOLDER = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
 _TRUE, _FALSE = "true", "false"
 MAX_SHOWN_CHARS = 200     # a wrong value quoted in an error message
-MARKER = re.compile(r"\[redacted:([A-Za-z_][A-Za-z0-9_]*)\]")   # a secret's place in stored text
 
 
 class CodecError(ValueError):
@@ -29,15 +28,13 @@ class CodecError(ValueError):
         self.where, self.expected, self.got = where, expected, got
         super().__init__(self.message())
 
-    def message(self, redact: typing.Callable[[str], str] = str) -> str:
-        """`redact` runs on the wrong value before it is cut, so no cut can
-        split a secret."""
+    def message(self) -> str:
         prefix = f"{self.where}: " if self.where else ""
-        return f"{prefix}expected {self.expected}, got {_show(self.got, redact)}"
+        return f"{prefix}expected {self.expected}, got {_show(self.got)}"
 
-    def finding(self, redact: typing.Callable[[str], str] = str) -> str:
+    def finding(self) -> str:
         """Two lines in the script-contract shape."""
-        return (f"FAIL  {self.message(redact)}\n"
+        return (f"FAIL  {self.message()}\n"
                 "      fix: answer again with a value of that shape")
 
 
@@ -47,12 +44,12 @@ def clip(text: str, limit: int) -> str:
     return text if cut <= 0 else f"{text[:limit]}... {cut} chars cut"
 
 
-def _show(value: Any, redact: typing.Callable[[str], str] = str) -> str:
+def _show(value: Any) -> str:
     try:
         text = json.dumps(value)
     except TypeError:
         text = repr(value)
-    return clip(redact(text), MAX_SHOWN_CHARS)
+    return clip(text, MAX_SHOWN_CHARS)
 
 
 def Branded(base: type[T], *, pattern: str) -> type[T]:
@@ -261,41 +258,3 @@ def fill(text: str, values: Mapping[str, Any], *, strict: bool = True) -> str:
         name = match.group(1)
         return str(values[name]) if strict or name in values else match.group(0)
     return _PLACEHOLDER.sub(value, text)
-
-
-def redactor(secrets: Mapping[str, str]) -> typing.Callable[[str], str]:
-    """Text filter that replaces each secret value with `[redacted:NAME]`. A
-    marker that is in the text already stays as it is, so the filter can run
-    again over redacted text and never nests a marker. A value is also found
-    in its two JSON-escaped forms, because command output often holds JSON
-    text. The filter is for one string value or for output text. It must not
-    run over a whole JSON document: use `map_strings` for that. Run it before
-    any cut, so no cut can split a secret."""
-    names: dict[str, str] = {}
-    for name, value in secrets.items():
-        if value:
-            for form in (value, json.dumps(value)[1:-1],
-                         json.dumps(value, ensure_ascii=False)[1:-1]):
-                names.setdefault(form, name)
-    if not names:
-        return str
-    longest_first = sorted(names, key=len, reverse=True)
-    found = re.compile("|".join([MARKER.pattern, *map(re.escape, longest_first)]))
-
-    def marker(match: re.Match[str]) -> str:
-        text = match.group()
-        return f"[redacted:{names[text]}]" if text in names else text
-    return lambda text: found.sub(marker, text)
-
-
-def map_strings(value: JsonValue, change: typing.Callable[[str], str]) -> JsonValue:
-    """A copy of a payload JSON value with `change` applied to each string
-    value, to redact or to restore secrets. Keys stay as they are, so a
-    payload keeps its shape whatever the secret is."""
-    if isinstance(value, str):
-        return change(value)
-    if isinstance(value, dict):
-        return {key: map_strings(item, change) for key, item in value.items()}
-    if isinstance(value, list):
-        return [map_strings(item, change) for item in value]
-    return value

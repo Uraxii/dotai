@@ -40,13 +40,12 @@ def bounded(text: str) -> str:
 
 
 def emit(text: str) -> None:
-    """Print data on stdout, bounded. Each value in it comes redacted, so a
-    card shows each step path whole."""
+    """Print data on stdout, bounded."""
     print(bounded(text))
 
 
-def problem(message: str, fix: str, redact: journal.Redact = str) -> int:
-    print(bounded(redact(f"FAIL  {message}\n      fix: {fix}")), file=sys.stderr)
+def problem(message: str, fix: str) -> int:
+    print(bounded(f"FAIL  {message}\n      fix: {fix}"), file=sys.stderr)
     return 2
 
 
@@ -88,10 +87,8 @@ def _report(run: Run, replayed: Replay) -> int:
 
 @contextmanager
 def _open(args: argparse.Namespace, *, write: bool) -> Iterator[Run]:
-    """The run that the command names, locked for the block. `args.redact`
-    becomes the run's filter, so an error after this point is redacted too."""
+    """The run that the command names, locked for the block."""
     with journal.opened(args.run, args.skill, journal.flow_root(), write=write) as run:
-        args.redact = run.redact
         if run.journal.repaired:
             LiveEffects().say("cut a torn last line from the journal")
         yield run
@@ -140,15 +137,13 @@ def cmd_start(args: argparse.Namespace) -> int:
         return problem(f"{args.flow} has FAIL lines; a run cannot start",
                        f"fix each FAIL line, then check with `flow validate {args.flow}`")
     flow_cls = loader.load_flow(file, skill)
-    args.redact = journal.secret_filter([secret.name for secret in flow_cls.secrets])
     raw, text = _raw_value(args.set, args.json)
     try:
         inputs = codec.parse(flow_cls.inputs, raw or {}, text=text)
     except codec.CodecError as error:
-        return problem(f"input {error.message(args.redact)}",
-                       "pass each input as --set name=value", args.redact)
+        return problem(f"input {error.message()}", "pass each input as --set name=value")
     if args.dry_run:
-        emit(f"would start {flow_cls.id} with {args.redact(json.dumps(codec.dump(inputs)))}")
+        emit(f"would start {flow_cls.id} with {json.dumps(codec.dump(inputs))}")
         return 0
     root = journal.flow_root()
     try:
@@ -179,7 +174,7 @@ def _answer(run: Run, args: argparse.Namespace, raw: Any, text: bool) -> int:
     answered = engine.answer(run, args.path, raw, LiveEffects(), text=text,
                              dry_run=args.dry_run)
     if answered.status == "dry-run":
-        emit(f"would record {args.path}: {run.redact(answered.detail)}")
+        emit(f"would record {args.path}: {answered.detail}")
         return 0
     if answered.status == "rejected" and args.dry_run:
         emit(answered.detail)
@@ -234,7 +229,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--skill", type=lambda text: Path(text).resolve(),
                         help="skill root (default: the skill of the run, or for a command "
                              "without a run, the skill that holds this runner)")
-    parser.set_defaults(redact=str)
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
 
     def add(name: str, handler: Any, text: str, run: bool = False) -> argparse.ArgumentParser:
@@ -275,17 +269,17 @@ def main(argv: Sequence[str]) -> int:
     try:
         return args.handler(args)
     except (RunError, UsageError) as error:
-        return problem(str(error), error.fix, args.redact)
+        return problem(str(error), error.fix)
     except (loader.FlowNotFound, DocError) as error:
-        return problem(str(error), "check the flow id and the files in the skill", args.redact)
+        return problem(str(error), "check the flow id and the files in the skill")
     except KeyboardInterrupt:
         problem("flow was interrupted; the run is still open",
                 "run `flow next` to go on with the run")
         return EXIT_INTERRUPTED
     except ReplayDiverged as error:
         return problem(f"replay diverged: {error}",
-                       "start a new run with `flow start`; this run cannot continue", args.redact)
+                       "start a new run with `flow start`; this run cannot continue")
     except Exception as error:   # the CLI boundary: an internal error must exit 2, not 1
-        print(args.redact(traceback.format_exc()), file=sys.stderr, end="")
+        print(traceback.format_exc(), file=sys.stderr, end="")
         return problem(f"flow stopped on an internal error: {type(error).__name__}: {error}",
-                       "report this error with the traceback above", args.redact)
+                       "report this error with the traceback above")

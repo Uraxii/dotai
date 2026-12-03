@@ -121,11 +121,6 @@ class Tool:
 
 
 @dataclass(frozen=True)
-class Secret:
-    name: str                  # environment variable; its value is redacted everywhere
-
-
-@dataclass(frozen=True)
 class Retry:
     """`retries` = extra attempts after the first. `until(value)` false means
     try again; `until=None` means "until the attempt raises no retryable
@@ -378,7 +373,6 @@ class Flow:
     output: ClassVar[Any]
     limits: ClassVar[Limits] = Limits()
     requires: ClassVar[Sequence[Tool]] = ()
-    secrets: ClassVar[Sequence[Secret]] = ()
     workdir: ClassVar[str | None] = None
     writes: ClassVar[Sequence[str]] = ()
 

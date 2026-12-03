@@ -1,6 +1,4 @@
-import os
 import unittest
-from unittest import mock
 
 import support
 from flow import engine, loader, testing
@@ -491,20 +489,6 @@ class Failures(unittest.TestCase):
         self.assertEqual(ended.outcome, Done({"text": "2026-01-01T01:00:04+01:00"}))
         skill.effects = SealedEffects()
         self.assertEqual(skill.replay(rerun=True).outcome, ended.outcome)
-
-    def test_secret_values_are_redacted_in_the_run_directory_and_the_output(self):
-        body = ('token = self.run("fetch", self.fetch).token\n            '
-                "return self.done(Out(text=token + i.token))")
-        skill = support.Skill(self, plain_flow(body, 'secrets = [Secret("FLOW_TEST_KEY")]'))
-        with mock.patch.dict(os.environ, {"FLOW_TEST_KEY": "s3cr3t-value"}):
-            ended = skill.start({"token": "s3cr3t-value"}, {"fetch": [
-                FakeExec(0, {"token": "s3cr3t-value"}, stderr="using s3cr3t-value")]})
-        self.assertEqual(ended.outcome,
-                         Done({"text": "[redacted:FLOW_TEST_KEY][redacted:FLOW_TEST_KEY]"}))
-        stored = "".join(f.read_text() for f in skill.run.dir.rglob("*") if f.is_file())
-        self.assertIn("[redacted:FLOW_TEST_KEY]", stored)
-        self.assertNotIn("s3cr3t-value", stored)
-
 
 class FlowTestCommand(unittest.TestCase):
     CASES = support.FIXTURE / "flows" / "tests" / "critical-vulns"
