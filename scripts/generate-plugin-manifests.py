@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -661,24 +662,30 @@ def readme_with_plugin_table(root: Path) -> str:
 
 
 PSTACK_SKILLS = Path("plugins/pstack/skills")
-NEXT_SECTION = "\n\n## "
+# The newlines before the next `## ` heading, or before the end of the file.
+NEXT_SECTION = re.compile(r"\n*(?=^## )|\n*\Z", re.MULTILINE)
 MODELS_SOURCE = (
     "stamped from `plugins/pstack/models.json` "
     "(edit there, rerun `python3 scripts/generate-plugin-manifests.py`)"
 )
 
 
-def restamp(text: str, start: str, end: str, body: str, label: object) -> str:
+def restamp(
+    text: str, start: str, end: str | re.Pattern[str], body: str, label: object
+) -> str:
     """Replace what lies between `start` and the first `end` after it.
 
-    An `end` of NEXT_SECTION also matches the end of the file, keeping its
-    trailing newlines, so the stamped section may be the last one.
+    An `end` of NEXT_SECTION matches at the next `## ` heading, with or
+    without a blank line before it, or at the end of the file, keeping the
+    newlines before either, so the stamped section may be the last one.
     """
     before, found_start, rest = text.partition(start)
-    _, found_end, after = rest.partition(end)
-    if found_start and not found_end and end == NEXT_SECTION:
-        after = rest[len(rest.rstrip("\n")):]
-    elif not found_start or not found_end:
+    if isinstance(end, re.Pattern):
+        match = end.search(rest)
+        found_end, after = match.group(), rest[match.end():]
+    else:
+        _, found_end, after = rest.partition(end)
+    if not found_start or (not found_end and isinstance(end, str)):
         raise SystemExit(f"{label} needs a block from {start!r} to {end!r}")
     return f"{before}{start}{body}{found_end}{after}"
 
