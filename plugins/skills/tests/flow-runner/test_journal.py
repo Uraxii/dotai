@@ -24,19 +24,6 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(again.get("a").outcome, Ok({"n": 1}))
         self.assertEqual(again.get("b").outcome, Err("Fixable", 1, "exit 1", {"exit_code": 1}))
 
-    def test_second_entry_for_a_path_is_refused(self):
-        log = Journal(self.file)
-        add(log, "a")
-        with self.assertRaises(RunError) as caught:
-            add(log, "a")
-        self.assertEqual(str(caught.exception), "journal already has an entry for a")
-
-    def test_corrupt_middle_line_fails_closed(self):
-        self.file.write_text("not json\n")
-        with self.assertRaises(RunError) as caught:
-            Journal.load(self.file)
-        self.assertIn("line 1 is not a journal record", str(caught.exception))
-
     def test_rejects_are_counted_per_path(self):
         log = Journal(self.file)
         self.assertEqual(log.reject(StepPath("a"), "bad"), 1)

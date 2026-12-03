@@ -225,7 +225,7 @@ TRIAGE = '''
         inputs = In
         output = Out
         pick = Decide("Which team owns {ticket}?", {"api": "the API team", "web": "the web team"},
-                      facts=["labels"], cite=True)
+                      facts=["labels"])
         confirm = Ask("Send {ticket} to {team}?", {"yes": "send it", "no": "stop"})
         apply = Do(Doc("playbooks/p.md").section("Work"))
 
@@ -253,16 +253,13 @@ class OtherStepKinds(CliCase):
             "Options:\n"
             "  api: the API team\n"
             "  web: the web team\n"
-            "Cite: list the fact IDs that you used\n"
-            "Answer with: flow done pick --json "
-            """'{"option": "<label>", "cite": ["<fact id>"]}'\n""")))
+            "Answer with: flow done pick option=<label>\n")))
 
-        code, out, _ = self.flow("done", "pick", "--json", '{"option": "api", "cite": ["mood"]}')
+        code, out, _ = self.flow("done", "pick", "option=mars")
         self.assertEqual(code, 1)
-        self.assertIn(
-            '  FAIL  cite: expected a list with one or more of labels, got ["mood"]\n', out)
+        self.assertIn("  FAIL  option: expected one of api, web, got \"mars\"\n", out)
 
-        code, out, _ = self.flow("done", "pick", "--json", '{"option": "api", "cite": ["labels"]}')
+        code, out, _ = self.flow("done", "pick", "option=api")
         self.assertEqual((code, out), (0, (
             "ASK confirm (triage)\n"
             "Inputs: ticket=T-1, team=api\n"
@@ -285,8 +282,7 @@ class OtherStepKinds(CliCase):
         self.assertEqual(self.flow("done", "apply")[:2],
                          (0, 'DONE triage\n{"route": "api", "approved": "yes"}\n'))
         entries = [r for r in self.journal_lines() if r["t"] == "entry"]
-        self.assertEqual([(e["basis"], e.get("meta", {}).get("cite")) for e in entries],
-                         [("agent", ["labels"]), ("human", None), ("agent", None), ("rule", None)])
+        self.assertEqual([e["basis"] for e in entries], ["agent", "human", "agent", "rule"])
 
 
 if __name__ == "__main__":

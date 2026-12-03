@@ -11,7 +11,6 @@ and every replay see the same value.
 from __future__ import annotations
 
 import json
-import os
 import secrets
 import traceback
 from collections.abc import Callable, Mapping, Sequence
@@ -26,8 +25,7 @@ from .effects import Effects, RawExec
 from .journal import (DONE, FAILED, Entry, Err, Header, Ok, Run, StepPath,
                       create_run, step_name)
 from .model import (BY_EXIT, STEP_ERRORS, Asked, Command, Exit, Failure, Fatal, Flow,
-                    FlowFailed, InvalidAnswer, Rejected, Result, Retry, Scope, StepFailed,
-                    Timeout)
+                    FlowFailed, InvalidAnswer, Result, Retry, Scope, StepFailed, Transient)
 
 T = TypeVar("T")
 TRACEBACK_TAIL_LINES = 6
@@ -178,10 +176,7 @@ class Runtime:
 
     def _exec(self, path: StepPath, spec: Command, args: Mapping[str, Any]) -> Any:
         argv = [codec.fill(item, args) for item in spec.argv]
-        env = None if spec.env is None else {
-            **os.environ, **{k: codec.fill(v, args) for k, v in spec.env.items()}}
-        raw = self.effects.exec(path, argv, timeout=spec.timeout, env=env,
-                                cwd=self.run.skill_root / (spec.cwd or ""))
+        raw = self.effects.exec(path, argv, timeout=spec.timeout, cwd=self.run.skill_root)
         return self._judge(path, spec, raw)
 
     def _judge(self, path: StepPath, spec: Command, raw: RawExec) -> Any:
@@ -198,7 +193,7 @@ class Runtime:
                   else f"exit {raw.exit_code} ({label})")
         self.effects.say(f"run {path} ... {reason if kind else 'exit 0'} ({raw.duration:.1f}s)")
         if raw.timed_out:
-            raise Timeout(path, Exit.TRANSIENT, result, reason)
+            raise Transient(path, Exit.TRANSIENT, result, reason)
         if kind is not Exit.OK and (spec.check or not known):
             raise BY_EXIT[kind](path, kind, result, reason)
         if spec.value_type is Result:
@@ -380,12 +375,7 @@ def answer(run: Run, name: str, raw: Any, effects: Effects, *, text: bool = Fals
         accepted = spec.accept(raw, target.args, text=text)
     except CodecError as error:
         return _refuse(run, target, error, effects)
-    except Rejected as error:
-        outcome: Ok | Err = Err("Rejected", error.kind, error.reason)
-        meta: Mapping[str, Any] = {}
-    else:
-        outcome, meta = Ok(accepted.value), accepted.meta
-    run.journal.append(path, spec.kind, spec.basis, outcome, meta)
+    run.journal.append(path, spec.kind, spec.basis, Ok(accepted.value), accepted.meta)
     return Answered(replay(run, effects), "recorded")
 
 

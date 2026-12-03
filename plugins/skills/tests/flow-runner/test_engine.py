@@ -102,15 +102,13 @@ class CriticalVulns(unittest.TestCase):
                          "(name: expected str, got 7)")
         self.assertEqual(skill.paths(), ["map-repo/attempt-1/find-app", "$failed"])
 
-    def test_a_tool_outside_use_is_rejected_and_the_scope_asks_again(self):
+    def test_a_tool_outside_use_is_an_invalid_answer(self):
         skill = self.start({})
-        after = skill.answer("find-app", RIGHT | {"source_tool": "WebFetch"}).replay
-        pending = after.outcome.pending[0]
-        self.assertEqual(pending.path, "map-repo/attempt-2/find-app")
-        self.assertEqual(str(pending.prior_failure),
-                         "map-repo/attempt-1/find-app: the answer came from WebFetch; "
-                         f"this step allows only {TOOL}")
-        self.assertEqual(skill.records()[0]["err"]["type"], "Rejected")
+        refused = skill.answer("find-app", RIGHT | {"source_tool": "WebFetch"})
+        self.assertEqual(refused.status, "rejected")
+        self.assertEqual(refused.detail.splitlines()[0],
+                         f'FAIL  source_tool: expected one of {TOOL}, got "WebFetch"')
+        self.assertEqual(skill.paths(), [])
 
     def test_done_for_an_unknown_step_is_a_usage_error(self):
         skill = self.start({})
@@ -221,7 +219,7 @@ class ExitCodes(unittest.TestCase):
     def test_timeout_is_transient(self):
         skill, ended = self.run_build([FakeExec(timed_out=True)])
         self.assertEqual(ended.outcome.failure.reason, "deploy/build: timed out after 60s")
-        self.assertEqual(ended.outcome.failure.record["error"], "Timeout")
+        self.assertEqual(ended.outcome.failure.record["error"], "Transient")
 
     def test_until_false_tries_again(self):
         retry = "retry=Retry(until=lambda r: r.json['ready'], retries=3),"

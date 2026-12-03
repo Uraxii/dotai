@@ -238,14 +238,9 @@ def describe(tp: Any) -> str:
     return "path" if tp is Path else tp.__name__
 
 
-def placeholders(text: str) -> list[str]:
-    """Names in `{name}` form. Only a bare identifier counts, so JSON and code
-    samples inside markdown stay literal."""
-    return _PLACEHOLDER.findall(text)
-
-
 def fill(text: str, values: Mapping[str, Any], *, strict: bool = True) -> str:
-    """Replace each placeholder with str(value). A missing name raises
+    """Replace each `{name}` with str(value). Only a bare identifier counts,
+    so JSON and code samples inside markdown stay literal. A missing name raises
     KeyError; `strict=False` leaves it as written (markdown text)."""
     def value(match: re.Match[str]) -> str:
         name = match.group(1)

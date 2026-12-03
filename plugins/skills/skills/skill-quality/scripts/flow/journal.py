@@ -72,7 +72,7 @@ class Entry:
     kind: str                 # run collect do decide ask done failed
     basis: Basis
     outcome: Ok | Err
-    meta: Mapping[str, Any] = field(default_factory=dict)   # source_tool, cite, failure
+    meta: Mapping[str, Any] = field(default_factory=dict)   # source_tool, failure
 
 
 def _entry_from(record: Mapping[str, Any]) -> Entry:
@@ -96,20 +96,14 @@ class Journal:
         journal = cls(file)
         if not file.exists():
             return journal
-        for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), start=1):
-            try:
-                journal._index(json.loads(line))
-            except (ValueError, KeyError, TypeError) as error:
-                raise RunError(f"{file}: line {number} is not a journal record ({error})",
-                               "start a new run with `flow start`") from None
+        for line in file.read_text(encoding="utf-8").splitlines():
+            journal._index(json.loads(line))
         return journal
 
     def _index(self, record: Mapping[str, Any]) -> None:
         path = StepPath(record["path"])
         if record["t"] == "reject":
             self.rejects.setdefault(path, []).append(record["reason"])
-        elif path in self.entries:
-            raise ValueError(f"two entries for {path}")
         else:
             self.entries[path] = _entry_from(record)
 
@@ -124,9 +118,6 @@ class Journal:
 
     def append(self, path: StepPath, kind: str, basis: Basis, outcome: Ok | Err,
                meta: Mapping[str, Any] | None = None) -> Entry:
-        """Refuses a path that already has an entry."""
-        if path in self.entries:
-            raise RunError(f"journal already has an entry for {path}", "run `flow next`")
         record: dict[str, Any] = {
             "t": "entry", "path": path, "kind": kind, "basis": basis}
         if isinstance(outcome, Ok):
@@ -183,11 +174,7 @@ def _read_header(root: Path) -> tuple[Path, Header]:
     state = run_dir / "state.json"
     if not state.exists():
         raise RunError(f"no run {run_id} in {root}", "start one with `flow start <flow-id>`")
-    try:
-        return run_dir, codec.parse(Header, json.loads(state.read_text(encoding="utf-8")))
-    except ValueError as error:
-        raise RunError(f"{state}: not a run header ({error})",
-                       "start a new run with `flow start`") from None
+    return run_dir, codec.parse(Header, json.loads(state.read_text(encoding="utf-8")))
 
 
 def open_run(skill_root: Path, root: Path) -> Run:

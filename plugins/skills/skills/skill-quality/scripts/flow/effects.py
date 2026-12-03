@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -27,18 +27,18 @@ class RawExec:
 
 class Effects(Protocol):
     def exec(self, path: StepPath, argv: Sequence[str], *, timeout: float,
-             env: Mapping[str, str] | None, cwd: Path) -> RawExec: ...
+             cwd: Path) -> RawExec: ...
     def say(self, line: str) -> None: ...   # one progress line
 
 
 class LiveEffects:
     def exec(self, path: StepPath, argv: Sequence[str], *, timeout: float,
-             env: Mapping[str, str] | None, cwd: Path) -> RawExec:
+             cwd: Path) -> RawExec:
         """Run argv as a list, never through a shell."""
         started = time.monotonic()
         try:
             done = subprocess.run(list(argv), capture_output=True, text=True, timeout=timeout,
-                                  env=env, cwd=cwd, stdin=subprocess.DEVNULL, check=False)
+                                  cwd=cwd, stdin=subprocess.DEVNULL, check=False)
         except subprocess.TimeoutExpired as late:
             return RawExec(Exit.TRANSIENT, _text(late.stdout), _text(late.stderr),
                            time.monotonic() - started, timed_out=True)

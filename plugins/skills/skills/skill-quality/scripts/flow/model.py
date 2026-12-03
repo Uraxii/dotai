@@ -73,13 +73,11 @@ class StepFailed(FlowError):
 class Transient(StepFailed): ...
 class Fixable(StepFailed): ...
 class Fatal(StepFailed): ...
-class Timeout(StepFailed): ...          # kind TRANSIENT
-class Rejected(StepFailed): ...         # a Collect answer named a tool outside `use`
 class InvalidAnswer(StepFailed): ...    # second invalid answer; a Retry does not retry it
 
 
 STEP_ERRORS: dict[str, type[StepFailed]] = {cls.__name__: cls for cls in (
-    StepFailed, Transient, Fixable, Fatal, Timeout, Rejected, InvalidAnswer)}
+    StepFailed, Transient, Fixable, Fatal, InvalidAnswer)}
 BY_EXIT: dict[Exit, type[StepFailed]] = {
     Exit.FIXABLE: Fixable, Exit.FATAL: Fatal, Exit.TRANSIENT: Transient}
 
@@ -114,8 +112,6 @@ class Command:
     With `check=False` a non-zero exit returns a Result and `returns` is not used."""
     argv: Sequence[str]
     timeout: float = 60
-    env: Mapping[str, str] | None = None
-    cwd: str | None = None           # relative to the skill root; default: the skill root
     check: bool = True
     returns: Any = None              # parse stdout JSON into this type
 
@@ -128,7 +124,7 @@ class Command:
 class Accepted:
     """A validated answer, ready for the journal."""
     value: JsonValue
-    meta: Mapping[str, JsonValue] = field(default_factory=dict)   # source_tool, cite
+    meta: Mapping[str, JsonValue] = field(default_factory=dict)   # source_tool
 
 
 def _section_lines(label: str, doc: Doc, args: Mapping[str, Any], skill_root: Path) -> list[str]:
@@ -190,8 +186,6 @@ class Collect(Asked):
     doc: Doc
     use: Sequence[str]               # tool names; the answer's source_tool must be one
     returns: Any
-    args: Mapping[str, str] | None = None     # suggested tool arguments, {name} filled
-    forbid: Sequence[str] = ()
     title = "COLLECT"
     basis = "agent"
 
@@ -202,31 +196,21 @@ class Collect(Asked):
     def card_lines(self, args: Mapping[str, Any], skill_root: Path) -> list[str]:
         lines = _section_lines("From", self.doc, args, skill_root)
         lines.append(f"Use: {', '.join(self.use)}")
-        if self.args:
-            filled = (f"{k}={codec.fill(v, args)}" for k, v in self.args.items())
-            lines.append(f"Suggested arguments: {', '.join(filled)}")
-        if self.forbid:
-            lines.append(f"Do not use: {', '.join(self.forbid)}")
         shape = codec.describe(self.returns)
         inner = f"value: {shape}" if self._wrapped else shape[1:-1]
         return [*lines, f"Return: {{{inner}, source_tool: one of Use}}"]
 
     def accept(self, raw: JsonValue, args: Mapping[str, Any], *, text: bool = False) -> Accepted:
-        if not isinstance(raw, dict) or not isinstance(raw.get("source_tool"), str):
-            raise CodecError("source_tool", f"one of {', '.join(self.use)}",
-                             raw.get("source_tool") if isinstance(raw, dict) else raw)
+        tool = raw.get("source_tool") if isinstance(raw, dict) else raw
+        if tool not in self.use:
+            raise CodecError("source_tool", f"one of {', '.join(self.use)}", tool)
         rest = {k: v for k, v in raw.items() if k != "source_tool"}
         if self._wrapped:
             if set(rest) != {"value"}:
                 raise CodecError("", "an object with the keys value and source_tool", raw)
             rest = rest["value"]
-        value = codec.dump(codec.parse(self.returns, rest, text=text))
-        tool = raw["source_tool"]
-        if tool not in self.use:
-            raise Rejected("", Exit.FIXABLE, None,
-                           f"the answer came from {tool}; this step allows only "
-                           f"{', '.join(self.use)}")
-        return Accepted(value, {"source_tool": tool})
+        return Accepted(codec.dump(codec.parse(self.returns, rest, text=text)),
+                        {"source_tool": tool})
 
     def answer_hint(self) -> str:
         return "--json '<object>'"
@@ -249,8 +233,7 @@ def _label(raw: JsonValue, key: str, options: Mapping[str, str] | None) -> str:
 class Decide(Asked):
     question: str
     options: Mapping[str, str]       # {label: meaning}; the step returns the label
-    facts: Sequence[str] = ()        # names of call arguments; the name is the fact ID
-    cite: bool = False               # the answer must list fact IDs that exist
+    facts: Sequence[str] = ()        # names of call arguments shown on the card
     returns = str
     title = "DECIDE"
     basis = "agent"
@@ -260,22 +243,12 @@ class Decide(Asked):
         if self.facts:
             lines.append("Facts:")
             lines += [f"  {name}: {codec.canonical(args[name])}" for name in self.facts]
-        lines += _option_lines(self.options)
-        return [*lines, "Cite: list the fact IDs that you used"] if self.cite else lines
+        return lines + _option_lines(self.options)
 
     def accept(self, raw: JsonValue, args: Mapping[str, Any], *, text: bool = False) -> Accepted:
-        label = _label(raw, "option", self.options)
-        if not self.cite:
-            return Accepted(label)
-        cited = raw.get("cite") if isinstance(raw, dict) else None
-        ok = isinstance(cited, list) and cited and all(c in self.facts for c in cited)
-        if not ok:
-            raise CodecError("cite", f"a list with one or more of {', '.join(self.facts)}", cited)
-        return Accepted(label, {"cite": cited})
+        return Accepted(_label(raw, "option", self.options))
 
     def answer_hint(self) -> str:
-        if self.cite:
-            return """--json '{"option": "<label>", "cite": ["<fact id>"]}'"""
         return "option=<label>"
 
 
@@ -316,7 +289,6 @@ def step(fn: Callable[..., T] | None = None, *, id: str | None = None,
         @functools.wraps(method)
         def scoped(self: Flow, *args: Any, **kwargs: Any) -> T:
             return self._rt.scope(scope, lambda: method(self, *args, **kwargs))
-        scoped.__flow_scope__ = scope   # type: ignore[attr-defined]
         return scoped
     return wrap(fn) if fn is not None else wrap
 

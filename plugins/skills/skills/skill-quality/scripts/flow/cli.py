@@ -142,7 +142,7 @@ def build_parser() -> argparse.ArgumentParser:
         return sub
 
     start = add("start", cmd_start, "start a run of a flow and print its first card")
-    start.add_argument("flow", help="flow id, or a path to a flow file")
+    start.add_argument("flow", help="flow id")
     start.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
                        help="one input field; repeat for each field")
     start.add_argument("--json", metavar="OBJECT", help="all inputs as one JSON object")

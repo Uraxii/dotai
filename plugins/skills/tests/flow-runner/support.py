@@ -36,7 +36,7 @@ class FakeEffects:
         self.ran: list[list[str]] = []
         self.said: list[str] = []
 
-    def exec(self, path, argv, *, timeout, env, cwd) -> RawExec:
+    def exec(self, path, argv, *, timeout, cwd) -> RawExec:
         queue = self.queues.get(step_name(path))
         if not queue:
             raise LookupError(f"no fake command result is left for {path}")

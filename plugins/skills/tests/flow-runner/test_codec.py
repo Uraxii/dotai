@@ -107,9 +107,8 @@ class TextTest(unittest.TestCase):
         self.assertEqual(codec.describe(None), "nothing")
         self.assertEqual(codec.describe(list[int]), "list of int")
 
-    def test_placeholders_ignore_json_braces(self):
+    def test_fill_ignores_json_braces(self):
         text = 'run {app_id} with {"key": 1} and {repo}'
-        self.assertEqual(codec.placeholders(text), ["app_id", "repo"])
         self.assertEqual(codec.fill(text, {"app_id": "a1", "repo": "r"}),
                          'run a1 with {"key": 1} and r')
 
