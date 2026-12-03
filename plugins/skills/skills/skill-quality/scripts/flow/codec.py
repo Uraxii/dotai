@@ -264,7 +264,8 @@ def redactor(secrets: Mapping[str, str]) -> typing.Callable[[str], str]:
     one pass, so a marker is never redacted again. A value is also found in
     its two JSON-escaped forms, because command output often holds JSON text.
     The filter is for one string value or for output text. It must not run
-    over a whole JSON document: use `redacted` for that."""
+    over a whole JSON document: use `redacted` for that. Run it where a value
+    enters the run, before any cut, so no cut can split a secret."""
     names: dict[str, str] = {}
     for name, value in secrets.items():
         if value:
@@ -279,12 +280,13 @@ def redactor(secrets: Mapping[str, str]) -> typing.Callable[[str], str]:
 
 
 def redacted(value: JsonValue, clean: typing.Callable[[str], str]) -> JsonValue:
-    """A copy of a JSON value with `clean` applied to each string value. Keys
-    stay as they are, so a record keeps its shape whatever the secret is."""
+    """A copy of a payload JSON value with `clean` applied to each string and
+    each key. Only for values that enter a run, never for a journal record:
+    its ids must stay whole."""
     if isinstance(value, str):
         return clean(value)
     if isinstance(value, dict):
-        return {key: redacted(item, clean) for key, item in value.items()}
+        return {clean(key): redacted(item, clean) for key, item in value.items()}
     if isinstance(value, list):
         return [redacted(item, clean) for item in value]
     return value

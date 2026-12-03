@@ -2,9 +2,11 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -81,6 +83,21 @@ class CliCase(unittest.TestCase):
 
     def run_dir(self) -> Path:
         return next(self.cwd.glob(".flow/runs/*"))
+
+    def hold(self, run_dir: Path) -> None:
+        """Another process holds the lock of the run until the test ends."""
+        holder = subprocess.Popen(
+            [sys.executable, "-c",
+             "import sys, time; sys.path.insert(0, sys.argv[1])\n"
+             "from pathlib import Path\nfrom flow import journal\n"
+             "with journal.locked(Path(sys.argv[2])):\n"
+             "    print('held', flush=True); time.sleep(60)",
+             str(support.SCRIPTS), str(run_dir)],
+            stdout=subprocess.PIPE, text=True)
+        self.addCleanup(holder.stdout.close)
+        self.addCleanup(holder.wait)
+        self.addCleanup(holder.kill)
+        self.assertEqual(holder.stdout.readline(), "held\n")
 
     def journal_lines(self) -> list[dict]:
         files = list(self.cwd.glob(".flow/runs/*/journal.jsonl"))
@@ -354,6 +371,15 @@ class SkillRoot(CliCase):
         self.assertEqual(self.flow("done", "find-app", "--json", json.dumps(RIGHT_APP))[0], 2)
         self.assertNotIn("warning", self.start()[2])
 
+    def test_start_warns_about_a_run_that_another_command_holds(self):
+        self.start()
+        busy = self.run_dir().name
+        self.hold(self.run_dir())
+        code, out, err = self.start()
+        self.assertEqual((code, out), (0, FIRST_CARD))
+        self.assertIn(f"# warning: another flow command still works on run {busy}; "
+                      f"`flow next --run {busy}` goes back to it\n", err)
+
 
 class RunIds(CliCase):
     def test_a_run_id_that_leaves_the_runs_directory_is_refused(self):
@@ -378,18 +404,7 @@ class JournalReaders(CliCase):
 
     def test_a_reader_is_refused_while_a_writer_holds_the_run_and_cuts_nothing(self):
         file = self.torn_journal()
-        holder = subprocess.Popen(
-            [sys.executable, "-c",
-             "import sys, time; sys.path.insert(0, sys.argv[1])\n"
-             "from pathlib import Path\nfrom flow import journal\n"
-             "with journal.locked(Path(sys.argv[2])):\n"
-             "    print('held', flush=True); time.sleep(60)",
-             str(support.SCRIPTS), str(file.parent)],
-            stdout=subprocess.PIPE, text=True)
-        self.addCleanup(holder.stdout.close)
-        self.addCleanup(holder.wait)
-        self.addCleanup(holder.kill)
-        self.assertEqual(holder.stdout.readline(), "held\n")
+        self.hold(file.parent)
         for command in ("vars", "next"):
             with self.subTest(command):
                 code, out, err = self.flow(command)
@@ -429,28 +444,51 @@ PROBE = """
         output = Out
         secrets = [Secret("FLOW_TEST_KEY")]
         show = Command(["python3", "scripts/show.py", "{name}"], check=False)
+        typed = Command(["python3", "scripts/show.py", "{name}"], returns=str)
+        work = Do(Doc("playbooks/p.md").section("Work"), returns=int)
 
         def main(self, i: In) -> Out:
-            self.run("show", self.show, name=i.name)
+            if i.name == "ask":
+                self.do("work", self.work, repo="r")
+            elif i.name == "big-value":
+                self.run("typed", self.typed, name=i.name)
+            else:
+                self.run("show", self.show, name=i.name)
             return self.done(Out())
 """
 SHOW_SCRIPT = """\
-import json, os, sys
+import json, os, sys, time
 if sys.argv[1] == "secret":
     print(json.dumps({"token": os.environ["FLOW_TEST_KEY"]}, ensure_ascii=False))
-if sys.argv[1] == "big":
+if sys.argv[1] in ("big", "big-value"):
     print(json.dumps("x" * 2_000_000))
+if sys.argv[1] == "straddle":
+    print("a" * 100 + os.environ["FLOW_TEST_KEY"] + "b" * 3980)
+if sys.argv[1] == "key":
+    print(json.dumps({os.environ["FLOW_TEST_KEY"]: 1}))
+if sys.argv[1] == "wait" and not os.path.exists("started"):
+    open("started", "w").close()
+    time.sleep(60)
 """
 REDACTED = "[redacted:FLOW_TEST_KEY]"
+LONG_SECRET = "tok-0123456789abcdefghijABCDEFGHIJ-40chr"
 
 
 class SecretsAndBounds(CliCase):
     def setUp(self):
         super().setUp()
-        skill = support.Skill(self, PROBE)
+        self.use(PROBE)
+
+    def use(self, source: str) -> None:
+        skill = support.Skill(self, source)
         (skill.root / "scripts").mkdir()
         (skill.root / "scripts" / "show.py").write_text(SHOW_SCRIPT)
         self.skill = skill.root
+
+    def kept(self) -> str:
+        """Every file of the run, and what `vars` and `step` print."""
+        stored = "".join(f.read_text() for f in self.run_dir().rglob("*") if f.is_file())
+        return stored + self.flow("vars")[1] + self.flow("step", "show")[1]
 
     def result(self) -> dict:
         return next(r for r in self.journal_lines() if r.get("path") == "show"
@@ -505,6 +543,73 @@ class SecretsAndBounds(CliCase):
         self.assertEqual((code, out), (2, ""))
         self.assertIn(f"RuntimeError: cannot use {REDACTED}\n", err)
         self.assertNotIn("s3cr3t-value", err)
+
+    def test_a_secret_that_the_output_cut_would_split_is_redacted_whole(self):
+        self.env["FLOW_TEST_KEY"] = LONG_SECRET
+        self.assertEqual(self.flow("start", "probe", "--set", "name=straddle")[0], 0)
+        self.assertEqual(self.result()["stdout_tail"],
+                         "... 104 chars cut\n" + "acted:FLOW_TEST_KEY]" + "b" * 3980)
+        self.assertNotIn(LONG_SECRET[-8:], self.kept())
+
+    def test_a_secret_that_the_cut_of_a_wrong_answer_would_split_is_redacted_whole(self):
+        self.env["FLOW_TEST_KEY"] = LONG_SECRET
+        self.flow("start", "probe", "--set", "name=ask")
+        code, out, err = self.flow("done", "work", "--json", json.dumps("a" * 180 + LONG_SECRET))
+        self.assertEqual(code, 1)
+        reject = next(r for r in self.journal_lines() if r["t"] == "reject")
+        self.assertEqual(reject["reason"], (
+            'FAIL  expected int, got "' + "a" * 180 + "[redacted:FLOW_TEST... 6 chars cut\n"
+            "      fix: answer again with a value of that shape"))
+        stored = "".join(f.read_text() for f in self.run_dir().rglob("*") if f.is_file())
+        self.assertNotIn(LONG_SECRET[:8], stored + out + err)
+
+    def test_a_secret_that_is_part_of_a_step_id_leaves_the_journal_ids_whole(self):
+        self.use(PROBE.replace('"show", self.show', '"deploy-production", self.show'))
+        self.env["FLOW_TEST_KEY"] = "production"
+        code, out, _ = self.flow("start", "probe", "--set", "name=secret")
+        self.assertEqual((code, out), (0, 'DONE probe\n{"text": ""}\n'))
+        entry = self.journal_lines()[1]
+        self.assertEqual((entry["path"], entry["kind"], entry["basis"]),
+                         ("deploy-production", "run", "rule"))
+        self.assertEqual(entry["ok"]["value"]["json"], {"token": REDACTED})
+        self.assertEqual(self.flow("step", "deploy-production")[1].splitlines()[0],
+                         "RUN deploy-production (probe)")
+
+    def test_a_typed_value_over_the_size_limit_fails_the_step_and_is_not_stored(self):
+        code, out, _ = self.flow("start", "probe", "--set", "name=big-value")
+        self.assertEqual(code, 2)
+        self.assertEqual(out.splitlines()[:2], [
+            "FAILED probe", "Reason: typed: stdout has 2000003 characters; a step value may "
+            "have 100000 at most"])
+        self.assertLess((self.run_dir() / "journal.jsonl").stat().st_size, 20_000)
+
+    def test_a_secret_that_is_a_key_in_json_output_is_redacted(self):
+        self.env["FLOW_TEST_KEY"] = LONG_SECRET
+        self.assertEqual(self.flow("start", "probe", "--set", "name=key")[0], 0)
+        self.assertEqual(self.result()["json"], {REDACTED: 1})
+        self.assertNotIn(LONG_SECRET, self.kept())
+        self.assertEqual(self.flow("next")[:2], (0, 'DONE probe\n{"text": ""}\n'))
+
+    def test_ctrl_c_prints_no_traceback_and_the_run_can_go_on(self):
+        named = ["--skill", str(self.skill), "start", "probe", "--set", "name=wait"]
+        running = subprocess.Popen([sys.executable, str(support.RUNNER), *named], cwd=self.cwd,
+                                   env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   text=True)
+        self.addCleanup(running.kill)
+        deadline = time.monotonic() + 30
+        while not (self.skill / "started").exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        running.send_signal(signal.SIGINT)
+        out, err = running.communicate(timeout=30)
+        self.assertEqual((running.returncode, out), (130, ""))
+        self.assertEqual(err.splitlines()[-2:], [
+            "FAIL  flow was interrupted; the run is still open",
+            "      fix: run `flow next` to go on with the run"])
+        self.assertNotIn("Traceback", err)
+        code, out, err = self.flow("next")
+        self.assertEqual((code, out), (0, 'DONE probe\n{"text": ""}\n'))
+        self.assertIn("# run again show: an earlier run stopped before its result was "
+                      "recorded\n", err)
 
 
 if __name__ == "__main__":

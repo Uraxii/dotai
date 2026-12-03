@@ -58,6 +58,15 @@ class RunError(Exception):
         self.fix = fix
 
 
+class RunBusy(RunError):
+    """Another flow command holds the lock of the run."""
+
+    def __init__(self, run_id: str):
+        super().__init__(f"another flow command holds the run {run_id}",
+                         "wait for it to end, then run this command again")
+        self.run_id = run_id
+
+
 @dataclass(frozen=True)
 class Header:
     run_id: str               # <flow-id>-<UTC yyyymmddThhmmssZ>-<4 hex>
@@ -109,9 +118,8 @@ class Journal:
     """Lookup by path is the hot access (once per core call per replay): a
     dict. Listing in order is dict order, because entries are only appended."""
 
-    def __init__(self, file: Path, redact: Redact = str):
+    def __init__(self, file: Path):
         self.file = file
-        self.redact = redact
         self.entries: dict[StepPath, Entry] = {}
         self.rejects: dict[StepPath, list[str]] = {}
         self.intents: set[StepPath] = set()
@@ -119,12 +127,12 @@ class Journal:
         self.repaired = False     # load cut a torn last line
 
     @classmethod
-    def load(cls, file: Path, redact: Redact = str, *, repair: bool = False) -> Journal:
+    def load(cls, file: Path, *, repair: bool = False) -> Journal:
         """Read every whole line. A torn last line (crash mid-write) is never
         read. `repair` also cuts it from the file, so that a later append
         starts on a new line. Only the holder of the exclusive lock may
         repair: without that lock, the torn line can be a write in progress."""
-        journal = cls(file, redact)
+        journal = cls(file)
         if not file.exists():
             return journal
         data = file.read_bytes()
@@ -153,10 +161,10 @@ class Journal:
         self.records += 1
 
     def _write(self, record: Mapping[str, Any]) -> None:
-        """One line, flushed and synced. Each string value is redacted before
-        the record becomes JSON text. The index is built from the stored
-        text, so memory never holds a value the file does not."""
-        line = json.dumps(codec.redacted(record, self.redact), separators=(",", ":"))
+        """One line, flushed and synced. Values come in redacted: the engine
+        redacts each one where it enters the run. The index is built from the
+        stored text, so memory never holds a value the file does not."""
+        line = json.dumps(record, separators=(",", ":"))
         self.file.parent.mkdir(parents=True, exist_ok=True)
         with self.file.open("a", encoding="utf-8") as out:
             out.write(line + "\n")
@@ -250,7 +258,7 @@ def create_run(header: Header, root: Path) -> Run:
     text = json.dumps(codec.dump(stored), indent=2)
     (run_dir / "state.json").write_text(text + "\n", encoding="utf-8")
     (root / "current").write_text(header.run_id + "\n", encoding="utf-8")
-    return Run(run_dir, stored, Journal(run_dir / "journal.jsonl", redact),
+    return Run(run_dir, stored, Journal(run_dir / "journal.jsonl"),
                Path(header.skill_root), redact)
 
 
@@ -292,16 +300,18 @@ def opened(run_id: str | None, skill_root: Path | None, root: Path, *,
                        "start a new run with `flow start`; the old run cannot continue")
     redact = secret_filter(header.secrets)
     with locked(run_dir, exclusive=write):
-        journal = Journal.load(run_dir / "journal.jsonl", redact, repair=write)
+        journal = Journal.load(run_dir / "journal.jsonl", repair=write)
         yield Run(run_dir, header, journal, home, redact)
 
 
 def waiting_run(root: Path) -> str | None:
     """The id of the current run when it has not ended. A run that cannot be
-    opened cannot continue, so it does not wait."""
+    opened cannot continue, so it does not wait. A busy run raises RunBusy."""
     try:
         with opened(None, None, root, write=False) as run:
             return None if run.journal.terminal else run.header.run_id
+    except RunBusy:
+        raise
     except RunError:
         return None
 
@@ -316,6 +326,5 @@ def locked(run_dir: Path, *, exclusive: bool = True) -> Iterator[None]:
         try:
             fcntl.flock(handle, mode | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise RunError(f"another flow command holds the run {run_dir.name}",
-                           "wait for it to end, then run this command again") from None
+            raise RunBusy(run_dir.name) from None
         yield
