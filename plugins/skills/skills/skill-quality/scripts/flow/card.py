@@ -1,6 +1,5 @@
 """Cards: the text an agent reads. Pure text from a Pending, a Visit or a
-final outcome. The CLI prints it on stdout. A stored value comes redacted; a
-value from the replay (arguments, a prior failure) is redacted here."""
+final outcome. The CLI prints it on stdout."""
 from __future__ import annotations
 
 import json
@@ -23,17 +22,6 @@ def _indent(text: str, limit: int = MAX_DETAIL_LINES) -> list[str]:
     return [f"  {line}".rstrip() for line in text.splitlines()[-limit:]]
 
 
-def _shown(args: Mapping[str, Any], run: Run) -> dict[str, Any]:
-    """The arguments as a card shows them. A value with a secret in it becomes
-    its JSON form with each secret redacted; other values stay as they are."""
-    shown = {}
-    for name, value in args.items():
-        dumped = codec.dump(value)
-        clean = codec.map_strings(dumped, run.redact)
-        shown[name] = value if clean == dumped else clean
-    return shown
-
-
 def _inputs(args: Mapping[str, Any]) -> list[str]:
     shown = (f"{name}={value if isinstance(value, str) else codec.canonical(value)}"
              for name, value in args.items())
@@ -50,8 +38,8 @@ def _position(run: Run, path: str) -> str:
 def _prior(failure: StepFailed, run: Run) -> list[str]:
     result = failure.result
     detail = (result.stderr_tail or result.stdout_tail) if result else ""
-    return [f"Previous attempt failed: {failure.step_path}: {run.redact(failure.reason)}",
-            *_indent(run.redact(detail))]
+    return [f"Previous attempt failed: {failure.step_path}: {failure.reason}",
+            *_indent(detail)]
 
 
 def step_card(pending: Pending, run: Run) -> str:
@@ -65,7 +53,7 @@ def step_card(pending: Pending, run: Run) -> str:
         <the spec's own lines>
         Answer with: flow done <path> <how>
     """
-    spec, name, args = pending.spec, pending.name, _shown(pending.args, run)
+    spec, name, args = pending.spec, pending.name, pending.args
     attempt = f", attempt {pending.attempt[0]} of {pending.attempt[1]}" if pending.attempt else ""
     lines = [f"{spec.title} {name} ({run.header.flow_id}, {_position(run, pending.path)}{attempt})"]
     if pending.path != name:
@@ -127,7 +115,7 @@ def vars_table(run: Run) -> str:
 
 def visit_card(visit: Visit, run: Run) -> str:
     """`flow step`: what one step was given and what it produced."""
-    spec, args = visit.spec, _shown(visit.args, run)
+    spec, args = visit.spec, visit.args
     title = spec.title if isinstance(spec, Asked) else visit.kind.upper()
     lines = [f"{title} {step_name(visit.path)} ({run.header.flow_id})", f"Path: {visit.path}",
              *_inputs(args)]

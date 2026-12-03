@@ -6,7 +6,7 @@ The whole runtime is two primitives over one journal:
 Both make the path, then look in the journal. A hit returns or raises the
 recorded outcome. A miss runs the effect and appends, or suspends.
 A value always reaches the flow through its journal entry, so the first run
-and every replay see the same value, with each secret restored (journal.py).
+and every replay see the same value.
 """
 from __future__ import annotations
 
@@ -241,7 +241,7 @@ class Runtime:
                 path, f"limit of {self.limits.max_minutes} minutes reached"))
 
     def _replayed(self, entry: Entry, returns: Any) -> Any:
-        outcome = self.run.restored(entry.outcome)
+        outcome = entry.outcome
         if isinstance(outcome, Err):
             raise _error_of(entry, outcome)
         return codec.parse(returns, outcome.value)
@@ -303,8 +303,6 @@ class Runtime:
             **os.environ, **{k: codec.fill(v, args) for k, v in spec.env.items()}}
         raw = self.effects.exec(path, argv, timeout=spec.timeout, env=env,
                                 cwd=self.run.skill_root / (spec.cwd or ""))
-        redact = self.run.redact     # before the cuts in _judge, so no cut splits a secret
-        raw = dataclasses.replace(raw, stdout=redact(raw.stdout), stderr=redact(raw.stderr))
         self._log(raw, argv, meta)
         return self._judge(path, spec, raw)
 
@@ -314,7 +312,7 @@ class Runtime:
         (self.run.dir / "logs").mkdir(exist_ok=True)
         text = (f"argv: {json.dumps(list(argv))}\n--- stdout\n{raw.stdout}\n"
                 f"--- stderr\n{raw.stderr}\n")
-        (self.run.dir / log).write_text(self.run.redact(text), encoding="utf-8")
+        (self.run.dir / log).write_text(text, encoding="utf-8")
         meta["log"] = str(log)
 
     def _judge(self, path: StepPath, spec: Command, raw: RawExec) -> Any:
@@ -440,7 +438,7 @@ class Runtime:
                 return
             now = self._now()
             self.journal.append(path, kind, "rule", "", now, now, outcome, meta)
-        elif ended.path != path or ended.outcome != self.journal.stored(outcome):
+        elif ended.path != path or ended.outcome != outcome:
             self._stop(ReplayDiverged("the flow ended in a different way than the journal holds"))
 
 
@@ -481,7 +479,7 @@ def start(flow_cls: type[Flow], flow_file: Path, inputs: Any, skill_root: Path, 
     run_id = f"{flow_cls.id}-{now:%Y%m%dT%H%M%SZ}-{secrets.token_hex(2)}"
     header = Header(run_id, flow_cls.id, str(flow_file.relative_to(skill_root)),
                     source_sha(skill_root), codec.dump(inputs), now.isoformat(),
-                    str(skill_root), [secret.name for secret in flow_cls.secrets])
+                    str(skill_root))
     return create_run(header, root)
 
 
@@ -492,12 +490,11 @@ def replay(run: Run, effects: Effects, *, rerun: bool = False, read_only: bool =
     ended = run.journal.terminal
     if ended is not None and not rerun and not read_only:
         return Replay(_outcome_of(ended), [])
-    inputs = run.restored_inputs()   # before main(): its RunError must not end the run
     flow_cls = loader.load_flow(run.skill_root / run.header.flow_file, run.skill_root)
     runtime = Runtime(run, effects, flow_cls, read_only)
     flow = flow_cls()
     flow._rt = runtime
-    outcome = _drive(flow, runtime, inputs)
+    outcome = _drive(flow, runtime, run.header.inputs)
     return Replay(outcome, runtime.trace, runtime.replayed, runtime.executed)
 
 
@@ -559,8 +556,7 @@ class Answered:
 def answer(run: Run, name: str, raw: Any, effects: Effects, *, text: bool = False,
            dry_run: bool = False) -> Answered:
     """`flow done`: the only way an agent or human value enters the journal.
-    A dry run replays read-only: it runs no command and appends nothing.
-    The checks see the real answer; a finding redacts it before the cut."""
+    A dry run replays read-only: it runs no command and appends nothing."""
     before = replay(run, effects, read_only=dry_run)
     pending = before.outcome.pending if isinstance(before.outcome, Suspended) else ()
     target = resolve(run, pending, name)
@@ -571,7 +567,7 @@ def answer(run: Run, name: str, raw: Any, effects: Effects, *, text: bool = Fals
         accepted = spec.accept(raw, target.args, text=text)
     except CodecError as error:
         if dry_run:
-            return Answered(before, "rejected", error.finding(run.redact))
+            return Answered(before, "rejected", error.finding())
         return _refuse(run, target, error, effects)
     except Rejected as error:
         outcome: Ok | Err = Err("Rejected", error.kind, error.reason)
@@ -590,10 +586,10 @@ def answer(run: Run, name: str, raw: Any, effects: Effects, *, text: bool = Fals
 def _refuse(run: Run, target: Pending, error: CodecError, effects: Effects) -> Answered:
     """First invalid answer: show the card again. Second: the step fails."""
     now = effects.now().isoformat()
-    finding = error.finding(run.redact)
+    finding = error.finding()
     if run.journal.reject(target.path, finding, now) < 2:
         return Answered(replay(run, effects), "rejected", finding)
-    spec, reason = target.spec, f"the answer was invalid twice ({error.message(run.redact)})"
+    spec, reason = target.spec, f"the answer was invalid twice ({error.message()})"
     run.journal.append(
         target.path, spec.kind, spec.basis, fingerprint(spec.kind, spec, target.args), now, now,
         Err("InvalidAnswer", Exit.FIXABLE, reason))

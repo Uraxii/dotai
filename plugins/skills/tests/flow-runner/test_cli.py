@@ -417,11 +417,6 @@ PROBE = """
     @dataclass(frozen=True)
     class In:
         name: str = "none"
-        token: str = ""
-
-        def __post_init__(self):
-            if self.token:
-                raise RuntimeError(f"cannot use {self.token}")
 
     @dataclass(frozen=True)
     class Out:
@@ -431,7 +426,6 @@ PROBE = """
         id = "probe"
         inputs = In
         output = Out
-        secrets = [Secret("FLOW_TEST_KEY")]
         show = Command(["python3", "scripts/show.py", "{name}"], check=False)
         typed = Command(["python3", "scripts/show.py", "{name}"], returns=str)
         work = Do(Doc("playbooks/p.md").section("Work"), returns=int)
@@ -455,21 +449,13 @@ SHOW_SCRIPT = """\
 import json, os, sys, time
 with open("argv.log", "a") as log:
     log.write(sys.argv[1] + "\\n")
-if sys.argv[1] == "secret":
-    print(json.dumps({"token": os.environ["FLOW_TEST_KEY"]}, ensure_ascii=False))
 if sys.argv[1] in ("big", "big-value"):
     print(json.dumps("x" * 2_000_000))
-if sys.argv[1] == "straddle":
-    print("a" * 100 + os.environ["FLOW_TEST_KEY"] + "b" * 3980)
 if sys.argv[1] == "wait" and not os.path.exists("started"):
     open("started", "w").close()
     time.sleep(60)
 """
-REDACTED = "[redacted:FLOW_TEST_KEY]"
-LONG_SECRET = "tok-0123456789abcdefghijABCDEFGHIJ-40chr"
-
-
-class SecretsAndBounds(CliCase):
+class Bounds(CliCase):
     def setUp(self):
         super().setUp()
         self.use(PROBE)
@@ -493,65 +479,6 @@ class SecretsAndBounds(CliCase):
         return next(r for r in self.journal_lines() if r.get("path") == "show"
                     and r["t"] == "entry")["ok"]["value"]
 
-    def test_a_secret_inside_json_output_is_redacted_in_every_stored_form(self):
-        secret = 'p"w\\é-secret'
-        self.env["FLOW_TEST_KEY"] = secret
-        code, out, _ = self.flow("start", "probe", "--set", "name=secret")
-        self.assertEqual((code, out), (0, 'DONE probe\n{"text": ""}\n'))
-        result = self.result()
-        self.assertEqual(result["json"], {"token": REDACTED})
-        self.assertEqual(result["stdout_tail"], '{"token": "%s"}' % REDACTED)
-        stored = "".join(f.read_text() for f in self.run_dir().rglob("*") if f.is_file())
-        shown = self.flow("vars")[1] + self.flow("step", "show")[1]
-        once = json.dumps(secret)[1:-1]
-        for form in (secret, once, json.dumps(once)[1:-1], "w\\\\\\\\"):
-            self.assertNotIn(form, stored + shown)
-
-    def test_a_start_input_with_a_secret_reaches_the_script_as_the_real_value(self):
-        self.env["FLOW_TEST_KEY"] = "s3cr3t-value"
-        code, out, _ = self.flow("start", "probe", "--set", "name=x-s3cr3t-value")
-        self.assertEqual((code, out), (0, 'DONE probe\n{"text": ""}\n'))
-        self.assertEqual(self.argv(), ["x-s3cr3t-value"])
-        self.assertNotIn("s3cr3t-value", self.kept())
-
-    def test_a_start_input_with_a_secret_reaches_the_script_on_a_replay(self):
-        self.env["FLOW_TEST_KEY"] = "s3cr3t-value"
-        self.assertEqual(self.flow("start", "probe", "--set", "name=late-s3cr3t-value")[0], 0)
-        code, out, _ = self.flow("done", "hold", "--json", "1")
-        self.assertEqual((code, out), (0, 'DONE probe\n{"text": ""}\n'))
-        self.assertEqual(self.argv(), ["late-s3cr3t-value"])
-        self.assertNotIn("s3cr3t-value", self.kept("late"))
-
-    def test_an_answer_with_a_secret_reaches_a_later_script_as_the_real_value(self):
-        self.env["FLOW_TEST_KEY"] = "s3cr3t-value"
-        self.flow("start", "probe", "--set", "name=answer")
-        code, out, _ = self.flow("done", "say", "--json", json.dumps("my-s3cr3t-value"))
-        self.assertEqual((code, out), (0, 'DONE probe\n{"text": ""}\n'))
-        self.assertEqual(self.argv(), ["my-s3cr3t-value"])
-        self.assertNotIn("s3cr3t-value", self.kept("echo"))
-
-    def test_a_one_letter_secret_gives_one_marker_per_place_and_the_script_the_input(self):
-        self.env["FLOW_TEST_KEY"] = "t"
-        self.flow("start", "probe", "--set", "name=late-t")
-        self.assertEqual(self.flow("done", "hold", "--json", "1")[0], 0)
-        self.assertEqual(self.argv(), ["late-t"])
-        stored = json.loads((self.run_dir() / "state.json").read_text())["inputs"]["name"]
-        self.assertEqual(stored, f"la{REDACTED}e-{REDACTED}")
-        self.assertIn(f"Inputs: name=la{REDACTED}e-{REDACTED}\n", self.flow("step", "late")[1])
-
-    def test_a_replay_that_needs_a_secret_that_is_not_set_names_it_and_records_nothing(self):
-        self.env["FLOW_TEST_KEY"] = "s3cr3t-value"
-        self.flow("start", "probe", "--set", "name=late-s3cr3t-value")
-        before = self.journal_lines()
-        del self.env["FLOW_TEST_KEY"]
-        self.assertEqual(self.flow("done", "hold", "--json", "1"), (2, "", (
-            "FAIL  the run holds a value of the secret FLOW_TEST_KEY, and FLOW_TEST_KEY is "
-            "not set\n"
-            "      fix: set FLOW_TEST_KEY to its value at `flow start`, then run the command "
-            "again\n")))
-        self.assertEqual(self.journal_lines(), before)
-        self.assertFalse((self.skill / "argv.log").exists())
-
     def test_a_huge_output_line_is_cut_in_the_journal(self):
         self.assertEqual(self.flow("start", "probe", "--set", "name=big")[0], 0)
         result = self.result()
@@ -572,44 +499,6 @@ class SecretsAndBounds(CliCase):
             "FAILED probe", "Reason: show: the value of {name} starts with `-`; the script "
             "would read it as an option"])
         self.assertEqual(list(self.run_dir().glob("logs/*")), [])
-
-    def test_the_traceback_of_an_internal_error_is_redacted(self):
-        self.env["FLOW_TEST_KEY"] = "s3cr3t-value"
-        code, out, err = self.flow("start", "probe", "--set", "token=s3cr3t-value")
-        self.assertEqual((code, out), (2, ""))
-        self.assertIn(f"RuntimeError: cannot use {REDACTED}\n", err)
-        self.assertNotIn("s3cr3t-value", err)
-
-    def test_a_secret_that_the_output_cut_would_split_is_redacted_whole(self):
-        self.env["FLOW_TEST_KEY"] = LONG_SECRET
-        self.assertEqual(self.flow("start", "probe", "--set", "name=straddle")[0], 0)
-        self.assertEqual(self.result()["stdout_tail"],
-                         "... 104 chars cut\n" + "acted:FLOW_TEST_KEY]" + "b" * 3980)
-        self.assertNotIn(LONG_SECRET[-8:], self.kept())
-
-    def test_a_secret_that_the_cut_of_a_wrong_answer_would_split_is_redacted_whole(self):
-        self.env["FLOW_TEST_KEY"] = LONG_SECRET
-        self.flow("start", "probe", "--set", "name=ask")
-        code, out, err = self.flow("done", "work", "--json", json.dumps("a" * 180 + LONG_SECRET))
-        self.assertEqual(code, 1)
-        reject = next(r for r in self.journal_lines() if r["t"] == "reject")
-        self.assertEqual(reject["reason"], (
-            'FAIL  expected int, got "' + "a" * 180 + "[redacted:FLOW_TEST... 6 chars cut\n"
-            "      fix: answer again with a value of that shape"))
-        stored = "".join(f.read_text() for f in self.run_dir().rglob("*") if f.is_file())
-        self.assertNotIn(LONG_SECRET[:8], stored + out + err)
-
-    def test_a_secret_that_is_part_of_a_step_id_leaves_the_journal_ids_whole(self):
-        self.use(PROBE.replace('"show", self.show', '"deploy-production", self.show'))
-        self.env["FLOW_TEST_KEY"] = "production"
-        code, out, _ = self.flow("start", "probe", "--set", "name=secret")
-        self.assertEqual((code, out), (0, 'DONE probe\n{"text": ""}\n'))
-        entry = self.journal_lines()[1]
-        self.assertEqual((entry["path"], entry["kind"], entry["basis"]),
-                         ("deploy-production", "run", "rule"))
-        self.assertEqual(entry["ok"]["value"]["json"], {"token": REDACTED})
-        self.assertEqual(self.flow("step", "deploy-production")[1].splitlines()[0],
-                         "RUN deploy-production (probe)")
 
     def test_a_typed_value_over_the_size_limit_fails_the_step_and_is_not_stored(self):
         code, out, _ = self.flow("start", "probe", "--set", "name=big-value")
