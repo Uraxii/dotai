@@ -86,9 +86,6 @@ Each script in a skill obeys these rules:
   current directory. In bash, use
   `$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)`. In Python, use
   `Path(__file__).resolve().parent`.
-- **Version check.** At the start, check each runtime and each non-POSIX
-  tool that the script needs. If one is missing or too old, write the
-  required version and the found version to stderr, then exit 2.
 
 ## Reference a script
 

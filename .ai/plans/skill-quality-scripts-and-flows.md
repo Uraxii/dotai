@@ -112,7 +112,7 @@ with typed inputs and outputs, and validation of each output. Nothing else.
 - The flow controls the path: order of steps, conditions, loops, and
   variables between steps. The agent never picks the next step.
 - Every agent step is bounded: one instruction, its Markdown context, and a
-  fixed output type or a fixed list of options.
+  fixed output type. A `Literal` type gives a fixed list of options.
 - Markdown holds the content (what to do and how). Python holds the path.
 - The runner validates each answer and each script output against its type
   before a later step uses it. A wrong answer gets one retry. A second wrong
@@ -158,24 +158,19 @@ my-skill/
     type. With `check=False` the step returns a `Result` for any exit code.
   - `Do(doc, context, returns)`: an instruction for the agent. `returns`
     can be `None` (the agent only marks the step done).
-  - `Collect(doc, use, returns)`: the agent gets data with the named tools
-    and returns it in the `returns` type, plus `source_tool`, which must be
-    one of `use`.
-  - `Decide(question, options, facts)`: the agent picks one label from
-    `{label: meaning}`, using the named facts.
   - `Ask(question, options)`: a question for the human.
-- `Retry(until, retries)` and `@step(retry=...)`: see "Control flow".
 - `Branded(str, pattern=...)`: a type that checks its format wherever a
   value enters the run.
 - `Exit` enum, the same for all flows: `OK = 0`, `FIXABLE = 1`,
-  `FATAL = 2`, `TRANSIENT = 75`. An unknown exit code is `FATAL`.
-- Errors: `StepFailed` > `Transient`, `Fixable`, `Fatal`, `InvalidAnswer`
-  (a second invalid answer; a `Retry` does not retry it). `FlowFailed`
-  carries a `Failure(reason, safe_state, record)`. An uncaught error ends the run as FAILED with its reason.
+  `FATAL = 2`. An unknown exit code and a timeout are `FATAL`.
+- Errors: `StepFailed` > `Fixable`, `Fatal`, `InvalidAnswer` (a second
+  invalid answer). `FlowFailed` carries a
+  `Failure(reason, safe_state, record)`. An uncaught error ends the run as
+  FAILED with its reason.
 
-Methods on the flow: `self.run`, `self.do`, `self.collect`, `self.decide`,
-`self.ask`, `self.done`, `self.failed`. Each step method takes a step id,
-the spec, an optional `retry`, and keyword arguments that fill `{name}`
+Methods on the flow: `self.run`, `self.do`, `self.ask`, `self.done`,
+`self.failed`. Each step method takes a step id, the spec, and keyword
+arguments that fill `{name}`
 placeholders and show on the card as Inputs.
 
 ### Variables
@@ -192,27 +187,23 @@ placeholders and show on the card as Inputs.
 - Plain Python: `if`/`elif`/`else`/`match`, `for`, `break`, `continue`,
   functions, dataclasses, Enum, Literal. Loop over finite lists or
   `range(N)`; do not use `while`.
-- Repeat until a condition: each step method and each `@step` scope takes
-  `retry=Retry(until=<predicate>, retries=N)`. `retries` = extra attempts
-  after the first. Each attempt is recorded at `<step path>/attempt-<k>`.
-  When the retries are used up, the step raises `StepFailed` with the last
-  result. `FATAL` is never retried.
+- A step's path is its id. When a loop repeats an id, the runner records
+  `id#2`, `id#3`, and so on.
+- To recover from a `Fixable` step, the flow catches it in a plain `for` /
+  `try` loop and passes the reason to the next step as an argument.
 
 ### Step card
 
 ```
-COLLECT find-app (critical-vulns, attempt 1 of 2)
-Path: map-repo/attempt-1/find-app
+DO find-app (critical-vulns)
 Inputs: repo=github.com/acme/billing-api
 From: playbooks/ox.md > Find the application for a repo
   <section text, loaded by the CLI>
-Use: mcp__ox-security__getApplications
-Return: {app_id: str matching ^[0-9a-f]{24}$, name: str, matched_on: repo_url|repo_name, source_tool: one of Use}
-Answer with: flow done map-repo/attempt-1/find-app --json '<object>'
+Return: {app_id: str matching ^[0-9a-f]{24}$, name: str, matched_on: repo_url|repo_name}
+Answer with: flow done find-app --json '<value>'
 ```
 
-A `Decide` card lists the facts and the options with their meanings. A
-`Do` card shows the instruction, the context and the return shape. A
+An `Ask` card tells the agent to ask the user and lists the options. A
 FAILED card gives the reason, the steps that ran, the record directory,
 and the next action.
 
@@ -229,10 +220,10 @@ application.
 
 ```
 repo (input)
-  -> COLLECT find-app      agent uses the OX MCP, returns OxApp{app_id, name, matched_on}
+  -> DO find-app           agent uses the OX MCP, returns OxApp{app_id, name, matched_on}
   -> RUN verify-app        script confirms app_id exists and is linked to repo
-       exit 1 -> find-app again with the reason (1 retry), then fail
-  -> RUN count-criticals   script: OX API, app_id, severity=critical
+       exit 1 -> the run fails with the reason
+  -> RUN criticals         script: OX API, app_id, severity=critical
   -> done VulnReport{repo, app_id, critical}
 ```
 
@@ -245,21 +236,14 @@ class CriticalVulns(Flow):
     inputs = RepoInput
     output = VulnReport
 
-    find_app  = Collect(OX.section("Find the application for a repo"),
-                        use=["mcp__ox-security__getApplications"],
-                        returns=OxApp)
+    find_app  = Do(OX.section("Find the application for a repo"), returns=OxApp)
     verify    = Command(["scripts/ox-app.py", "verify", "{app_id}", "--repo", "{repo}"])
     criticals = Command(["scripts/ox-issues.py", "count", "--app", "{app_id}",
                          "--severity", "critical", "--json"], returns=VulnCount)
 
-    @step(retry=Retry(retries=1))
-    def map_repo(self, repo: str) -> OxApp:
-        app = self.collect("find-app", self.find_app, repo=repo)
-        self.run("verify-app", self.verify, app_id=app.app_id, repo=repo)
-        return app
-
     def main(self, i: RepoInput) -> VulnReport:
-        app = self.map_repo(i.repo)
+        app = self.do("find-app", self.find_app, repo=i.repo)
+        self.run("verify-app", self.verify, app_id=app.app_id, repo=i.repo)
         n = self.run("criticals", self.criticals, app_id=app.app_id)
         return self.done(VulnReport(repo=i.repo, app_id=app.app_id, critical=n.count))
 ```
@@ -308,12 +292,9 @@ problem.
 - 2026-12-03: `Collect.if_empty` is removed (user choice). Empty can be a
   valid result. The `returns` type says whether empty is allowed, and the
   flow code decides what to do with it.
-- 2026-12-03: Smaller runner choices that stay: `source_tool` is a field in
-  the answer object, not a `--tool` flag; a failed run exits 2 even when the
-  cause was a used-up fixable retry; the card shows `Path:` and
-  `attempt k of n`, and its answer line names the full path when the path
-  differs from the step id; a second invalid answer raises `InvalidAnswer`,
-  which a `Retry` does not retry; an unknown exit code is FATAL.
+- 2026-12-03: Smaller runner choices that stay: a failed run exits 2; a
+  second invalid answer raises `InvalidAnswer`; an unknown exit code is
+  FATAL.
 - 2026-12-03: Threat model (user decision): flow authors and callers are
   trusted. The runner does not protect against a bad author.
 - 2026-12-03: Simplified to core (user decision). The user's goal: "flow
@@ -340,6 +321,16 @@ problem.
   Superseded by this entry: the earlier validator rule on bare `except:`
   and `finally` (no validator), "`flow start` refuses validate FAILs", and
   the secret-redaction hardening rules.
+- 2026-12-03: Cut everything not needed now (user decision). Removed from
+  the runner: `Retry`, `@step` scopes and the attempt paths, `Transient` and
+  exit 75 (a timeout is `FATAL`), and the `Collect` and `Decide` step kinds
+  (a `Do` with a `Literal` or dataclass return covers them). Removed from
+  the plan: the lint task, the `runbook-builder` helper skill, further agent
+  trials, and the version-check rule of the script contract. Task 5 is cut
+  to `shape: runbook` and one short reference. Runner now 1,417 lines;
+  tests with fixtures 880.
+- 2026-12-03: The step kinds `Collect` and `Decide`, and Ansible-style
+  `Retry`, from the 2026-12-02 entries are superseded by the entry above.
 - 2026-12-02: The plan is committed to the feature branch (`git add -f`),
   so that it survives a container reset.
 
