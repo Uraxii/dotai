@@ -22,9 +22,9 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 
@@ -662,27 +662,38 @@ def readme_with_plugin_table(root: Path) -> str:
 
 
 PSTACK_SKILLS = Path("plugins/pstack/skills")
-# The newlines before the next `## ` heading, or before the end of the file.
-NEXT_SECTION = re.compile(r"\n*(?=^## )|\n*\Z", re.MULTILINE)
 MODELS_SOURCE = (
     "stamped from `plugins/pstack/models.json` "
     "(edit there, rerun `python3 scripts/generate-plugin-manifests.py`)"
 )
 
 
+def next_section(rest: str) -> int:
+    """Where the next `## ` heading outside a code fence starts, else the end."""
+    fence, offset = "", 0
+    for line in rest.split("\n"):
+        if not fence and line.startswith("## "):
+            return offset
+        if line[:3] in ("```", "~~~"):
+            fence = "" if fence == line[:3] else fence or line[:3]
+        offset += len(line) + 1
+    return len(rest)
+
+
 def restamp(
-    text: str, start: str, end: str | re.Pattern[str], body: str, label: object
+    text: str, start: str, end: str | Callable[[str], int], body: str, label: object
 ) -> str:
     """Replace what lies between `start` and the first `end` after it.
 
-    An `end` of NEXT_SECTION matches at the next `## ` heading, with or
-    without a blank line before it, or at the end of the file, keeping the
-    newlines before either, so the stamped section may be the last one.
+    An `end` of next_section runs to the next `## ` heading, which then
+    follows one blank line, or to the end of the file, keeping its trailing
+    newlines, so the stamped section may be the last one.
     """
     before, found_start, rest = text.partition(start)
-    if isinstance(end, re.Pattern):
-        match = end.search(rest)
-        found_end, after = match.group(), rest[match.end():]
+    if callable(end):
+        cut = end(rest)
+        old, after = rest[:cut], rest[cut:]
+        found_end = "\n\n" if after else "\n" * (len(old) - len(old.rstrip("\n")))
     else:
         _, found_end, after = rest.partition(end)
     if not found_start or (not found_end and isinstance(end, str)):
@@ -714,7 +725,9 @@ def pstack_model_files(root: Path) -> dict[Path, str]:
 
     files: dict[Path, str] = {}
 
-    def stamp(skill: str, start: str, end: str, body: str) -> None:
+    def stamp(
+        skill: str, start: str, end: str | Callable[[str], int], body: str
+    ) -> None:
         path = PSTACK_SKILLS / skill / "SKILL.md"
         text = files.get(path) or (root / path).read_text()
         files[path] = restamp(text, start, end, body, path)
@@ -726,7 +739,7 @@ def pstack_model_files(root: Path) -> dict[Path, str]:
             f"- {role['role']}: {code_list(role_models(role))}"
             for role in models["roles"] if role["skill"] == skill
         )
-        stamp(skill, "\n## Models\n\n", NEXT_SECTION, (
+        stamp(skill, "\n## Models\n\n", next_section, (
             f"Role defaults, {MODELS_SOURCE}. A matching role line in the "
             "`pstack-models.md` override sheet overrides each at runtime; "
             "`/setup-pstack` writes it and lists its path per runtime.\n\n"
@@ -742,7 +755,7 @@ def pstack_model_files(root: Path) -> dict[Path, str]:
     stamp("setup-pstack", "leaves it on.\n\n", "\nsession hook:", "\n".join(
         f"{role['role']}: {', '.join(role_models(role))}" for role in models["roles"]
     ) + f"\n\ndefault effort: {models['defaultEffort']}")
-    stamp("setup-pstack", "\n## Models\n\n", NEXT_SECTION, (
+    stamp("setup-pstack", "\n## Models\n\n", next_section, (
         f"{MODELS_SOURCE[0].upper()}{MODELS_SOURCE[1:]}.\n\n"
         f"- Available Claude models: {code_list(models['available'])}\n"
         f"- Default panel: {code_list(tiers['panel'])}\n"
