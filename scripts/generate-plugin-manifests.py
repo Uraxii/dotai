@@ -48,10 +48,12 @@ HOOK_WIRING_PATHS = {
 }
 
 def pstack_entry() -> dict[str, object]:
-    """pstack is the unmodified michael-denyer/pstack-claude plugin.
+    """pstack is the michael-denyer/pstack-claude plugin.
 
     Its own manifest is the source, so the generator reads its name,
-    version, and description and never writes pstack's manifests.
+    version, and description and never writes pstack's manifests. The
+    generator does restamp the model sections in pstack's SKILL.md files
+    from models.json; see pstack_model_files.
     """
     manifest = json.loads(
         (REPOSITORY_ROOT / "plugins/pstack/.claude-plugin/plugin.json").read_text()
@@ -659,6 +661,7 @@ def readme_with_plugin_table(root: Path) -> str:
 
 
 PSTACK_SKILLS = Path("plugins/pstack/skills")
+NEXT_SECTION = "\n\n## "
 MODELS_SOURCE = (
     "stamped from `plugins/pstack/models.json` "
     "(edit there, rerun `python3 scripts/generate-plugin-manifests.py`)"
@@ -668,11 +671,14 @@ MODELS_SOURCE = (
 def restamp(text: str, start: str, end: str, body: str, label: object) -> str:
     """Replace what lies between `start` and the first `end` after it.
 
-    An empty `end` means the rest of the file.
+    An `end` of NEXT_SECTION also matches the end of the file, keeping its
+    trailing newlines, so the stamped section may be the last one.
     """
     before, found_start, rest = text.partition(start)
-    _, found_end, after = rest.partition(end) if end else ("", "", "")
-    if not found_start or (end and not found_end):
+    _, found_end, after = rest.partition(end)
+    if found_start and not found_end and end == NEXT_SECTION:
+        after = rest[len(rest.rstrip("\n")):]
+    elif not found_start or not found_end:
         raise SystemExit(f"{label} needs a block from {start!r} to {end!r}")
     return f"{before}{start}{body}{found_end}{after}"
 
@@ -687,9 +693,11 @@ def pstack_model_files(root: Path) -> dict[Path, str]:
     These copies drifted once already: models.json moved the strongest tier
     to opus and every skill went on naming fable.
     """
+    if not (root / "plugins/pstack").is_dir():
+        return {}  # a partial tree, as the generator tests build
     source = root / "plugins/pstack/models.json"
     if not source.is_file():
-        return {}  # a partial tree, as the generator tests build
+        raise SystemExit(f"{source.relative_to(root)} is missing")
     models = json.loads(source.read_text())
     tiers = models["tiers"]
 
@@ -711,7 +719,7 @@ def pstack_model_files(root: Path) -> dict[Path, str]:
             f"- {role['role']}: {code_list(role_models(role))}"
             for role in models["roles"] if role["skill"] == skill
         )
-        stamp(skill, "\n## Models\n\n", "\n\n## ", (
+        stamp(skill, "\n## Models\n\n", NEXT_SECTION, (
             f"Role defaults, {MODELS_SOURCE}. A matching role line in the "
             "`pstack-models.md` override sheet overrides each at runtime; "
             "`/setup-pstack` writes it and lists its path per runtime.\n\n"
@@ -727,13 +735,13 @@ def pstack_model_files(root: Path) -> dict[Path, str]:
     stamp("setup-pstack", "leaves it on.\n\n", "\nsession hook:", "\n".join(
         f"{role['role']}: {', '.join(role_models(role))}" for role in models["roles"]
     ) + f"\n\ndefault effort: {models['defaultEffort']}")
-    stamp("setup-pstack", "\n## Models\n\n", "", (
+    stamp("setup-pstack", "\n## Models\n\n", NEXT_SECTION, (
         f"{MODELS_SOURCE[0].upper()}{MODELS_SOURCE[1:]}.\n\n"
         f"- Available Claude models: {code_list(models['available'])}\n"
         f"- Default panel: {code_list(tiers['panel'])}\n"
         f"- Reasoning effort levels: {code_list(models['efforts'])}\n"
         f"- Default reasoning effort: `{models['defaultEffort']}`\n"
-        f"- Single-role default: `{tiers['default']}`\n"
+        f"- Single-role default: `{tiers['default']}`"
     ))
     return files
 
