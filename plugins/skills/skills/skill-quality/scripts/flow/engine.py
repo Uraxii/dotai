@@ -467,7 +467,7 @@ def _failure_of(error: StepFailed) -> Failure:
                               "error": type(error).__name__}
     if error.result is not None:
         record["exit_code"] = error.result.exit_code
-        record["detail"] = error.result.stderr_tail
+        record["detail"] = error.result.stderr_tail or error.result.stdout_tail
     return Failure(str(error), record=record)
 
 
