@@ -86,15 +86,15 @@ runner). Then task 4, then tasks 5 and 6, then task 7.
      check. No new metadata field.
 4. flow-runner prototype.
    - Build the object model, the step kinds, `Doc` loading, variables and
-     placeholders, the loop model, errors, the validator, and the CLI
-     commands `start`, `done`, `next`, `show`, `step`, `vars`, `validate`,
-     `test`.
-   - Sample flow: `critical-vulns` (see "Sample flow"). Run it with
-     `flow test` and fake answers.
+     placeholders, the loop model, errors, and the CLI commands `start`,
+     `done`, `next`, `step`, `vars`. Done, then simplified to core
+     (2026-12-03): the validator and `show`, `validate`, `test` are removed.
+   - Sample flow: `critical-vulns` (see "Sample flow"), in the runner tests.
    - Run fresh agents through the sample flow with a forced fixable error
      (exit 1) and a forced fatal error (exit 2). Record whether they keep
      order, recover, and exit gracefully.
-   - Add `Router`, then `parallel` and `pmap`, last.
+   - `Router`, `parallel` and `pmap`: not in the core. Add only if the user
+     asks.
 5. Add runbook guidance next to the router guidance.
    - Router skills keep their markdown playbooks, `references/router-rules.md`,
      `references/playbook-building-blocks.md` and `examples/`. Do not
@@ -111,8 +111,6 @@ runner). Then task 4, then tasks 5 and 6, then task 7.
    - New runbook template in `examples/`.
    - "Compose a playbook" stays at 10 steps or fewer.
 6. Lint integration.
-   - For each skill with `shape: runbook`, the skill-quality lint runs
-     `flow validate` on each file in `flows/`.
    - It warns when a runbook's vendored runner differs from the master copy
      (hash compare).
    - It warns about routing words in a runbook's playbook markdown ("go to
@@ -122,32 +120,34 @@ runner). Then task 4, then tasks 5 and 6, then task 7.
 
 ## Flow-runner design
 
+Simplified to core (user decision, 2026-12-03). The runner is flow control
+with typed inputs and outputs, and validation of each output. Nothing else.
+
 ### Principles
 
-- Judgment produces values; control flow is deterministic. The agent never
-  picks the next step.
-- Every agent task is bounded: one instruction, the given context, and a
-  fixed output type or a fixed list of options. No free-form planning.
-- Markdown holds the content (what to do and how). People read and edit it.
-  Python holds the paths (order, conditions, inputs, outputs).
-- The agent moves through a playbook only with the `flow` CLI. The CLI
-  returns the next step card with exactly the context that the step needs.
-  The agent does not choose which file to read.
-- The agent finds, a script verifies, scripts use. When the agent extracts
-  a value, a script checks it before later steps depend on it.
-- Each run records the basis of its result: rule, agent or human.
+- The flow controls the path: order of steps, conditions, loops, and
+  variables between steps. The agent never picks the next step.
+- Every agent step is bounded: one instruction, its Markdown context, and a
+  fixed output type or a fixed list of options.
+- Markdown holds the content (what to do and how). Python holds the path.
+- The runner validates each answer and each script output against its type
+  before a later step uses it. A wrong answer gets one retry. A second wrong
+  answer stops the run with a clear reason.
+- Not goals: security, crash recovery, protection against a bad author.
+  Flow authors and callers are trusted.
 
 ### Runtime and layout
 
-- Flows are restricted Python files. Python 3.11+ standard library only.
+- Flows are Python files that import from `flow`. Python 3.11+ standard
+  library only. No validator: the subset in "Control flow" is guidance.
 - The runner is vendored into each skill (`scripts/flow/`). The master copy
   lives in `skill-quality`.
-- Resume uses deterministic replay: each core call is journaled. When an
-  agent or human step has no recorded answer, the runner stops and prints a
-  step card. `flow done` records the answer and replays `main()` from the
-  top. A changed flow file (hash mismatch) fails closed. A changed markdown
-  section (hash mismatch) gives a warning only, because it does not change
-  the path.
+- Resume uses replay. The journal records the outcome of each step. When an
+  agent or human step has no answer, the runner stops and prints its step
+  card. `flow done` records the answer and replays `main()` from the top.
+  Recorded steps return their values and do not run again.
+- Run state: `.flow/current` and `.flow/runs/<run-id>/` (`state.json`,
+  `journal.jsonl`). Keep it out of git.
 
 Runbook skill layout:
 
@@ -156,74 +156,44 @@ my-skill/
   SKILL.md                     # shape: runbook; short: "Run: flow start <id>"
   playbooks/<name>.md          # content, one heading per step
   references/<name>.md         # shared context
-  flows/main.py                # entry flow or router
-  flows/<name>.py              # paths for each playbook
-  flows/steps.py               # optional skill-local primitives
+  flows/<name>.py              # the paths
   scripts/                     # deterministic scripts used by Command steps
   scripts/flow/                # vendored runner
 ```
 
 ### Object model
 
-Metadata and options are typed properties on objects, not loose arguments.
-
-- `Flow` (base class). Class properties: `id`, `version`, `trigger`,
-  `inputs` (dataclass), `output` (dataclass), `limits`
-  (`Limits(max_steps, max_minutes, max_parallel)`), `requires`
-  (`[Tool("python", "3.12"), ...]`, checked at start, exit 2 if missing),
-  `secrets` (`[Secret("NAME")]`, values redacted everywhere), `workdir`,
-  `writes` (paths the flow may write). Entry point:
-  `main(self, i: Inputs) -> Output`. `flow start --set k=v` parses the
-  input fields (str, int, float, bool, Path, Literal, list, dataclass,
-  datetime, date; a datetime without a time zone is rejected).
-- `Router(Flow)`: `routes = [Route(name, when, flow, not_for)]` and
-  `default` (an `Ask`). Route order decides which route wins. The first
-  step is a `Decide` over the routes. This lets one runbook cover several
-  flows. It is separate from the router skill shape.
-- `Doc(path)` and `Doc(path).section(heading)`: markdown content. The CLI
+- `Flow` (base class). Class properties: `id`, `inputs` (dataclass),
+  `output` (dataclass). Entry point: `main(self, i: Inputs) -> Output`.
+  `flow start <id> --set k=v` (or `--json`) parses the input fields.
+- `Doc(path)` and `Doc(path).section(heading)`: Markdown content. The CLI
   loads the text into the step card.
 - Step kinds:
-  - `Command(argv, timeout, env, cwd, check, returns)`: a script. The
-    runner runs it. The agent never sees it. `returns` parses stdout JSON
-    into a type.
+  - `Command(argv, timeout, check, returns)`: a script. The runner runs it
+    in the skill root, with no shell. `returns` parses stdout JSON into a
+    type. With `check=False` the step returns a `Result`.
   - `Do(doc, context, returns)`: an instruction for the agent. `returns`
     can be `None` (the agent only marks the step done).
-  - `Collect(doc, use, args, returns, forbid)`: the agent gets
-    data with the named tools only (for example an MCP) and returns it in
-    the `returns` type. Each record carries `source_tool`; the runner
-    rejects a tool that is not in `use`.
-  - `Decide(question, facts, options, cite)`: the agent picks one option
-    from a fixed dict of `{label: meaning}`, using only the named facts.
-    With `cite=True` the answer must name existing fact IDs.
+  - `Collect(doc, use, returns)`: the agent gets data with the named tools
+    and returns it in the `returns` type, plus `source_tool`, which must be
+    one of `use`.
+  - `Decide(question, options, facts)`: the agent picks one label from
+    `{label: meaning}`, using the named facts.
   - `Ask(question, options)`: a question for the human.
-- `Retry(until, retries, delay)`: see "Loops".
-- `@step(retry=..., irreversible=..., rollback=..., timeout=...)`: a scope
-  that groups several steps. Its options are properties.
-- `Result`: `ok`, `kind` (`Exit`), `json`, `duration`, `parse(type)`.
+- `Retry(until, retries)` and `@step(retry=...)`: see "Control flow".
+- `Branded(str, pattern=...)`: a type that checks its format wherever a
+  value enters the run.
 - `Exit` enum, the same for all flows: `OK = 0`, `FIXABLE = 1`,
-  `FATAL = 2`, `TRANSIENT = 75`.
-- `Failure(reason, safe_state, record)`: the argument of `failed()`.
-- Errors: `FlowError` > `StepFailed(step_path, kind, result)` >
-  `Transient`, `Fixable`, `Fatal`; `Timeout`; `Rejected`; `InvalidAnswer`
-  (an invalid agent answer is shown again once, then raises);
-  `FlowFailed`. An uncaught error goes to `failed()` and runs open
-  `finally` blocks.
-- `Parallel(join="all"|"any"|"first_ok", max_parallel)` and
-  `pmap(id, items, fn, max_parallel)`. Journal keyed by step path. Pending
-  agent steps are answered by path.
+  `FATAL = 2`, `TRANSIENT = 75`. An unknown exit code is `FATAL`.
+- Errors: `StepFailed` > `Transient`, `Fixable`, `Fatal`, `InvalidAnswer`
+  (a second invalid answer; a `Retry` does not retry it). `FlowFailed`
+  carries a `Failure(reason, safe_state, record)`. `expect(cond, reason)`
+  raises `Fatal`. An uncaught error ends the run as FAILED with its reason.
 
-### Methods on the flow
-
-All journaled: `self.run`, `self.do`, `self.collect`, `self.decide`,
-`self.ask`, `self.call`, `self.read`, `self.write` (paths in `writes`
-only), `self.secret`, `self.wait`, `self.sleep`,
-`self.now(id, tz="UTC") -> datetime`, `self.today(id, tz) -> date`,
-`self.deadline(id, after=timedelta)`, `self.expired(id, dl)`, `self.note`,
-`self.done`, `self.failed`.
-
-Time types re-exported from `flow`: `datetime`, `date`, `timedelta`,
-`ZoneInfo`. Every journal entry stores `started_at` and `ended_at` in UTC.
-A missing tz database exits 2 with a clear message.
+Methods on the flow: `self.run`, `self.do`, `self.collect`, `self.decide`,
+`self.ask`, `self.done`, `self.failed`. Each step method takes a step id,
+the spec, an optional `retry`, and keyword arguments that fill `{name}`
+placeholders and show on the card as Inputs.
 
 ### Variables
 
@@ -231,86 +201,43 @@ A missing tz database exits 2 with a clear message.
   Later steps use it, whether they are agent steps or scripts.
 - `{name}` placeholders in a `Command` argv or in `Doc` text are filled
   from the step's arguments.
-- Branded types, for example `AppId = Branded(str, pattern=...)`, check
-  the format when the agent answers. A wrong value never reaches a script.
 - The journal stores each value, so a replay gives the same value without
   asking the agent again. `flow vars` lists them.
 
-### Control flow and loops
+### Control flow
 
-- Plain Python `if`/`elif`/`else`/`match`, `for ... else`, `break`,
-  `continue`, functions, lambdas, comprehensions, f-strings, dataclasses,
-  Enum, Literal. Helper: `expect`.
-- Loops use Ansible's model. Two mechanisms only:
-  - Loop over items: plain `for` over a finite list or `range(N)`. No
-    `while`.
-  - Repeat until a condition: every step method and every `@step` scope
-    takes `retry=Retry(until=<predicate on the result>, retries=3,
-    delay=5)`. `retries` = extra attempts after the first. The delay is a
-    journaled `sleep`. Each attempt is journaled at
-    `<step path>/attempt-<k>`. When the retries are used up, the step
-    raises `StepFailed` with the last result.
-  - `Retry` on a `@step` scope is our extension; Ansible does not allow
-    `until` on a block. It covers repeats of more than one step, such as
-    collect, then verify, then collect again.
+- Plain Python: `if`/`elif`/`else`/`match`, `for`, `break`, `continue`,
+  functions, dataclasses, Enum, Literal. Loop over finite lists or
+  `range(N)`; do not use `while`.
+- Repeat until a condition: each step method and each `@step` scope takes
+  `retry=Retry(until=<predicate>, retries=N)`. `retries` = extra attempts
+  after the first. Each attempt is recorded at `<step path>/attempt-<k>`.
+  When the retries are used up, the step raises `StepFailed` with the last
+  result. `FATAL` is never retried.
 
 ### Step card
 
 ```
-COLLECT find-app (critical-vulns, step 1 of 3)
+COLLECT find-app (critical-vulns, attempt 1 of 2)
+Path: map-repo/attempt-1/find-app
 Inputs: repo=github.com/acme/billing-api
 From: playbooks/ox.md > Find the application for a repo
   <section text, loaded by the CLI>
 Use: mcp__ox-security__getApplications
-Return: {app_id: 24 hex chars, name: str, matched_on: repo_url|repo_name}
-Answer with: flow done find-app --json '<object>'
+Return: {app_id: str matching ^[0-9a-f]{24}$, name: str, matched_on: repo_url|repo_name, source_tool: one of Use}
+Answer with: flow done map-repo/attempt-1/find-app --json '<object>'
 ```
 
-A `Decide` card lists the facts (with IDs) and the options with their
-meanings. A `Do` card shows the instruction, the context and the return
-shape.
+A `Decide` card lists the facts and the options with their meanings. A
+`Do` card shows the instruction, the context and the return shape. A
+FAILED card gives the reason, the steps that ran, the record directory,
+and the next action.
 
 ### CLI
 
-`start`, `next`, `done <path> k=v | --json`, `abort`, `resume`;
-`show --tree|--mermaid|--json` (nodes labeled with markdown headings),
-`step <path>`, `vars`, `log <path> [--pass N]`, `status`, `history`;
-`validate`, `test` (fake exits and answers), `plan`; `report`; `export`,
-`import`; `gc`.
-
-### Validator
-
-- Imports only from `flow` and the skill's `flows/`. No `while`,
-  recursion, `eval`, `exec`, `open`, `os`, `subprocess`, `time`.
-- Step IDs are literal and unique.
-- `for` only over a list literal, a list variable or `range(N)`. `Retry`
-  only with a literal `retries`.
-- Every path ends in `done` or `failed`.
-- Parallel branches do not assign shared variables.
-- Each referenced markdown file and heading exists. A playbook section
-  that no step uses gives a warning.
-- Each `{name}` placeholder has a value. No variable is used before a step
-  sets it on every path.
-- Each `Decide` has 2 or more options. Each `Collect` has `use` and
-  `returns`.
-- Router rules: one condition per route, a `not_for` for each near
-  neighbor, a default route.
-- The subset is a lint for authors, not a sandbox. Flows are trusted skill
-  code.
-
-### Limits
-
-- The runner cannot see which tools the agent calls. `use` and `forbid`
-  are instructions plus an audit (`source_tool`). Real enforcement needs
-  harness permissions, for example a subagent that has only that tool.
-- Run state: `.flow/runs/<run-id>/` (`state.json`, journal, step logs).
-  Keep it out of git.
-
-### Library
-
-`require`, `gate`, `verify`, `with_rollback`, `irreversible`, `approve`,
-`delegate`, `review`, `measure`, `compare`, `skip`, `checkpoint`.
-Composites use only core methods.
+`start <flow-id>`, `next`, `done <path> k=v | --json`, `vars`,
+`step <path>`. `--skill <root>` names the skill when the runner is not
+vendored in it.
 
 ### Sample flow: critical-vulns
 
@@ -376,8 +303,7 @@ Procedure (the skill is itself a flow):
    value to extract, output type, options for each decision. The user
    confirms the inventory.
 2. Convert to level 1. Split the markdown into one section per step,
-   content only. Write `flows/*.py` with the paths. Run `flow validate`
-   and `flow test`.
+   content only. Write `flows/*.py` with the paths. Run the flow once.
 3. Harden to level 2, one step at a time:
    - For each `Collect`, and for each `Do` that only gets data: run the
      guided data-source walkthrough (below).
@@ -406,14 +332,13 @@ this helper, not only during hardening.
 3. Probe. The agent makes one small read-only request to confirm access
    and the shape of the data. It shows the result to the user.
 4. Settle access. The agent asks how the script gets credentials (an
-   environment variable, a secret store, or a proxy). The script never
-   contains a secret value. The flow declares the secret in `secrets` and
-   the tool in `requires`.
+   environment variable, a secret store, or a proxy). The script reads its
+   own secret from the environment and never contains a secret value.
 5. Build. The agent writes a small script, or adds a subcommand to an
    existing CLI, that follows the script contract and returns typed JSON.
    It adds a test that uses a recorded sample with secrets removed.
 6. Wire in. The agent replaces the agent step with a `Command` step and
-   keeps a verify step. It runs `flow validate` and `flow test`.
+   keeps a verify step. It runs the flow once.
 7. Fall back. If no source works, or the user stops, the step stays an
    agent step. The report records why.
 
@@ -499,7 +424,12 @@ agent cannot read.
   flow-file and markdown hash checks, replay fingerprints and "replay
   diverged"; output byte caps and the value-length limit; Ctrl-C exit 130
   handling, `exit()` capture and the `failed()` latch; `done --dry-run`,
-  the argv leading-`-` check, and the skill root in the run header.
+  the argv leading-`-` check, and the skill root in the run header;
+  `Collect.forbid` and `Collect.args`, `Decide.cite`, `Command.env` and
+  `Command.cwd`, the `Rejected` and `Timeout` errors (a timeout is
+  `Transient`), and journal corruption checks. A `source_tool` outside
+  `use` is now an invalid answer: one retry, then `InvalidAnswer`. Runner
+  3,043 lines before, 1,648 after; tests 1,925 before, 998 after.
   Superseded by this entry: the earlier validator rule on bare `except:`
   and `finally` (no validator), "`flow start` refuses validate FAILs", and
   the secret-redaction hardening rules.
@@ -511,8 +441,6 @@ agent cannot read.
 - The skill-quality lint scripts do not meet the new script contract
   yet: `lint-skills.sh --help` exits 2, and no script checks the bash
   version at start. Fix them, or relax the contract.
-- Size risk: the runner is about 2,000 to 2,500 lines plus tests (a
-  guess). Concurrency with replay is the riskiest part.
 - Not yet tested: whether agents follow step cards across many replays,
   whether `until` predicates replay deterministically, and how readable the
   tree is for nested `try` inside loops.
