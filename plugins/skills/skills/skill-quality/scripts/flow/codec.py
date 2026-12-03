@@ -243,10 +243,13 @@ def placeholders(text: str) -> list[str]:
     return _PLACEHOLDER.findall(text)
 
 
-def fill(text: str, values: Mapping[str, Any]) -> str:
+def fill(text: str, values: Mapping[str, Any], *, strict: bool = True) -> str:
     """Replace each placeholder with str(value). A missing name raises
-    KeyError; `flow validate` reports it before a run starts."""
-    return _PLACEHOLDER.sub(lambda match: str(values[match.group(1)]), text)
+    KeyError; `strict=False` leaves it as written (markdown text)."""
+    def value(match: re.Match[str]) -> str:
+        name = match.group(1)
+        return str(values[name]) if strict or name in values else match.group(0)
+    return _PLACEHOLDER.sub(value, text)
 
 
 def redactor(secrets: Mapping[str, str]) -> typing.Callable[[str], str]:

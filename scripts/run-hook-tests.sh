@@ -1,7 +1,7 @@
 #!/bin/bash
 # Lints every hook manifest, runs every plugin hook test, every skill script
-# test, the flow-runner tests and the shunt evals, and checks that the files each plugin carries its
-# own copy of have not drifted apart.
+# test, the flow-runner tests and the shunt evals, and checks that the files
+# each plugin carries its own copy of have not drifted apart.
 #
 # Usage: scripts/run-hook-tests.sh
 # Needs bash and jq for the shell tests, and Python 3.11 or later for the

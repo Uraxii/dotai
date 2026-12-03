@@ -1,0 +1,13 @@
+{
+  "inputs": {"repo": "github.com/acme/billing-api"},
+  "answers": {"find-app": [{"app_id": "5f3a9c0de1b2a3c4d5e6f7a8", "name": "billing-api", "matched_on": "repo_url", "source_tool": "mcp__ox-security__getApplications"}]},
+  "commands": {
+    "verify-app": [{"exit": 0}],
+    "criticals": [{"exit": 0, "stdout": {"count": 3}}]
+  },
+  "expect": {
+    "status": "done",
+    "output": {"repo": "github.com/acme/billing-api", "app_id": "5f3a9c0de1b2a3c4d5e6f7a8", "critical": 3},
+    "steps": ["map-repo/attempt-1/find-app", "map-repo/attempt-1/verify-app", "criticals", "$done"]
+  }
+}

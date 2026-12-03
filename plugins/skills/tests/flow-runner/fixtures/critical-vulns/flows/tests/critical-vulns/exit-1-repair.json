@@ -1,0 +1,17 @@
+{
+  "inputs": {"repo": "github.com/acme/billing-api"},
+  "answers": {"find-app": [{"app_id": "5f3a9c0de1b2a3c4d5e6f701", "name": "billing-web", "matched_on": "repo_name", "source_tool": "mcp__ox-security__getApplications"}, {"app_id": "5f3a9c0de1b2a3c4d5e6f7a8", "name": "billing-api", "matched_on": "repo_url", "source_tool": "mcp__ox-security__getApplications"}]},
+  "commands": {
+    "verify-app": [
+      {"exit": 1, "stderr": "FAIL  app 5f3a9c0de1b2a3c4d5e6f701: not linked to github.com/acme/billing-api\n      fix: return the application whose repository URL is this repo"},
+      {"exit": 0}
+    ],
+    "criticals": [{"exit": 0, "stdout": {"count": 3}}]
+  },
+  "expect": {
+    "status": "done",
+    "output": {"repo": "github.com/acme/billing-api", "app_id": "5f3a9c0de1b2a3c4d5e6f7a8", "critical": 3},
+    "steps": ["map-repo/attempt-1/find-app", "map-repo/attempt-1/verify-app",
+              "map-repo/attempt-2/find-app", "map-repo/attempt-2/verify-app", "criticals", "$done"]
+  }
+}
