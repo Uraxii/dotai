@@ -56,14 +56,26 @@ structuring + validation."
    match: record "simplified to core (user decision, 2026-12-03)" and drop
    or mark the arena and hardening entries as removed.
 
-## State
+## State (paused 2026-12-03)
 
-- Branch `claude/dotai-skill-quality-docs-mcplih`, head `5d6c9d6`, pushed.
-- Uncommitted in the tree: a partial removal of the secrets feature
-  (`__init__.py`, `card.py`, `cli.py`, `codec.py`, `engine.py`,
-  `journal.py`, `model.py`). A stopped agent left it. With it, 21 of 142
-  runner tests error. Finish it as part of step 3, or `git checkout` those
-  files and redo the removal.
+- Branch `claude/dotai-skill-quality-docs-mcplih`, pushed. The cut is in
+  five commits after `6c48d4f`: `f809897` (secrets), `63aa312` (author
+  tools: `validate.py`, `testing.py`, `show.py`), `c922cba` (crash
+  recovery, locks), `63005d2` (replay checks, caps, guards), `71c7619`
+  (API trim). Tree clean.
+- Runner: 3,043 lines before, 1,710 now (`engine.py` 596 to 400). Tests:
+  1,925 lines before, 998 now. 53 runner tests pass.
+- Not done yet:
+  - The agent was stopped as it began a further `engine.py` cut. Read
+    `engine.py`, `effects.py`, `docs.py` and `journal.py` once more against
+    the core goal. Cut only what the core does not need.
+  - Step 5: the plan's "Flow-runner design" and decision log are not
+    changed yet.
+  - Not run yet: `run-hook-tests.sh`, `lint-skills.sh`, the try-it steps.
+    The try-it steps may no longer need `OX_API_KEY`.
+  - No fresh-agent review of the cut yet.
+  - SKILL.md and references may still name removed features (`validate`,
+    `testing`, secrets). Check with grep.
 - Tasks 1, 2, 3 of the plan: done. Task 4: runner exists, now being cut
   down. Tasks 5, 6, 7 (guidance, `runbook-builder` helper skill): not
   started. Do them only after the runner is simple and the user has tried
