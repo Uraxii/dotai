@@ -32,9 +32,6 @@
 - Features branch off `develop`. Never delete `develop`.
 - Changes to the primary branch are a release, so they only arrive by merging `develop`.
 
-## Knowledge and decisions
-- Research goes in the project kb via `/llm-wiki:llm-wiki`, so later sessions can find it.
-
 ## Code Indexing and Search
 - Use the `codebase-memory:codebase-memory` skill and its MCP tools for where-is, who-calls, or what-breaks questions, before you grep or read files.
 - Checkout not indexed yet, or working in a worktree? Index it with the `index_repository` tool before you query it.
