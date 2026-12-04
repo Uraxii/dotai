@@ -436,7 +436,7 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "personal-instructions",
-        "version": "1.0.10",
+        "version": "1.0.11",
         "hooks": ["claude", "codex", "copilot"],
         "copilot_hook_path": "hooks/copilot-hooks.json",
         "devin_manifest": {
