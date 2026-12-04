@@ -24,7 +24,7 @@
 ## Where work lives
 - No machine-specific info in committed or public files.
 - Each project gets its own dir under `~/Projects`. Create it if missing.
-- Keep `.handoffs` and `.kb` in projects' `.ai/`, never at the repo root.
+- Keep `.handoffs` in projects' `.ai/`, never at the repo root.
 
 ## Git
 - Features branch off `develop`. Never delete `develop`.
