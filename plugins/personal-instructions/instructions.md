@@ -24,14 +24,11 @@
 ## Where work lives
 - No machine-specific info in committed or public files.
 - Each project gets its own dir under `~/Projects`. Create it if missing.
-- Keep `.handoffs` and `.kb` in projects' `.ai/`, never at the repo root.
+- Keep `.handoffs` in projects' `.ai/`, never at the repo root.
 
 ## Git
 - Features branch off `develop`. Never delete `develop`.
 - Changes to the primary branch are a release, so they only arrive by merging `develop`.
-
-## Knowledge and decisions
-- Research goes in the project kb via `/llm-wiki:llm-wiki`, so later sessions can find it.
 
 ## Code Indexing and Search
 - Use the `codebase-memory:codebase-memory` skill and its MCP tools for where-is, who-calls, or what-breaks questions, before you grep or read files.
