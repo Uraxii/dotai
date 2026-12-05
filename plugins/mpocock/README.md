@@ -2,7 +2,7 @@
 
 # mpocock
 
-handoff writes down what a session established, what it decided, and what is still open, in a form a fresh agent reads instead of the transcript. wayfinder charts work too big for one session as a shared map of decision tickets on the issue tracker, then resolves them one at a time. Both come from Matt Pocock's skills repository, https://github.com/mattpocock/skills, under MIT.
+Every skill in the engineering, productivity, and misc buckets of Matt Pocock's skills repository, https://github.com/mattpocock/skills, under MIT. The engineering skills take an idea from a grilling session to a spec, tickets, and code (to-spec, to-tickets, implement, tdd, diagnosing-bugs, code-review, pr), and wayfinder charts work too big for one session as a map of decision tickets. The productivity skills sharpen thinking and writing (grilling, teach, writing-for-agents). handoff, a dotai rewrite, writes down what a session established, decided, and left open, for a fresh agent to read instead of the transcript. Run setup-matt-pocock-skills once per repository to configure the issue tracker and domain docs the other skills read.
 
 ## Skills
 
