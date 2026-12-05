@@ -31,6 +31,7 @@ import subprocess
 import sys
 import textwrap
 from pathlib import Path
+from typing import NamedTuple
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1] / "plugins" / "mpocock"
 UPSTREAM_URL = "https://github.com/mattpocock/skills"
@@ -40,6 +41,7 @@ SKIPPED_FILES = {Path("agents/openai.yaml")}
 # Written by scripts/generate-plugin-manifests.py, so a sync keeps it.
 GENERATED_FILES = {Path("README.md")}
 FRONTMATTER_WIDTH = 80
+DEFAULT_VERSION = "1.0.0"
 
 TRACKER = "issue tracker that setup-matt-pocock-skills configures"
 COMPATIBILITY = {
@@ -103,10 +105,21 @@ WAYFINDER_TRACKER = (
     "markdown. For another tracker, express these with that tracker's own features.",
 )
 LOCAL_EDITS = {"wayfinder": [WAYFINDER_TRACKER]}
-# Files a skill takes from another upstream skill: (from skill, file, to path).
+class BorrowedFile(NamedTuple):
+    """A file a skill takes from another upstream skill."""
+
+    skill: str
+    file: str
+    to: Path
+
+
 BORROWED_FILES = {
     "wayfinder": [
-        ("setup-matt-pocock-skills", f"issue-tracker-{tracker}.md", f"references/issue-tracker-{tracker}.md")
+        BorrowedFile(
+            "setup-matt-pocock-skills",
+            f"issue-tracker-{tracker}.md",
+            Path(f"references/issue-tracker-{tracker}.md"),
+        )
         for tracker in ("github", "gitlab", "local")
     ],
 }
@@ -139,7 +152,7 @@ def checked_in_version(name: str) -> str:
         for line in fields:
             if line.startswith("  version: "):
                 return line.split(": ", 1)[1].strip()
-    return "1.0.0"
+    return DEFAULT_VERSION
 
 
 def folded(key: str, value: str) -> list[str]:
@@ -167,7 +180,9 @@ def with_dotai_frontmatter(
             if line.split(":", 1)[0] in ("license", "compatibility"):
                 raise SystemExit(f"{label} now sets {line.split(':', 1)[0]}; merge it by hand")
             kept.append(line)
-    compatibility = folded("compatibility", COMPATIBILITY[name]) if name in COMPATIBILITY else []
+    compatibility = (
+        folded("compatibility", COMPATIBILITY[name]) if name in COMPATIBILITY else []
+    )
     return "\n".join([
         "---",
         *kept,
@@ -186,12 +201,16 @@ def with_dotai_frontmatter(
 def with_local_edits(text: str, name: str) -> str:
     for old, new in LOCAL_EDITS.get(name, []):
         if text.count(old) != 1:
-            raise SystemExit(f"upstream {name} no longer has the text a local edit replaces: {old[:60]!r}")
+            raise SystemExit(
+                f"upstream {name} no longer has the text a local edit replaces: {old[:60]!r}"
+            )
         text = text.replace(old, new)
     return text
 
 
-def sync_skill(name: str, upstream_dir: Path, skills: dict[str, Path], revision: str, upstream: Path) -> None:
+def sync_skill(
+    name: str, upstream_dir: Path, skills: dict[str, Path], revision: str, upstream: Path
+) -> None:
     target = PLUGIN_ROOT / "skills" / name
     version = checked_in_version(name)
     if target.is_dir():
@@ -205,7 +224,10 @@ def sync_skill(name: str, upstream_dir: Path, skills: dict[str, Path], revision:
         for path in sorted(upstream_dir.rglob("*"))
         if path.is_file() and path.relative_to(upstream_dir) not in SKIPPED_FILES
     ]
-    copies += [(skills[skill] / file, Path(to)) for skill, file, to in BORROWED_FILES.get(name, [])]
+    copies += [
+        (skills[borrowed.skill] / borrowed.file, borrowed.to)
+        for borrowed in BORROWED_FILES.get(name, [])
+    ]
     for source, relative in copies:
         destination = target / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
