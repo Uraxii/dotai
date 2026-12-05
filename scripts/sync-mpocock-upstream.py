@@ -9,6 +9,7 @@ version, author, homepage, and a source URL pinned to the upstream commit.
 Upstream's agents/openai.yaml is not copied; disable-model-invocation in
 SKILL.md already carries the same policy.
 
+The checkout must be a clean git work tree; only tracked files are copied.
 Every skill is checked before any file is written, so a failed sync leaves
 plugins/mpocock untouched.
 
@@ -108,6 +109,8 @@ WAYFINDER_TRACKER = (
     "markdown. For another tracker, express these with that tracker's own features.",
 )
 LOCAL_EDITS = {"wayfinder": [WAYFINDER_TRACKER]}
+
+
 class BorrowedFile(NamedTuple):
     """A file a skill takes from another upstream skill."""
 
@@ -136,14 +139,27 @@ class SkillPlan(NamedTuple):
     skill_md: str
 
 
-def upstream_skills(upstream: Path) -> dict[str, Path]:
-    skills = {}
-    for bucket in BUCKETS:
-        for skill_md in sorted((upstream / "skills" / bucket).glob("*/SKILL.md")):
-            name = skill_md.parent.name
-            if name in skills:
-                raise SystemExit(f"two upstream skills are named {name}")
-            skills[name] = skill_md.parent
+def git(upstream: Path, *arguments: str) -> str:
+    result = subprocess.run(
+        ["git", "-C", str(upstream), *arguments], capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        raise SystemExit(f"{upstream} is not a git checkout: {result.stderr.strip()}")
+    return result.stdout
+
+
+def upstream_skills(tracked: set[Path]) -> dict[str, Path]:
+    """Each skill's directory, relative to the checkout, by skill name."""
+    skills: dict[str, Path] = {}
+    for path in sorted(tracked):
+        if len(path.parts) != 4 or path.parts[0] != "skills" or path.name != "SKILL.md":
+            continue
+        bucket, name = path.parts[1:3]
+        if bucket not in BUCKETS:
+            continue
+        if name in skills:
+            raise SystemExit(f"two upstream skills are named {name}")
+        skills[name] = path.parent
     return skills
 
 
@@ -220,21 +236,26 @@ def with_local_edits(text: str, name: str) -> str:
 
 
 def plan_skill(
-    name: str, upstream_dir: Path, skills: dict[str, Path], revision: str, upstream: Path
+    name: str, skills: dict[str, Path], tracked: set[Path], revision: str, upstream: Path
 ) -> SkillPlan:
+    skill_dir = skills[name]
     copies = [
-        (path, path.relative_to(upstream_dir))
-        for path in sorted(upstream_dir.rglob("*"))
-        if path.is_file() and path.relative_to(upstream_dir) not in SKIPPED_FILES
+        (upstream / path, path.relative_to(skill_dir))
+        for path in sorted(tracked)
+        if path.is_relative_to(skill_dir) and path.relative_to(skill_dir) not in SKIPPED_FILES
     ]
-    copies += [
-        (skills[borrowed.skill] / borrowed.file, borrowed.to)
-        for borrowed in BORROWED_FILES.get(name, [])
-    ]
-    skill_dir = upstream_dir.relative_to(upstream).as_posix()
-    label = f"upstream {skill_dir}/SKILL.md"
-    text = with_local_edits((upstream_dir / "SKILL.md").read_text(encoding="utf-8"), name)
-    url = f"{UPSTREAM_URL}/tree/{revision}/{skill_dir}"
+    for borrowed in BORROWED_FILES.get(name, []):
+        lender = skills.get(borrowed.skill)
+        source = lender / borrowed.file if lender else None
+        if source not in tracked:
+            raise SystemExit(
+                f"{name} borrows {borrowed.file} from upstream {borrowed.skill}, "
+                "which no longer has it"
+            )
+        copies.append((upstream / source, borrowed.to))
+    label = f"upstream {skill_dir.as_posix()}/SKILL.md"
+    text = with_local_edits((upstream / skill_dir / "SKILL.md").read_text(encoding="utf-8"), name)
+    url = f"{UPSTREAM_URL}/tree/{revision}/{skill_dir.as_posix()}"
     skill_md = with_dotai_frontmatter(text, name, checked_in_version(name), url, label)
     return SkillPlan(name, copies, skill_md)
 
@@ -259,16 +280,18 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("upstream", type=Path, help="mattpocock/skills checkout")
     options = parser.parse_args(arguments)
     upstream = options.upstream.resolve()
-    revision = subprocess.run(
-        ["git", "-C", str(upstream), "rev-parse", "HEAD"],
-        check=True, capture_output=True, text=True,
-    ).stdout.strip()
-    skills = upstream_skills(upstream)
+    revision = git(upstream, "rev-parse", "HEAD").strip()
+    if dirty := git(upstream, "status", "--porcelain"):
+        raise SystemExit(
+            f"{upstream} has uncommitted changes; commit or stash them:\n{dirty.rstrip()}"
+        )
+    tracked = {Path(path) for path in git(upstream, "ls-files", "-z").split("\0") if path}
+    skills = upstream_skills(tracked)
     if unknown := set(COMPATIBILITY) - set(skills):
         raise SystemExit(f"COMPATIBILITY names skills upstream no longer has: {sorted(unknown)}")
     plans = [
-        plan_skill(name, upstream_dir, skills, revision, upstream)
-        for name, upstream_dir in skills.items()
+        plan_skill(name, skills, tracked, revision, upstream)
+        for name in skills
         if name not in KEEP_LOCAL
     ]
     for plan in plans:
