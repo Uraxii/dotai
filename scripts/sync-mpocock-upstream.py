@@ -46,6 +46,7 @@ SKIPPED_FILES = {Path("agents/openai.yaml")}
 GENERATED_FILES = {Path("README.md")}
 FRONTMATTER_WIDTH = 80
 DEFAULT_VERSION = "1.0.0"
+DOTAI_METADATA_KEYS = ("version", "author", "homepage", "source")
 
 TRACKER = "issue tracker that setup-matt-pocock-skills configures"
 COMPATIBILITY = {
@@ -199,8 +200,13 @@ def with_dotai_frontmatter(
     in_metadata = False
     for line in fields:
         if line.startswith("metadata:"):
+            if line.removeprefix("metadata:").strip():
+                raise SystemExit(f"{label} sets metadata inline; merge it by hand")
             in_metadata = True
         elif in_metadata and line[:1] in (" ", "\t"):
+            key = line.strip().split(":", 1)[0]
+            if line[2:3] != " " and key in DOTAI_METADATA_KEYS:
+                raise SystemExit(f"{label} now sets metadata.{key}; merge it by hand")
             upstream_metadata.append(line)
         else:
             in_metadata = False
