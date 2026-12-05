@@ -9,6 +9,9 @@ version, author, homepage, and a source URL pinned to the upstream commit.
 Upstream's agents/openai.yaml is not copied; disable-model-invocation in
 SKILL.md already carries the same policy.
 
+Every skill is checked before any file is written, so a failed sync leaves
+plugins/mpocock untouched.
+
 Skills in KEEP_LOCAL are dotai rewrites and are left alone. LOCAL_EDITS
 replaces upstream text that dotai changes on purpose; the sync stops if the
 upstream text has moved, so review the edit and update it.
@@ -125,6 +128,14 @@ BORROWED_FILES = {
 }
 
 
+class SkillPlan(NamedTuple):
+    """One skill's final state: the files to copy and the SKILL.md text."""
+
+    name: str
+    copies: list[tuple[Path, Path]]
+    skill_md: str
+
+
 def upstream_skills(upstream: Path) -> dict[str, Path]:
     skills = {}
     for bucket in BUCKETS:
@@ -208,17 +219,9 @@ def with_local_edits(text: str, name: str) -> str:
     return text
 
 
-def sync_skill(
+def plan_skill(
     name: str, upstream_dir: Path, skills: dict[str, Path], revision: str, upstream: Path
-) -> None:
-    target = PLUGIN_ROOT / "skills" / name
-    version = checked_in_version(name)
-    if target.is_dir():
-        for path in sorted(target.rglob("*"), reverse=True):
-            relative = path.relative_to(target)
-            if relative in GENERATED_FILES:
-                continue
-            path.rmdir() if path.is_dir() else path.unlink()
+) -> SkillPlan:
     copies = [
         (path, path.relative_to(upstream_dir))
         for path in sorted(upstream_dir.rglob("*"))
@@ -228,18 +231,27 @@ def sync_skill(
         (skills[borrowed.skill] / borrowed.file, borrowed.to)
         for borrowed in BORROWED_FILES.get(name, [])
     ]
-    for source, relative in copies:
+    skill_dir = upstream_dir.relative_to(upstream).as_posix()
+    label = f"upstream {skill_dir}/SKILL.md"
+    text = with_local_edits((upstream_dir / "SKILL.md").read_text(encoding="utf-8"), name)
+    url = f"{UPSTREAM_URL}/tree/{revision}/{skill_dir}"
+    skill_md = with_dotai_frontmatter(text, name, checked_in_version(name), url, label)
+    return SkillPlan(name, copies, skill_md)
+
+
+def write_skill(plan: SkillPlan) -> None:
+    target = PLUGIN_ROOT / "skills" / plan.name
+    if target.is_dir():
+        for path in sorted(target.rglob("*"), reverse=True):
+            if path.relative_to(target) in GENERATED_FILES:
+                continue
+            path.rmdir() if path.is_dir() else path.unlink()
+    for source, relative in plan.copies:
         destination = target / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
-    skill_md = target / "SKILL.md"
-    url = f"{UPSTREAM_URL}/tree/{revision}/{upstream_dir.relative_to(upstream).as_posix()}"
-    text = with_local_edits(skill_md.read_text(encoding="utf-8"), name)
-    skill_md.write_text(
-        with_dotai_frontmatter(text, name, version, url, str(skill_md)),
-        encoding="utf-8",
-    )
-    print(f"synced plugins/mpocock/skills/{name}")
+    (target / "SKILL.md").write_text(plan.skill_md, encoding="utf-8")
+    print(f"synced plugins/mpocock/skills/{plan.name}")
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -254,9 +266,13 @@ def main(arguments: list[str] | None = None) -> int:
     skills = upstream_skills(upstream)
     if unknown := set(COMPATIBILITY) - set(skills):
         raise SystemExit(f"COMPATIBILITY names skills upstream no longer has: {sorted(unknown)}")
-    for name, upstream_dir in skills.items():
-        if name not in KEEP_LOCAL:
-            sync_skill(name, upstream_dir, skills, revision, upstream)
+    plans = [
+        plan_skill(name, upstream_dir, skills, revision, upstream)
+        for name, upstream_dir in skills.items()
+        if name not in KEEP_LOCAL
+    ]
+    for plan in plans:
+        write_skill(plan)
     local_only = {path.name for path in (PLUGIN_ROOT / "skills").iterdir()} - set(skills)
     for name in sorted(local_only):
         print(f"note: plugins/mpocock/skills/{name} has no upstream skill; review it")
