@@ -9,9 +9,9 @@ import sys
 from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parents[2] / "skills"
-SOURCE = re.compile(
-    r"^  source: https://github\.com/mattpocock/skills/tree/[0-9a-f]{40}/skills/\S+$",
-    re.MULTILINE,
+SOURCE = (
+    r"^  source: https://github\.com/mattpocock/skills/tree/[0-9a-f]{{40}}"
+    r"/skills/(engineering|productivity|misc)/{name}$"
 )
 
 
@@ -29,10 +29,10 @@ def problems(skills: Path) -> list[str]:
         name = skill_md.parent.name
         if not re.search(r"^license: MIT$", header, re.MULTILINE):
             found.append(f"{name}: add `license: MIT` to the frontmatter")
-        if not SOURCE.search(header):
+        if not re.search(SOURCE.format(name=re.escape(name)), header, re.MULTILINE):
             found.append(
-                f"{name}: add metadata.source, the upstream skill path "
-                "at a full commit SHA"
+                f"{name}: add metadata.source, the upstream skills/<bucket>/{name} "
+                "path at a full commit SHA"
             )
     return found
 
