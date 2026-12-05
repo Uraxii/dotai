@@ -1,7 +1,7 @@
 {
   "name": "mpocock",
-  "version": "1.5.0",
-  "description": "Matt Pocock's handoff and wayfinder skills: compact a conversation into a handoff document, and plan work too big for one session as a map of decision tickets.",
+  "version": "1.6.0",
+  "description": "Matt Pocock's skills for planning, building, and reviewing code: grilling and domain modeling, specs and tickets, TDD, bug diagnosis, code review, wayfinding maps, session handoffs, and more.",
   "author": {
     "name": "Uraxii",
     "url": "https://github.com/Uraxii"
