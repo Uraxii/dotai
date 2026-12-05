@@ -11,6 +11,8 @@ node_modules/
 # secrets and machine-local state, any depth
 *.local
 *local*
+# Matt Pocock's local-markdown tracker docs are skill references, not local state.
+!issue-tracker-local.md
 .env
 .env.*
 auth.json

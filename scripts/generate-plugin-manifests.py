@@ -233,26 +233,38 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "mpocock",
-        "version": "1.5.0",
+        "version": "1.6.0",
         "hooks": ["claude", "codex"],
         "description": (
-            "Matt Pocock's handoff and wayfinder skills: compact a "
-            "conversation into a handoff document, and plan work too big for "
-            "one session as a map of decision tickets."
+            "Matt Pocock's skills for planning, building, and reviewing code: "
+            "grilling and domain modeling, specs and tickets, TDD, bug "
+            "diagnosis, code review, wayfinding maps, session handoffs, and "
+            "more."
         ),
-        "short": "Session handoffs and wayfinding maps.",
+        "short": "Matt Pocock's engineering and productivity skills.",
         "long": (
-            "handoff writes down what a session established, what it decided, "
-            "and what is still open, in a form a fresh agent reads instead of "
-            "the transcript. wayfinder charts work too big for one session as "
-            "a shared map of decision tickets on the issue tracker, then "
-            "resolves them one at a time. Both come from Matt Pocock's skills "
-            "repository, https://github.com/mattpocock/skills, under MIT."
+            "Every skill in the engineering, productivity, and misc buckets of "
+            "Matt Pocock's skills repository, https://github.com/mattpocock/skills, "
+            "under MIT. The engineering skills take an idea from a grilling "
+            "session to a spec, tickets, and code (to-spec, to-tickets, "
+            "implement, tdd, diagnosing-bugs, code-review, pr), and wayfinder "
+            "charts work too big for one session as a map of decision "
+            "tickets. The productivity skills sharpen thinking and writing "
+            "(grilling, teach, writing-for-agents). handoff, a dotai rewrite, "
+            "writes down what a session established, decided, and left open, "
+            "for a fresh agent to read instead of the transcript. Run "
+            "setup-matt-pocock-skills once per repository to configure the "
+            "issue tracker and domain docs the other skills read."
         ),
-        "keywords": ["handoff", "context", "planning"],
+        "keywords": [
+            "handoff", "context", "planning", "tdd", "code-review",
+            "issue-tracker", "domain-modeling",
+        ],
         "prompts": [
             "Write a handoff document for this session.",
             "Wayfind this idea into a map of decision tickets.",
+            "Grill me on this plan.",
+            "Turn this conversation into a spec and break it into tickets.",
         ],
     },
     {
