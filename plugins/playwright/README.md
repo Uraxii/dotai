@@ -35,6 +35,12 @@ copilot plugin marketplace add Uraxii/dotai
 copilot plugin install playwright@Uraxii
 ```
 
+Devin CLI:
+
+```
+devin plugins install Uraxii/dotai#plugins/playwright
+```
+
 For other harnesses, see the [repository README](https://github.com/Uraxii/dotai#install).
 
 ## Source
