@@ -18,8 +18,6 @@
     "user_dirs": ["~/.config/agents/skills"],
     "per_agent_dirs": "docs/agents.md in the skills package (table: agent, --agent, project path, global path)",
     "agent_dirs_checked": {
-      "opencode": {"repo": ".agents/skills/", "user": "~/.config/opencode/skills/"},
-      "hermes-agent": {"repo": ".hermes/skills/", "user": "~/.hermes/skills/"},
       "cursor": {"repo": ".agents/skills/", "user": "~/.cursor/skills/"},
       "gemini-cli": {"repo": ".agents/skills/", "user": "~/.gemini/skills/"}
     },
@@ -46,8 +44,7 @@
       "pkg-creating": {"kind": "doc", "path": "skills@1.10.1 docs/creating-skills.md", "checked": "2026-12-09"},
       "live-help": {"kind": "live", "run": "skills --help", "cli": "skills 1.10.1", "os": "linux-x64", "date": "2026-12-09"},
       "live-list": {"kind": "live", "run": "skills add Uraxii/dotai/plugins/pstack --list (Found 61 skills, poteto-mode listed)", "cli": "skills 1.10.1", "os": "linux-x64", "date": "2026-12-09"},
-      "live-add-project": {"kind": "live", "run": "skills add Uraxii/dotai/plugins/pstack -s poteto-mode -a opencode -a hermes-agent -a cursor -y", "cli": "skills 1.10.1", "os": "linux-x64", "date": "2026-12-09"},
-      "live-add-global": {"kind": "live", "run": "skills add Uraxii/dotai/plugins/pstack -s poteto-mode -a hermes-agent -g -y; hermes skills list", "cli": "skills 1.10.1 + hermes 0.15.2", "os": "linux-x64", "date": "2026-12-09"}
+      "live-add-project": {"kind": "live", "run": "skills add Uraxii/dotai/plugins/pstack -s poteto-mode -a opencode -a hermes-agent -a cursor -y", "cli": "skills 1.10.1", "os": "linux-x64", "date": "2026-12-09"}
     },
     "fields": {
       "/tier": ["pkg-readme", "live-help"],
@@ -61,8 +58,8 @@
       "/skills/repo_dirs": ["pkg-agents", "live-add-project"],
       "/skills/user_dirs": ["pkg-agents"],
       "/skills/per_agent_dirs": ["pkg-agents"],
-      "/skills/agent_dirs_checked": ["pkg-agents", "live-add-project", "live-add-global"],
-      "/skills/install_mode": ["pkg-commands", "live-add-project", "live-add-global"],
+      "/skills/agent_dirs_checked": ["pkg-agents", "live-add-project"],
+      "/skills/install_mode": ["pkg-commands", "live-add-project"],
       "/skills/lockfile": ["pkg-readme"],
       "/skills/frontmatter_required": ["pkg-creating"],
       "/skills/frontmatter_honored": ["pkg-creating"],

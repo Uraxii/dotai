@@ -6,6 +6,18 @@ node = "24.22.2"
 jq = "1.8.1"
 "aqua:rhysd/actionlint" = "1.7.11"
 
+# Devin publishes no GitHub releases; these are the tarballs and checksums from
+# https://static.devin.ai/cli/<version>/manifest.json, which install.sh reads.
+[tools."http:devin"]
+version = "3000.16.16"
+bin_path = "bin"
+
+[tools."http:devin".platforms]
+linux-x64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-x86_64-unknown-linux.tar.gz", checksum = "sha256:1cb9f1395caa1b430154fd8c9420d1f174d5b6a4fa211f472a4bfe957bc84c45" }
+linux-arm64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-aarch64-unknown-linux.tar.gz", checksum = "sha256:bfec88bd4d63fc91531b56f18567d07bf6553e57685b24ee26a48457e0040939" }
+macos-x64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-x86_64-apple-darwin.tar.gz", checksum = "sha256:f59e98fa3ab0c3544d528fc25bd62e3b7993bbbbd2eabce56fc833bec022059e" }
+macos-arm64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-aarch64-apple-darwin.tar.gz", checksum = "sha256:67d056d3a49de614b63364651c0689ed740f70ec7a514cc81fba0821f49e8875" }
+
 [tasks.test]
 description = "Run plugin hook tests and Shunt evals"
 run = "bash scripts/run-hook-tests.sh"

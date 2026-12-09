@@ -36,10 +36,12 @@ def plugins_for(harness):
 
 def hook_events(harness, plugin):
     manifest = json.loads((plugin / MANIFESTS[harness]).read_text())
-    hooks = manifest.get("hooks", "hooks.json" if harness == "copilot" else "hooks/hooks.json")
+    hooks = manifest.get("hooks", "hooks.json" if harness in ("copilot", "devin") else "hooks/hooks.json")
     if isinstance(hooks, str):
         path = plugin / hooks
-        hooks = json.loads(path.read_text()).get("hooks", {}) if path.is_file() else {}
+        data = json.loads(path.read_text()) if path.is_file() else {}
+        # Devin's plugin hooks.json is the event map itself, with no "hooks" wrapper.
+        hooks = data.get("hooks", data)
     return hooks.keys()
 
 

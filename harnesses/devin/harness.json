@@ -3,12 +3,12 @@
   "id": "devin",
   "name": "Devin CLI",
   "tier": "hooks",
-  "cli": {"package": "installer:https://cli.devin.ai/install.sh", "version": "3000.16.16"},
+  "cli": {"package": "http:devin", "version": "3000.16.16", "binary": "devin"},
   "install": {"marketplace": "devin plugins install Uraxii/dotai#plugins/<plugin>"},
   "skills": {
     "plugin_manifest": ".devin-plugin/plugin.json",
     "plugin_dir": "skills",
-    "repo_dirs": [".agents/skills", ".devin/skills", ".windsurf/skills", ".kiro/skills"],
+    "repo_dirs": [".agents/skills", ".devin/skills", ".windsurf/skills", ".kiro/skills", ".claude/skills"],
     "user_dirs": ["~/.agents/skills", "~/.config/devin/skills"],
     "user_dirs_windows": ["%APPDATA%\\devin\\skills"]
   },
@@ -39,6 +39,7 @@
       "stop": {"path": "reason", "with": {"decision": "block"}}
     },
     "block_exit_code": 2,
+    "unix_runner": null,
     "windows": {"field": "shell", "runner": null, "can_start": null}
   },
   "tools": {"ask-user": "ask_user_question", "task-list": "todo_write", "subagent": "run_subagent", "edit-file": "edit"},
@@ -50,17 +51,41 @@
       "skills-doc": {"kind": "doc", "url": "https://docs.devin.ai/cli/extensibility/skills/overview.md", "checked": "2026-12-09"},
       "hooks-doc": {"kind": "doc", "url": "https://docs.devin.ai/cli/extensibility/hooks/overview.md", "checked": "2026-12-09"},
       "lifecycle-doc": {"kind": "doc", "url": "https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.md", "checked": "2026-12-09"},
-      "config-doc": {"kind": "doc", "url": "https://docs.devin.ai/cli/reference/configuration/config-file.md", "checked": "2026-12-09"}
+      "config-doc": {"kind": "doc", "url": "https://docs.devin.ai/cli/reference/configuration/config-file.md", "checked": "2026-12-09"},
+      "mise": {"kind": "repo", "path": "mise.toml", "checked": "2026-12-09"},
+      "live-version": {
+        "kind": "live",
+        "run": "mise exec -- devin --version",
+        "cli": "devin 3000.16.16 (37875ab7ce1e)",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      },
+      "live-skills": {
+        "kind": "live",
+        "run": "devin skills list --process-model in-process (signed out, isolated HOME, one SKILL.md per directory)",
+        "cli": "devin 3000.16.16 (37875ab7ce1e)",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      },
+      "live-signed-out": {
+        "kind": "live",
+        "run": "devin plugins install --local --yes --process-model in-process plugins/steer; devin plugins list; devin plugins info steer; devin --process-model in-process --respect-workspace-trust false -p hi (signed out, isolated HOME)",
+        "cli": "devin 3000.16.16 (37875ab7ce1e)",
+        "os": "linux-x64",
+        "date": "2026-12-09",
+        "result": "plugins commands exit with 'You must be logged in to manage plugins'; -p prompts for login and no SessionStart hook ran"
+      }
     },
     "fields": {
       "/tier": ["plugins-doc"],
-      "/cli/package": ["cli-doc"],
-      "/cli/version": ["changelog"],
-      "/install/marketplace": ["plugins-doc"],
+      "/cli/package": ["mise", "live-version"],
+      "/cli/version": ["mise", "live-version"],
+      "/cli/binary": ["live-version"],
+      "/install/marketplace": ["plugins-doc", "live-signed-out"],
       "/skills/plugin_manifest": ["plugins-doc"],
       "/skills/plugin_dir": ["plugins-doc"],
-      "/skills/repo_dirs": ["skills-doc"],
-      "/skills/user_dirs": ["skills-doc"],
+      "/skills/repo_dirs": ["skills-doc", "live-skills"],
+      "/skills/user_dirs": ["skills-doc", "live-skills"],
       "/skills/user_dirs_windows": ["skills-doc"],
       "/hooks/manifest": ["plugins-doc"],
       "/hooks/root_vars/bash": ["changelog"],
@@ -77,13 +102,17 @@
       "/tools": ["lifecycle-doc"]
     },
     "notes": {
-      "/cli/version": "latest stable entry v3000.16.16, 2026-12-03; not run",
+      "/cli/package": "mise http backend over the tarballs and sha256 sums in https://static.devin.ai/cli/3000.16.16/manifest.json, the manifest install.sh reads",
+      "/cli/version": "latest stable entry v3000.16.16, 2026-12-03; installed and run",
+      "/install/marketplace": "not run: plugins install, list and info all need a signed-in account",
+      "/skills/repo_dirs": "live: a skill in each of the five, in the working directory, is listed; devin skills paths does not name .claude/skills",
+      "/hooks/unix_runner": "not run: a -p session needs a signed-in account before SessionStart hooks fire",
       "/hooks/root_vars/bash": "DEVIN_PLUGIN_ROOT and CLAUDE_PLUGIN_ROOT in v3000.5.20; PLUGIN_ROOT in v3000.11.92",
       "/hooks/root_vars/powershell": "inferred: same environment variable read through $env:; no PowerShell hook run seen",
       "/hooks/windows/field": "v3000.16.11: Claude Code hooks with \"shell\": \"powershell\" run in PowerShell on Windows; not confirmed for plugin hooks.json",
       "/hooks/events": "changelog: PreCompact and PostCompact in v3000.11.92",
       "/tools": "core tool names table"
     },
-    "unverified": ["/hooks/windows/runner", "/hooks/windows/can_start", "/hooks/config_home/var"]
+    "unverified": ["/hooks/windows/runner", "/hooks/windows/can_start", "/hooks/config_home/var", "/hooks/unix_runner"]
   }
 }
