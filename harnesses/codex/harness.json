@@ -1,0 +1,124 @@
+{
+  "$schema": "../schemas/harness.schema.json",
+  "id": "codex",
+  "name": "Codex CLI",
+  "tier": "hooks",
+  "cli": {"package": "npm:@openai/codex", "version": "0.172.0", "binary": "codex"},
+  "install": {
+    "marketplace": "codex plugin marketplace add Uraxii/dotai --ref main",
+    "plugin": "codex plugin add <plugin>@uraxii"
+  },
+  "skills": {
+    "plugin_manifest": ".codex-plugin/plugin.json",
+    "plugin_dir": "skills/",
+    "repo_dirs": [".agents/skills"],
+    "user_dirs": ["~/.agents/skills"],
+    "frontmatter_required": ["name", "description"]
+  },
+  "hooks": {
+    "manifest": "hooks/codex-hooks.json",
+    "root_vars": {
+      "bash": ["PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"],
+      "powershell": ["PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"],
+      "text_substitution": true
+    },
+    "data_vars": ["PLUGIN_DATA", "CLAUDE_PLUGIN_DATA"],
+    "config_home": {"var": "CODEX_HOME", "default": "~/.codex"},
+    "events": {
+      "session-start": "SessionStart",
+      "subagent-start": "SubagentStart",
+      "user-prompt-submit": "UserPromptSubmit",
+      "pre-tool-use": "PreToolUse",
+      "post-tool-use": "PostToolUse",
+      "stop": "Stop"
+    },
+    "tool_matchers": {"file-edit": "apply_patch", "shell": "Bash", "read": null},
+    "envelopes": {
+      "context": {
+        "path": "hookSpecificOutput.additionalContext",
+        "with": {"hookSpecificOutput.hookEventName": "<event>"}
+      },
+      "deny": {
+        "path": "hookSpecificOutput.permissionDecisionReason",
+        "with": {
+          "hookSpecificOutput.hookEventName": "PreToolUse",
+          "hookSpecificOutput.permissionDecision": "deny"
+        }
+      },
+      "stop": {"path": "reason", "with": {"decision": "block"}},
+      "notice": {"path": "systemMessage"}
+    },
+    "block_exit_code": 2,
+    "default_timeout_sec": 600,
+    "trust_bypass_flag": "--dangerously-bypass-hook-trust",
+    "unix_runner": "$SHELL -c",
+    "windows": {
+      "field": "commandWindows",
+      "runner": ["ps-7", "ps-5.1", "cmd"],
+      "can_start": ["ps-5.1", "ps-7"]
+    }
+  },
+  "tools": {"shell": "exec_command", "edit-file": "apply_patch", "subagent": "spawn_agent"},
+  "sources": {
+    "refs": {
+      "hooks-doc": {"kind": "doc", "url": "https://learn.chatgpt.com/docs/hooks", "checked": "2026-12-09"},
+      "skills-doc": {"kind": "doc", "url": "https://learn.chatgpt.com/docs/build-skills", "checked": "2026-12-09"},
+      "plugins-doc": {"kind": "doc", "url": "https://developers.openai.com/plugins/build/plugins", "checked": "2026-12-09"},
+      "codex-source": {
+        "kind": "source",
+        "url": "https://github.com/openai/codex/tree/rust-v0.172.0/codex-rs",
+        "commit": "3d86e43b075adeba2193ec5c22ac92f55afd82e6",
+        "checked": "2026-12-09"
+      },
+      "readme": {"kind": "repo", "path": "README.md", "checked": "2026-12-09"},
+      "live-capture": {
+        "kind": "live",
+        "run": "mise exec npm:@openai/codex@0.172.0 -- python3 harnesses/codex/fixtures/capture.py",
+        "cli": "codex-cli 0.172.0",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      },
+      "live-smoke": {
+        "kind": "live",
+        "run": "mise run smoke:codex",
+        "cli": "codex-cli 0.172.0",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      }
+    },
+    "fields": {
+      "/tier": ["live-capture", "live-smoke"],
+      "/cli": ["live-capture"],
+      "/install/marketplace": ["plugins-doc", "readme"],
+      "/install/plugin": ["readme", "live-smoke"],
+      "/skills/plugin_manifest": ["plugins-doc", "live-capture"],
+      "/skills/plugin_dir": ["plugins-doc", "live-capture"],
+      "/skills/repo_dirs": ["skills-doc", "live-capture"],
+      "/skills/user_dirs": ["skills-doc"],
+      "/skills/frontmatter_required": ["skills-doc"],
+      "/hooks/manifest": ["hooks-doc", "live-capture"],
+      "/hooks/root_vars/bash": ["hooks-doc", "live-capture"],
+      "/hooks/root_vars/powershell": ["codex-source"],
+      "/hooks/root_vars/text_substitution": ["codex-source", "live-capture"],
+      "/hooks/data_vars": ["hooks-doc", "live-capture"],
+      "/hooks/config_home": ["hooks-doc", "live-smoke"],
+      "/hooks/events": ["hooks-doc", "live-capture"],
+      "/hooks/tool_matchers/file-edit": ["hooks-doc", "live-capture"],
+      "/hooks/tool_matchers/shell": ["hooks-doc", "live-capture"],
+      "/hooks/tool_matchers/read": ["live-capture"],
+      "/hooks/envelopes/context": ["hooks-doc", "live-smoke"],
+      "/hooks/envelopes/deny": ["hooks-doc", "live-smoke"],
+      "/hooks/envelopes/stop": ["hooks-doc", "live-smoke"],
+      "/hooks/envelopes/notice": ["hooks-doc"],
+      "/hooks/block_exit_code": ["hooks-doc"],
+      "/hooks/default_timeout_sec": ["hooks-doc"],
+      "/hooks/trust_bypass_flag": ["hooks-doc", "live-smoke"],
+      "/hooks/unix_runner": ["codex-source", "live-capture"],
+      "/hooks/windows/field": ["hooks-doc", "codex-source"],
+      "/hooks/windows/runner": ["codex-source"],
+      "/hooks/windows/can_start": ["codex-source"],
+      "/tools": ["live-capture"]
+    },
+    "unverified": ["/hooks/root_vars/powershell", "/hooks/windows/runner", "/hooks/windows/can_start"]
+  }
+}

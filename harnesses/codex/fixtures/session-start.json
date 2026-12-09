@@ -1,0 +1,9 @@
+{
+  "cwd": "<CWD>",
+  "hook_event_name": "SessionStart",
+  "model": "gpt-5.5",
+  "permission_mode": "bypassPermissions",
+  "session_id": "<SESSION_ID>",
+  "source": "startup",
+  "transcript_path": "<CODEX_HOME>/sessions/<YYYY>/<MM>/<DD>/rollout-<TIMESTAMP>-<SESSION_ID>.jsonl"
+}
