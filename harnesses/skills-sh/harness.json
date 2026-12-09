@@ -23,18 +23,18 @@
       "cursor": {"repo": ".agents/skills/", "user": "~/.cursor/skills/"},
       "gemini-cli": {"repo": ".agents/skills/", "user": "~/.gemini/skills/"}
     },
-    "install_mode": {"default": "symlink to one canonical copy", "flag_copy": "--copy"},
+    "install_mode": {
+      "default": "symlink to one canonical copy",
+      "flag_copy": "--copy",
+      "windows": "copy mode is documented for agents where symlinks are not supported"
+    },
     "lockfile": "skills-lock.json",
     "frontmatter_required": ["name", "description"],
     "frontmatter_honored": ["name", "description", "metadata.internal"],
-    "frontmatter_ignored": "unverified"
+    "frontmatter_ignored": null
   },
-  "hooks": {"supported": false},
+  "hooks": {"command_hooks": false, "windows": {"runner": null}},
   "tools": null,
-  "windows": {
-    "notes": "copy mode is documented for agents where symlinks are not supported",
-    "shell": "not applicable"
-  },
   "telemetry": {"opt_out_env": ["DISABLE_TELEMETRY", "DO_NOT_TRACK"], "side_effect": "opt-out also skips the skills.sh security audit check"},
   "sources": {
     "refs": {
@@ -66,10 +66,10 @@
       "/skills/lockfile": ["pkg-readme"],
       "/skills/frontmatter_required": ["pkg-creating"],
       "/skills/frontmatter_honored": ["pkg-creating"],
-      "/hooks/supported": ["pkg-readme", "live-help"],
-      "/windows/notes": ["pkg-commands"],
+      "/hooks/command_hooks": ["pkg-readme", "live-help"],
+      "/skills/install_mode/windows": ["pkg-commands"],
       "/telemetry": ["pkg-readme", "pkg-commands"]
     },
-    "unverified": ["/skills/frontmatter_ignored", "/windows/shell"]
+    "unverified": ["/skills/frontmatter_ignored", "/hooks/windows/runner", "/skills/plugin_manifest", "/tools"]
   }
 }

@@ -14,7 +14,7 @@
     "local": "pi install <checkout>/plugins/<plugin>",
     "extension": "pi -e <checkout>/plugins/pstack/pi/index.ts",
     "project_flag": "--local",
-    "remote": "unverified"
+    "remote": null
   },
   "skills": {
     "plugin_dir": "skills/",
@@ -41,7 +41,7 @@
       "user_dir": "~/.pi/agent/extensions",
       "repo_dir": ".pi/extensions"
     },
-    "loaded_by_pi_install": false,
+    "loaded_by_install": false,
     "events": {
       "session-start": "session_start",
       "session-end": "session_shutdown",
@@ -68,13 +68,13 @@
     }
   },
   "tools": {
-    "read": "read",
-    "write": "write",
+    "read-file": "read",
+    "write-file": "write",
     "edit-file": "edit",
     "shell": "bash",
     "windows-shell": "powershell",
     "search": "grep",
-    "find": "find",
+    "glob": "find",
     "list": "ls",
     "web-search": null,
     "task-list": null,
@@ -123,7 +123,7 @@
       "/extension/api_package": ["extension-source", "extensions-doc"],
       "/extension/host_provided": ["packages-doc"],
       "/extension/discovery": ["packages-doc", "extensions-doc"],
-      "/extension/loaded_by_pi_install": ["packages-doc", "live-skills-load"],
+      "/extension/loaded_by_install": ["packages-doc", "live-skills-load"],
       "/extension/events": ["extensions-doc", "extension-source"],
       "/extension/registers": ["extension-source", "live-skills-load"],
       "/hooks/command_hooks": ["extensions-doc", "configuration-doc"],
@@ -131,13 +131,13 @@
       "/hooks/windows/field": ["extensions-doc", "configuration-doc"],
       "/hooks/windows/runner": ["windows-doc"],
       "/hooks/windows/can_start": ["windows-doc"],
-      "/tools/read": ["cli-doc", "live-skills-load"],
-      "/tools/write": ["cli-doc", "live-skills-load"],
+      "/tools/read-file": ["cli-doc", "live-skills-load"],
+      "/tools/write-file": ["cli-doc", "live-skills-load"],
       "/tools/edit-file": ["cli-doc", "live-skills-load"],
       "/tools/shell": ["cli-doc", "live-skills-load"],
       "/tools/windows-shell": ["cli-doc", "windows-doc"],
       "/tools/search": ["cli-doc"],
-      "/tools/find": ["cli-doc"],
+      "/tools/glob": ["cli-doc"],
       "/tools/list": ["cli-doc"],
       "/tools/web-search": ["cli-doc"],
       "/tools/task-list": ["cli-doc"],

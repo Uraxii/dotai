@@ -8,16 +8,14 @@
   "skills": {
     "plugin_manifest": ".devin-plugin/plugin.json",
     "plugin_dir": "skills",
-    "project_paths": [".agents/skills", ".devin/skills", ".windsurf/skills", ".kiro/skills"],
-    "user_paths": ["~/.agents/skills", "~/.config/devin/skills"],
-    "user_paths_windows": ["%APPDATA%\\devin\\skills"]
+    "repo_dirs": [".agents/skills", ".devin/skills", ".windsurf/skills", ".kiro/skills"],
+    "user_dirs": ["~/.agents/skills", "~/.config/devin/skills"],
+    "user_dirs_windows": ["%APPDATA%\\devin\\skills"]
   },
   "hooks": {
     "manifest": "hooks.json",
-    "root_vars": {"bash": ["PLUGIN_ROOT", "DEVIN_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"], "powershell": "$env:PLUGIN_ROOT"},
-    "windows_field": "shell",
-    "windows_shells": {"default": "unverified", "ps-5.1": "unverified", "ps-7": "unverified"},
-    "config_home": {"var": "unverified", "default": "~/.config/devin", "windows": "%APPDATA%\\devin"},
+    "root_vars": {"bash": ["PLUGIN_ROOT", "DEVIN_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"], "powershell": ["PLUGIN_ROOT"]},
+    "config_home": {"var": null, "default": "~/.config/devin", "windows_default": "%APPDATA%\\devin"},
     "events": {
       "session-start": "SessionStart",
       "session-end": "SessionEnd",
@@ -32,42 +30,60 @@
     },
     "tool_matchers": {
       "file-edit": "^(edit|write|apply_patch)$",
-      "file-read": "^read$",
+      "read": "^read$",
       "shell": "^exec$"
     },
     "envelopes": {
       "context": {"path": "hookSpecificOutput.additionalContext", "events": ["SessionStart", "UserPromptSubmit", "PostToolUse"]},
-      "deny": {"path": "decision", "value": "block", "reason_path": "reason", "exit_code": 2},
-      "stop": {"path": "decision", "value": "block", "reason_path": "reason"}
-    }
+      "deny": {"path": "reason", "with": {"decision": "block"}},
+      "stop": {"path": "reason", "with": {"decision": "block"}}
+    },
+    "block_exit_code": 2,
+    "windows": {"field": "shell", "runner": null, "can_start": null}
   },
   "tools": {"ask-user": "ask_user_question", "task-list": "todo_write", "subagent": "run_subagent", "edit-file": "edit"},
   "sources": {
-    "/tier": [{"url": "https://docs.devin.ai/cli/extensibility/plugins/overview.md", "checked": "2026-12-09"}],
-    "/cli/package": [{"url": "https://docs.devin.ai/cli/index.md", "checked": "2026-12-09"}],
-    "/cli/version": [{"url": "https://docs.devin.ai/cli/changelog/stable.md", "checked": "2026-12-09", "note": "latest stable entry v3000.16.16, 2026-12-03; not run"}],
-    "/install/marketplace": [{"url": "https://docs.devin.ai/cli/extensibility/plugins/overview.md", "checked": "2026-12-09"}],
-    "/skills/plugin_manifest": [{"url": "https://docs.devin.ai/cli/extensibility/plugins/overview.md", "checked": "2026-12-09"}],
-    "/skills/plugin_dir": [{"url": "https://docs.devin.ai/cli/extensibility/plugins/overview.md", "checked": "2026-12-09"}],
-    "/skills/project_paths": [{"url": "https://docs.devin.ai/cli/extensibility/skills/overview.md", "checked": "2026-12-09"}],
-    "/skills/user_paths": [{"url": "https://docs.devin.ai/cli/extensibility/skills/overview.md", "checked": "2026-12-09"}],
-    "/skills/user_paths_windows": [{"url": "https://docs.devin.ai/cli/extensibility/skills/overview.md", "checked": "2026-12-09"}],
-    "/hooks/manifest": [{"url": "https://docs.devin.ai/cli/extensibility/plugins/overview.md", "checked": "2026-12-09"}],
-    "/hooks/root_vars/bash": [{"url": "https://docs.devin.ai/cli/changelog/stable.md", "checked": "2026-12-09", "note": "DEVIN_PLUGIN_ROOT and CLAUDE_PLUGIN_ROOT in v3000.5.20; PLUGIN_ROOT in v3000.11.92"}],
-    "/hooks/root_vars/powershell": [{"url": "https://docs.devin.ai/cli/changelog/stable.md", "checked": "2026-12-09", "note": "inferred: same environment variable read through $env:; no PowerShell hook run seen"}],
-    "/hooks/windows_field": [{"url": "https://docs.devin.ai/cli/changelog/stable.md", "checked": "2026-12-09", "note": "v3000.16.11: Claude Code hooks with \"shell\": \"powershell\" run in PowerShell on Windows; not confirmed for plugin hooks.json"}],
-    "/hooks/windows_shells": "unverified",
-    "/hooks/config_home/var": "unverified",
-    "/hooks/config_home/default": [{"url": "https://docs.devin.ai/cli/reference/configuration/config-file.md", "checked": "2026-12-09"}],
-    "/hooks/config_home/windows": [{"url": "https://docs.devin.ai/cli/reference/configuration/config-file.md", "checked": "2026-12-09"}],
-    "/hooks/events": [
-      {"url": "https://docs.devin.ai/cli/extensibility/hooks/overview.md", "checked": "2026-12-09"},
-      {"url": "https://docs.devin.ai/cli/changelog/stable.md", "checked": "2026-12-09", "note": "PreCompact and PostCompact in v3000.11.92"}
-    ],
-    "/hooks/tool_matchers": [{"url": "https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.md", "checked": "2026-12-09"}],
-    "/hooks/envelopes/context": [{"url": "https://docs.devin.ai/cli/extensibility/hooks/overview.md", "checked": "2026-12-09"}],
-    "/hooks/envelopes/deny": [{"url": "https://docs.devin.ai/cli/extensibility/hooks/overview.md", "checked": "2026-12-09"}],
-    "/hooks/envelopes/stop": [{"url": "https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.md", "checked": "2026-12-09"}],
-    "/tools": [{"url": "https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.md", "checked": "2026-12-09", "note": "core tool names table"}]
+    "refs": {
+      "plugins-doc": {"kind": "doc", "url": "https://docs.devin.ai/cli/extensibility/plugins/overview.md", "checked": "2026-12-09"},
+      "cli-doc": {"kind": "doc", "url": "https://docs.devin.ai/cli/index.md", "checked": "2026-12-09"},
+      "changelog": {"kind": "doc", "url": "https://docs.devin.ai/cli/changelog/stable.md", "checked": "2026-12-09"},
+      "skills-doc": {"kind": "doc", "url": "https://docs.devin.ai/cli/extensibility/skills/overview.md", "checked": "2026-12-09"},
+      "hooks-doc": {"kind": "doc", "url": "https://docs.devin.ai/cli/extensibility/hooks/overview.md", "checked": "2026-12-09"},
+      "lifecycle-doc": {"kind": "doc", "url": "https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.md", "checked": "2026-12-09"},
+      "config-doc": {"kind": "doc", "url": "https://docs.devin.ai/cli/reference/configuration/config-file.md", "checked": "2026-12-09"}
+    },
+    "fields": {
+      "/tier": ["plugins-doc"],
+      "/cli/package": ["cli-doc"],
+      "/cli/version": ["changelog"],
+      "/install/marketplace": ["plugins-doc"],
+      "/skills/plugin_manifest": ["plugins-doc"],
+      "/skills/plugin_dir": ["plugins-doc"],
+      "/skills/repo_dirs": ["skills-doc"],
+      "/skills/user_dirs": ["skills-doc"],
+      "/skills/user_dirs_windows": ["skills-doc"],
+      "/hooks/manifest": ["plugins-doc"],
+      "/hooks/root_vars/bash": ["changelog"],
+      "/hooks/root_vars/powershell": ["changelog"],
+      "/hooks/windows/field": ["changelog"],
+      "/hooks/config_home/default": ["config-doc"],
+      "/hooks/config_home/windows_default": ["config-doc"],
+      "/hooks/events": ["hooks-doc", "changelog"],
+      "/hooks/tool_matchers": ["lifecycle-doc"],
+      "/hooks/envelopes/context": ["hooks-doc"],
+      "/hooks/envelopes/deny": ["hooks-doc"],
+      "/hooks/envelopes/stop": ["lifecycle-doc"],
+      "/hooks/block_exit_code": ["hooks-doc"],
+      "/tools": ["lifecycle-doc"]
+    },
+    "notes": {
+      "/cli/version": "latest stable entry v3000.16.16, 2026-12-03; not run",
+      "/hooks/root_vars/bash": "DEVIN_PLUGIN_ROOT and CLAUDE_PLUGIN_ROOT in v3000.5.20; PLUGIN_ROOT in v3000.11.92",
+      "/hooks/root_vars/powershell": "inferred: same environment variable read through $env:; no PowerShell hook run seen",
+      "/hooks/windows/field": "v3000.16.11: Claude Code hooks with \"shell\": \"powershell\" run in PowerShell on Windows; not confirmed for plugin hooks.json",
+      "/hooks/events": "changelog: PreCompact and PostCompact in v3000.11.92",
+      "/tools": "core tool names table"
+    },
+    "unverified": ["/hooks/windows/runner", "/hooks/windows/can_start", "/hooks/config_home/var"]
   }
 }

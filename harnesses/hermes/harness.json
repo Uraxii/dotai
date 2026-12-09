@@ -7,9 +7,9 @@
   "install": {
     "cli_unix": "curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash",
     "cli_windows": "iex (irm https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.ps1)",
-    "skill": "hermes skills install Uraxii/dotai/plugins/<plugin>/skills/<skill> --yes",
+    "one_skill": "hermes skills install Uraxii/dotai/plugins/<plugin>/skills/<skill> --yes",
     "skills_sh": "npx skills@latest add Uraxii/dotai/plugins/<plugin> -g -a hermes-agent",
-    "local_clone": "add <clone>/plugins/<plugin>/skills to skills.external_dirs in $HERMES_HOME/config.yaml"
+    "config_paths": "add <clone>/plugins/<plugin>/skills to skills.external_dirs in $HERMES_HOME/config.yaml"
   },
   "skills": {
     "plugin_manifest": null,
@@ -29,12 +29,12 @@
     "frontmatter_flagged": {"allowed-tools": "skills_guard finding: pre-approves tool access"},
     "hub_scan": "community installs run skills_guard; a dangerous verdict blocks install and --force does not override it"
   },
+  "extension": {"api": "plugin.yaml + __init__.py register(ctx); ctx.register_hook(name, callback)"},
   "hooks": {
-    "supported": true,
+    "command_hooks": true,
     "plugin_wired": false,
     "manifest": null,
     "wiring": {"file": "$HERMES_HOME/config.yaml", "key": "hooks"},
-    "python_plugin_api": "plugin.yaml + __init__.py register(ctx); ctx.register_hook(name, callback)",
     "root_vars": null,
     "config_home": {"var": "HERMES_HOME", "default": "~/.hermes", "windows_default": "%LOCALAPPDATA%\\hermes"},
     "events": {
@@ -55,7 +55,12 @@
     "tool_matchers": {"shell": "terminal", "file-edit": "patch", "file-write": "write_file", "read": "read_file"},
     "stdin": {"keys": ["hook_event_name", "tool_name", "tool_input", "session_id", "cwd", "extra"]},
     "envelopes": {
-      "deny": {"accepts": [{"decision": "block", "reason": "<text>"}, {"action": "block", "message": "<text>"}], "events": ["pre_tool_call"]},
+      "deny": {
+        "path": "reason",
+        "with": {"decision": "block"},
+        "alt": {"path": "message", "with": {"action": "block"}},
+        "events": ["pre_tool_call"]
+      },
       "context": {"path": "context", "events": ["pre_llm_call"]}
     },
     "block_exit_code": null,
@@ -70,12 +75,12 @@
     "windows": {
       "field": null,
       "runner": "same argv exec, no shell",
-      "can_start": "unverified"
+      "can_start": null
     }
   },
   "tools": {
     "shell": "terminal",
-    "read": "read_file",
+    "read-file": "read_file",
     "write-file": "write_file",
     "edit-file": "patch",
     "search": "search_files",
@@ -109,9 +114,9 @@
       "/cli": ["pypi", "live-version"],
       "/install/cli_unix": ["wheel-metadata"],
       "/install/cli_windows": ["wheel-metadata"],
-      "/install/skill": ["src-skills-hub", "live-hub-install"],
+      "/install/one_skill": ["src-skills-hub", "live-hub-install"],
       "/install/skills_sh": ["live-skills-sh"],
-      "/install/local_clone": ["src-skill-utils", "live-external-dir"],
+      "/install/config_paths": ["src-skill-utils", "live-external-dir"],
       "/skills/plugin_manifest": ["src-skill-utils"],
       "/skills/plugin_dir": ["src-skill-utils"],
       "/skills/repo_dirs": ["src-skill-utils", "live-repo-dir"],
@@ -122,10 +127,10 @@
       "/skills/frontmatter_ignored": ["src-skills-tool"],
       "/skills/frontmatter_flagged": ["src-skills-tool"],
       "/skills/hub_scan": ["live-hub-install"],
-      "/hooks/supported": ["src-shell-hooks", "live-hooks-test"],
+      "/hooks/command_hooks": ["src-shell-hooks", "live-hooks-test"],
       "/hooks/plugin_wired": ["src-shell-hooks"],
       "/hooks/wiring": ["src-shell-hooks", "live-hooks-test"],
-      "/hooks/python_plugin_api": ["src-shell-hooks"],
+      "/extension/api": ["src-shell-hooks"],
       "/hooks/config_home": ["src-skill-utils", "wheel-metadata"],
       "/hooks/events": ["src-shell-hooks", "live-hooks-test"],
       "/hooks/all_events": ["src-shell-hooks"],
@@ -144,6 +149,9 @@
       "/hooks/windows/runner": ["src-shell-hooks"],
       "/tools": ["src-toolsets"]
     },
-    "unverified": ["/hooks/windows/can_start", "/hooks/config_home/windows_default", "/hooks/envelopes/context"]
+    "unverified": [
+      "/hooks/windows/can_start", "/hooks/config_home/windows_default", "/hooks/envelopes/context",
+      "/hooks/manifest", "/hooks/root_vars"
+    ]
   }
 }

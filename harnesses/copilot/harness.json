@@ -20,7 +20,7 @@
   "hooks": {
     "manifest": "hooks/copilot-hooks.json",
     "manifest_field": "hooks",
-    "manifest_default": ["hooks.json", "hooks/hooks.json"],
+    "default_manifest": ["hooks.json", "hooks/hooks.json"],
     "root_vars": {
       "bash": ["PLUGIN_ROOT", "COPILOT_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"],
       "powershell": ["PLUGIN_ROOT", "COPILOT_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"],
@@ -44,12 +44,12 @@
     },
     "tool_matchers": {"file-edit": "edit|create|apply_patch", "shell": "bash", "read": "view"},
     "claude_format_tool_matchers": {"shell": "Bash", "read": "Read", "subagent": "Agent"},
-    "matcher_syntax": "anchored regex ^(?:PATTERN)$ against toolName",
+    "matcher": {"syntax": "anchored regex ^(?:PATTERN)$ against toolName"},
     "envelopes": {
       "context": {"path": "additionalContext"},
       "deny": {"path": "permissionDecisionReason", "with": {"permissionDecision": "deny"}},
       "stop": {"path": "reason", "with": {"decision": "block"}},
-      "notice": "unverified"
+      "notice": null
     },
     "block_exit_code": 2,
     "default_timeout_sec": 30,
@@ -59,17 +59,17 @@
     "windows": {
       "field": "powershell",
       "fallback_field": "command",
-      "runner": "unverified",
+      "runner": null,
       "can_start": ["ps-7"]
     }
   },
   "tools": {
     "shell": "bash",
-    "read": "view",
+    "read-file": "view",
     "edit-file": "edit",
     "create-file": "create",
     "subagent": "task",
-    "skill": "skill"
+    "skill-load": "skill"
   },
   "sources": {
     "refs": {
@@ -117,7 +117,7 @@
       "/agents": ["plugins-doc", "live-capture"],
       "/hooks/manifest": ["readme", "live-smoke"],
       "/hooks/manifest_field": ["plugins-doc", "live-smoke"],
-      "/hooks/manifest_default": ["hooks-doc", "plugins-doc", "live-capture", "live-envelopes"],
+      "/hooks/default_manifest": ["hooks-doc", "plugins-doc", "live-capture", "live-envelopes"],
       "/hooks/root_vars/bash": ["changelog", "live-capture"],
       "/hooks/root_vars/powershell": [],
       "/hooks/root_vars/text_substitution": ["live-capture"],
@@ -137,7 +137,7 @@
       "/hooks/tool_matchers/shell": ["hooks-doc", "live-capture", "live-envelopes"],
       "/hooks/tool_matchers/read": ["live-capture", "live-envelopes"],
       "/hooks/claude_format_tool_matchers": ["hooks-doc", "changelog", "live-capture"],
-      "/hooks/matcher_syntax": ["hooks-doc", "changelog", "live-envelopes"],
+      "/hooks/matcher/syntax": ["hooks-doc", "changelog", "live-envelopes"],
       "/hooks/envelopes/context": ["hooks-doc", "live-envelopes", "live-smoke"],
       "/hooks/envelopes/deny": ["hooks-doc", "live-envelopes", "live-smoke"],
       "/hooks/envelopes/stop": ["hooks-doc", "live-envelopes", "live-smoke"],

@@ -6,9 +6,10 @@
   "cli": {"package": "npm:@opencode/cli", "version": "2.5.0", "binary": "opencode"},
   "install": {
     "cli": "npm install -g @opencode/cli",
-    "local_clone": "ln -s <clone>/plugins/<plugin>/skills ~/.config/opencode/skills",
+    "local_symlink": "ln -s <clone>/plugins/<plugin>/skills ~/.config/opencode/skills",
     "config_paths": "add <clone>/plugins/<plugin>/skills to skills.paths in ~/.config/opencode/opencode.json",
-    "skills_sh": "npx skills@latest add Uraxii/dotai/plugins/<plugin> -a opencode"
+    "skills_sh": "npx skills@latest add Uraxii/dotai/plugins/<plugin> -a opencode",
+    "windows": "standalone Windows CLI binaries and desktop installers; Windows package managers are not supported"
   },
   "skills": {
     "plugin_manifest": null,
@@ -25,38 +26,36 @@
     "skill_tool": "skill",
     "permission_action": "skill"
   },
+  "extension": {
+    "language": "TypeScript or JavaScript",
+    "discovery": {"user_dir": "~/.config/opencode/plugins/", "repo_dir": ".opencode/plugins/"},
+    "config_key": "plugins",
+    "hook_domains": {
+      "session": [
+        "fork",
+        "prompt",
+        "context",
+        "compaction",
+        "generate",
+        "title",
+        "model.request",
+        "http.request",
+        "http.response",
+        "retry"
+      ],
+      "permission": ["evaluate"],
+      "shell": ["create.before"],
+      "tool": ["execute.before", "execute.after"]
+    }
+  },
   "hooks": {
-    "supported": false,
-    "shell_hooks": false,
-    "plugin_api": {
-      "language": "TypeScript or JavaScript",
-      "user_dir": "~/.config/opencode/plugins/",
-      "repo_dir": ".opencode/plugins/",
-      "config_key": "plugins",
-      "hook_domains": {
-        "session": [
-          "fork",
-          "prompt",
-          "context",
-          "compaction",
-          "generate",
-          "title",
-          "model.request",
-          "http.request",
-          "http.response",
-          "retry"
-        ],
-        "permission": ["evaluate"],
-        "shell": ["create.before"],
-        "tool": ["execute.before", "execute.after"]
-      }
-    },
+    "command_hooks": false,
     "config_home": {"var": "XDG_CONFIG_HOME", "default": "~/.config/opencode"},
-    "windows": {"field": null, "can_start": "unverified"}
+    "windows": {"field": null, "runner": null, "can_start": null}
   },
   "tools": {
     "shell": "shell",
-    "read": "read",
+    "read-file": "read",
     "write-file": "write",
     "edit-file": "edit",
     "patch": "patch",
@@ -68,10 +67,6 @@
     "web-fetch": "webfetch",
     "web-search": "websearch",
     "task-list": null
-  },
-  "windows": {
-    "install": "standalone Windows CLI binaries and desktop installers; Windows package managers are not supported",
-    "shell": "unverified"
   },
   "sources": {
     "refs": {
@@ -139,7 +134,7 @@
       "/tier": ["docs-plugins", "docs-plugins-server"],
       "/cli": ["npm", "docs-intro", "live-version"],
       "/install/cli": ["docs-intro"],
-      "/install/local_clone": ["readme", "live-skill-dirs", "live-v1"],
+      "/install/local_symlink": ["readme", "live-skill-dirs", "live-v1"],
       "/install/config_paths": ["builtin-skill-v1", "live-skills-paths"],
       "/install/skills_sh": ["live-skills-sh", "live-skill-dirs"],
       "/skills/plugin_manifest": ["docs-skills"],
@@ -155,14 +150,13 @@
       "/skills/frontmatter_ignored": ["docs-skills"],
       "/skills/skill_tool": ["docs-skills", "docs-tools"],
       "/skills/permission_action": ["docs-skills"],
-      "/hooks/supported": ["docs-plugins-server"],
-      "/hooks/shell_hooks": ["docs-plugins", "docs-plugins-server"],
-      "/hooks/plugin_api": ["docs-plugins", "docs-plugins-server"],
+      "/hooks/command_hooks": ["docs-plugins", "docs-plugins-server"],
+      "/extension": ["docs-plugins", "docs-plugins-server"],
       "/hooks/config_home": ["builtin-skill", "builtin-skill-v1", "live-paths"],
       "/hooks/windows/field": ["docs-plugins-server"],
       "/tools": ["docs-tools"],
-      "/windows/install": ["docs-intro"]
+      "/install/windows": ["docs-intro"]
     },
-    "unverified": ["/hooks/windows/can_start", "/windows/shell", "/skills/frontmatter_required", "/tools/task-list"]
+    "unverified": ["/hooks/windows/can_start", "/hooks/windows/runner", "/skills/frontmatter_required", "/tools/task-list"]
   }
 }
