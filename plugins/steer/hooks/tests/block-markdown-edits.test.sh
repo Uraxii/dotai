@@ -214,10 +214,8 @@ decide "$worktree/.ai/notes.md" "$(user_prompt 'fix the parser')"
 expect_equal "a nested repo's own .ai/ allows" allow "$DECISION"
 decide "$worktree/README.md" "$(user_prompt 'fix the parser')"
 expect_equal "a nested repo's README still denies" deny "$DECISION"
-decide "$project/.hermes/plans/2026-01-01_000000-x.md" "$(user_prompt 'fix the parser')" Write
-expect_equal "a Hermes plan in <root>/.hermes/plans/ allows" allow "$DECISION"
-decide "$project/docs/.hermes/plans/x.md" "$(user_prompt 'fix the parser')" Write
-expect_equal "a .hermes/plans/ below the root does not count" deny "$DECISION"
+decide "$project/.hermes/plans/x.md" "$(user_prompt 'fix the parser')" Write
+expect_equal "a plans/ directory outside .ai/ denies" deny "$DECISION"
 plain="$WORK/plain"
 mkdir -p "$plain"
 CLAUDE_PROJECT_DIR=$plain decide "$plain/.ai/x.md" "$(user_prompt 'fix the parser')"
