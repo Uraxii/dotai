@@ -1,0 +1,11 @@
+{
+  "cwd": "<CWD>",
+  "sessionId": "<UUID>",
+  "timestamp": 1700000000000,
+  "toolArgs": {
+    "command": "cat small.txt",
+    "description": "Capture"
+  },
+  "toolCallId": "call_capture",
+  "toolName": "bash"
+}

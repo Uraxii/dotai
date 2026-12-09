@@ -1,0 +1,14 @@
+{
+  "cwd": "<CWD>",
+  "sessionId": "<UUID>",
+  "timestamp": 1700000000000,
+  "toolArgs": {
+    "agent_type": "explore",
+    "description": "Probe subagent",
+    "mode": "sync",
+    "name": "probe",
+    "prompt": "Reply done."
+  },
+  "toolCallId": "call_capture",
+  "toolName": "task"
+}

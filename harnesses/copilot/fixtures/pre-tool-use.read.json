@@ -1,0 +1,10 @@
+{
+  "cwd": "<CWD>",
+  "sessionId": "<UUID>",
+  "timestamp": 1700000000000,
+  "toolArgs": {
+    "path": "<CWD>/small.txt"
+  },
+  "toolCallId": "call_capture",
+  "toolName": "view"
+}

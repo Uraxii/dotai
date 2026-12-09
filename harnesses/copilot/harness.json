@@ -1,0 +1,164 @@
+{
+  "$schema": "../schemas/harness.schema.json",
+  "id": "copilot",
+  "name": "GitHub Copilot CLI",
+  "tier": "agents",
+  "cli": {"package": "npm:@github/copilot", "version": "1.0.116", "binary": "copilot"},
+  "install": {
+    "marketplace": "copilot plugin marketplace add Uraxii/dotai",
+    "plugin": "copilot plugin install <plugin>@Uraxii"
+  },
+  "skills": {
+    "plugin_manifest": "plugin.json",
+    "plugin_manifest_search": [".plugin/plugin.json", "plugin.json", ".github/plugin/plugin.json", ".claude-plugin/plugin.json"],
+    "plugin_dir": "skills/",
+    "repo_dirs": [".github/skills", ".claude/skills", ".agents/skills"],
+    "user_dirs": ["~/.copilot/skills", "~/.agents/skills"],
+    "frontmatter_required": ["name", "description"]
+  },
+  "agents": {"plugin_dir": "agents/", "file_suffix": ".agent.md"},
+  "hooks": {
+    "manifest": "hooks/copilot-hooks.json",
+    "manifest_field": "hooks",
+    "manifest_default": ["hooks.json", "hooks/hooks.json"],
+    "root_vars": {
+      "bash": ["PLUGIN_ROOT", "COPILOT_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"],
+      "powershell": ["PLUGIN_ROOT", "COPILOT_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"],
+      "text_substitution": true
+    },
+    "data_vars": ["COPILOT_PLUGIN_DATA", "CLAUDE_PLUGIN_DATA"],
+    "project_dir_vars": ["COPILOT_PROJECT_DIR", "CLAUDE_PROJECT_DIR"],
+    "config_home": {"var": "COPILOT_HOME", "default": "~/.copilot"},
+    "events": {
+      "session-start": "sessionStart",
+      "subagent-start": "subagentStart",
+      "user-prompt-submit": "userPromptSubmitted",
+      "pre-tool-use": "preToolUse",
+      "post-tool-use": "postToolUse",
+      "stop": "agentStop"
+    },
+    "claude_format_events": {
+      "session-start": "SessionStart",
+      "pre-tool-use": "PreToolUse",
+      "stop": "Stop"
+    },
+    "tool_matchers": {"file-edit": "edit|create|apply_patch", "shell": "bash", "read": "view"},
+    "claude_format_tool_matchers": {"shell": "Bash", "read": "Read", "subagent": "Agent"},
+    "matcher_syntax": "anchored regex ^(?:PATTERN)$ against toolName",
+    "envelopes": {
+      "context": {"path": "additionalContext"},
+      "deny": {"path": "permissionDecisionReason", "with": {"permissionDecision": "deny"}},
+      "stop": {"path": "reason", "with": {"decision": "block"}},
+      "notice": "unverified"
+    },
+    "block_exit_code": 2,
+    "default_timeout_sec": 30,
+    "timeout_field": "timeoutSec",
+    "stop_block_limit": 8,
+    "unix_runner": "/bin/bash",
+    "windows": {
+      "field": "powershell",
+      "fallback_field": "command",
+      "runner": "unverified",
+      "can_start": ["ps-7"]
+    }
+  },
+  "tools": {
+    "shell": "bash",
+    "read": "view",
+    "edit-file": "edit",
+    "create-file": "create",
+    "subagent": "task",
+    "skill": "skill"
+  },
+  "sources": {
+    "refs": {
+      "hooks-doc": {"kind": "doc", "url": "https://docs.github.com/en/copilot/reference/hooks-reference", "checked": "2026-12-09"},
+      "use-hooks-doc": {"kind": "doc", "url": "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks", "checked": "2026-12-09"},
+      "skills-doc": {"kind": "doc", "url": "https://docs.github.com/en/copilot/concepts/agents/about-agent-skills", "checked": "2026-12-09"},
+      "plugins-doc": {"kind": "doc", "url": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference", "checked": "2026-12-09"},
+      "changelog": {"kind": "source", "path": "changelog.json in the @github/copilot@1.0.116 dist (unpacked under the copilot cache, pkg/<platform>/1.0.116/)", "checked": "2026-12-09"},
+      "settings-schema": {"kind": "source", "path": "powershellFlags setting description embedded in prebuilds/<platform>/runtime.node of @github/copilot@1.0.116", "checked": "2026-12-09"},
+      "readme": {"kind": "repo", "path": "README.md", "checked": "2026-12-09"},
+      "live-capture": {
+        "kind": "live",
+        "run": "mise exec npm:@github/copilot@1.0.116 -- python3 harnesses/copilot/fixtures/capture.py",
+        "cli": "GitHub Copilot CLI 1.0.116",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      },
+      "live-envelopes": {
+        "kind": "live",
+        "run": "mise exec npm:@github/copilot@1.0.116 -- python3 harnesses/copilot/fixtures/envelopes.py",
+        "cli": "GitHub Copilot CLI 1.0.116",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      },
+      "live-smoke": {
+        "kind": "live",
+        "run": "mise run smoke:copilot",
+        "cli": "GitHub Copilot CLI 1.0.116",
+        "os": "linux-x64",
+        "date": "2026-12-09",
+        "result": "personal-instructions ok, shunt ok, steer recap fails for claude-fable-5 (0 recaps, expected 1); other models pass"
+      }
+    },
+    "fields": {
+      "/tier": ["live-capture", "live-smoke"],
+      "/cli": ["live-capture"],
+      "/install/marketplace": ["plugins-doc", "readme"],
+      "/install/plugin": ["plugins-doc", "readme"],
+      "/skills/plugin_manifest": ["plugins-doc", "live-capture"],
+      "/skills/plugin_manifest_search": ["plugins-doc"],
+      "/skills/plugin_dir": ["plugins-doc", "live-capture"],
+      "/skills/repo_dirs": ["skills-doc", "live-capture"],
+      "/skills/user_dirs": ["skills-doc", "live-capture"],
+      "/skills/frontmatter_required": [],
+      "/agents": ["plugins-doc", "live-capture"],
+      "/hooks/manifest": ["readme", "live-smoke"],
+      "/hooks/manifest_field": ["plugins-doc", "live-smoke"],
+      "/hooks/manifest_default": ["hooks-doc", "plugins-doc", "live-capture", "live-envelopes"],
+      "/hooks/root_vars/bash": ["changelog", "live-capture"],
+      "/hooks/root_vars/powershell": [],
+      "/hooks/root_vars/text_substitution": ["live-capture"],
+      "/hooks/data_vars": ["changelog", "live-capture"],
+      "/hooks/project_dir_vars": ["changelog", "live-capture"],
+      "/hooks/config_home": ["hooks-doc", "plugins-doc", "live-capture"],
+      "/hooks/events/session-start": ["hooks-doc", "live-capture"],
+      "/hooks/events/subagent-start": ["hooks-doc", "live-capture"],
+      "/hooks/events/user-prompt-submit": ["hooks-doc"],
+      "/hooks/events/pre-tool-use": ["hooks-doc", "live-capture"],
+      "/hooks/events/post-tool-use": ["hooks-doc"],
+      "/hooks/events/stop": ["hooks-doc", "live-capture"],
+      "/hooks/claude_format_events/session-start": ["hooks-doc", "changelog", "live-capture"],
+      "/hooks/claude_format_events/pre-tool-use": ["hooks-doc", "changelog", "live-capture"],
+      "/hooks/claude_format_events/stop": ["hooks-doc"],
+      "/hooks/tool_matchers/file-edit": ["live-capture"],
+      "/hooks/tool_matchers/shell": ["hooks-doc", "live-capture", "live-envelopes"],
+      "/hooks/tool_matchers/read": ["live-capture", "live-envelopes"],
+      "/hooks/claude_format_tool_matchers": ["hooks-doc", "changelog", "live-capture"],
+      "/hooks/matcher_syntax": ["hooks-doc", "changelog", "live-envelopes"],
+      "/hooks/envelopes/context": ["hooks-doc", "live-envelopes", "live-smoke"],
+      "/hooks/envelopes/deny": ["hooks-doc", "live-envelopes", "live-smoke"],
+      "/hooks/envelopes/stop": ["hooks-doc", "live-envelopes", "live-smoke"],
+      "/hooks/envelopes/notice": [],
+      "/hooks/block_exit_code": ["hooks-doc"],
+      "/hooks/default_timeout_sec": ["hooks-doc"],
+      "/hooks/timeout_field": ["hooks-doc"],
+      "/hooks/stop_block_limit": ["hooks-doc"],
+      "/hooks/unix_runner": ["live-capture"],
+      "/hooks/windows/field": ["hooks-doc", "use-hooks-doc"],
+      "/hooks/windows/fallback_field": ["hooks-doc", "changelog"],
+      "/hooks/windows/runner": [],
+      "/hooks/windows/can_start": ["use-hooks-doc"],
+      "/tools": ["live-capture"]
+    },
+    "unverified": [
+      "/skills/frontmatter_required",
+      "/hooks/root_vars/powershell",
+      "/hooks/envelopes/notice",
+      "/hooks/windows/runner",
+      "/hooks/windows/can_start"
+    ]
+  }
+}
