@@ -10,5 +10,7 @@
 | Q4 | Done state? | All phases, after a prototype on several plugins. | Phase P and gate 12.2 |
 | Q5 | Where does `add-harness` live? | `.agents/skills/add-harness/`. You add pointer lines to `CLAUDE.md` and `AGENTS.md`. | 6.2 |
 | Q6 | Detect stale harness guidance? | Research first (phase R). If no reliable, easy-to-extend signal exists, drop all staleness checks. | Phase R, 12.4, gate X7 |
+| Q7 | opencode and Hermes now have hooks or a plugin API (phase 0 finding). Which tier? | Drop both harnesses. | Six harnesses remain. Profiles, README lines, and setup-pstack rows removed. |
+| Q8 | Devin live runs? | Install the Devin CLI through this repo's mise setup. | Phase 0 Devin facts move from docs to live where no account is needed. |
 
 Back to [index](README.md).

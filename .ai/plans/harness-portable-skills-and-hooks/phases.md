@@ -24,7 +24,7 @@ Phases 4 and 5 do not depend on phases 1 to 3. They can run in parallel after th
 
 | Phase | Scope | Pilot | Done when | PRs into `develop` |
 |---|---|---|---|---|
-| 0 | `harness.json` and fixtures for the 8 current harnesses. Confirm Windows hook behavior and `ps-5.1` / `ps-7` support per harness. | Codex | Each profile field has a source or a recorded live run. | 1 |
+| 0 | `harness.json` and fixtures for the 6 current harnesses. Confirm Windows hook behavior and `ps-5.1` / `ps-7` support per harness. | Codex | Each profile field has a source or a recorded live run. | 1 |
 | P | Prototype (table 12.1) on a throwaway branch. | 4 plugins + stub harness | Each gate criterion in table 12.2 has a measured result. | 0 (report only) |
 | R | Research: can CI detect a harness breaking change and print guidance ([12.4](break-detection-research.md))? Runs in parallel with P. | Claude, Codex, Copilot | Decision R-go or R-no-go recorded with evidence. | 0 (report only); R-go work lands in phase 4 |
 | 1 | Production `harnesses/schemas/`, `hook-primitives/`, `hook-contract-tests.py`, pwsh and `check-jsonschema` in `mise.toml`. | from prototype | Contract tests pass for the prototype plugins on `bash` and `ps-7`. | 1 |

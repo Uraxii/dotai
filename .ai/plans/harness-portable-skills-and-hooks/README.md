@@ -6,7 +6,7 @@ Status: draft for review. Base: `main` at `5f2d8ec`. Work goes on a branch from 
 
 | Target | Requirement |
 |---|---|
-| Skills | Work on every supported harness: Claude Code, Codex, Copilot CLI, Devin, Pi, opencode, Hermes, skills.sh targets. |
+| Skills | Work on every supported harness: Claude Code, Codex, Copilot CLI, Devin, Pi, skills.sh targets. opencode and Hermes are dropped (owner, 2026-12-09). |
 | Hooks | Each hook declares the shells it supports: `bash`, `ps-5.1`, `ps-7`. Each declared shell is implemented and tested. |
 | Plugin requirements | Each plugin carries `plugin.spec.json` with its runtime and shell requirements and its hooks. |
 | Per-harness guidance | Each harness has its own guide, data profile, fixtures, and tests, in one folder. |

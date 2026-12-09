@@ -1,7 +1,7 @@
 # dotai
 
-Skills and agents for Claude Code, Codex, GitHub Copilot CLI, Devin, opencode,
-and Hermes, written in the open Agent Skills format. Twenty-one plugins live under
+Skills and agents for Claude Code, Codex, GitHub Copilot CLI, and Devin,
+written in the open Agent Skills format. Twenty-one plugins live under
 `plugins/`, and each one installs on its own. `pstack` carries the shared
 machinery: the poteto-mode workflow, the principles, the playbooks, and the
 agent files. The other twenty each cover one tool or one job. Only
@@ -147,16 +147,10 @@ Cursor and the other targets skills.sh lists:
 npx skills@latest add Uraxii/dotai/plugins/<plugin>
 ```
 
-Hermes: `hermes skills tap add Uraxii/dotai/plugins/<plugin>`.
-
-opencode: clone the repo and point `~/.config/opencode/skills` at
-`plugins/<plugin>/skills/`.
-
 Claude Code and Copilot CLI read the agent files in `plugins/pstack/agents/`
-from the `pstack` plugin. opencode and Hermes use their native delegation
-with dotai roles carried in scoped briefs. This repo no longer ships Codex
+from the `pstack` plugin. This repo no longer ships Codex
 agent files, so a spawner on Codex reads the role preferences in
-`plugins/pstack/models.json` instead. The skills.sh and opencode targets read
+`plugins/pstack/models.json` instead. The skills.sh targets read
 `plugins/<plugin>/skills/` only.
 
 `plugins/pstack/models.json` is the only copy of the model picks. No skill
@@ -190,4 +184,4 @@ The `pstack` plugin injects the "load `poteto-mode`" mandate at session start th
 
 Plugin installation wires the hooks. Codex asks the user to trust plugin hooks through `/hooks` first. Setting `session hook: off` in the harness's `pstack-models.md` sheet (see `setup-pstack`) stops injection on every harness above.
 
-opencode, Hermes, Gemini CLI, and the other skills.sh targets read the skills only. They get no session-start reminder from this repo, so load `poteto-mode` by hand there.
+Gemini CLI and the other skills.sh targets read the skills only. They get no session-start reminder from this repo, so load `poteto-mode` by hand there.

@@ -18,7 +18,7 @@ harnesses/
       session-start.json  pre-tool-use.file-edit.json  stop.json ...
     smoke/                         # live CLI tests (moved from scripts/smoke)
       test_claude_personal_instructions.py ...
-  codex/  copilot/  devin/  pi/  opencode/  hermes/  skills-sh/
+  codex/  copilot/  devin/  pi/  skills-sh/
 ```
 
 | File | Required for tier | Purpose |
@@ -32,7 +32,7 @@ harnesses/
 
 | Tier | Means | Checker requires | Harnesses now |
 |---|---|---|---|
-| `skills` | Reads `SKILL.md` only | profile, guide, tool table, smoke: skills load | opencode, Hermes, skills.sh targets |
+| `skills` | Reads `SKILL.md` only | profile, guide, tool table, smoke: skills load | skills.sh targets |
 | `hooks` | Skills + plugin hooks | above + fixtures, events map, generated manifests, contract pass, smoke: one hook per hooked plugin | Codex, Devin |
 | `agents` | Hooks + agent files | above + agent file format, smoke: agent file loads | Claude Code, Copilot CLI |
 | `extension` | Own extension API | above `skills` + extension build and test | Pi |

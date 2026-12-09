@@ -24,7 +24,7 @@
 |---|---|---|
 | Root variables per manifest | `scripts/lint-hook-references.sh` (case block) | Hidden in lint code |
 | Manifest paths per harness | `generate-plugin-manifests.py` (`HOOK_WIRING_PATHS`), `scripts/smoke/support.py` (`MANIFESTS`) | Two copies |
-| Tool names per harness | `poteto-mode/references/{codex,copilot,pi}-tools.md` | pstack only; no Claude Code, Devin, opencode, Hermes file |
+| Tool names per harness | `poteto-mode/references/{codex,copilot,pi}-tools.md` | pstack only; no Claude Code or Devin file |
 | Install steps | `README.md` | Prose only, no check |
 | Smoke tests | `scripts/smoke/test_<harness>_*.py` | Good; no list of required cases per harness |
 | Windows behavior | Comments in `run-hook.cmd`, `session-start.ps1` | Not recorded per harness |
