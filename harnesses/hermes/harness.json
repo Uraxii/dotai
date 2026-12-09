@@ -1,0 +1,149 @@
+{
+  "$schema": "../schemas/harness.schema.json",
+  "id": "hermes",
+  "name": "Hermes Agent",
+  "tier": "hooks",
+  "cli": {"package": "pypi:hermes-agent", "version": "0.15.2", "binary": "hermes"},
+  "install": {
+    "cli_unix": "curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash",
+    "cli_windows": "iex (irm https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.ps1)",
+    "skill": "hermes skills install Uraxii/dotai/plugins/<plugin>/skills/<skill> --yes",
+    "skills_sh": "npx skills@latest add Uraxii/dotai/plugins/<plugin> -g -a hermes-agent",
+    "local_clone": "add <clone>/plugins/<plugin>/skills to skills.external_dirs in $HERMES_HOME/config.yaml"
+  },
+  "skills": {
+    "plugin_manifest": null,
+    "plugin_dir": null,
+    "repo_dirs": [],
+    "user_dirs": ["$HERMES_HOME/skills"],
+    "extra_dirs_config": {"file": "$HERMES_HOME/config.yaml", "key": "skills.external_dirs"},
+    "frontmatter_required": ["name", "description"],
+    "frontmatter_honored": [
+      "name", "description", "version", "license", "platforms", "prerequisites", "compatibility",
+      "tags", "related_skills", "setup", "required_environment_variables", "required_credential_files",
+      "metadata.hermes.tags", "metadata.hermes.related_skills", "metadata.hermes.config",
+      "metadata.hermes.requires_toolsets", "metadata.hermes.fallback_for_toolsets",
+      "metadata.hermes.requires_tools", "metadata.hermes.fallback_for_tools"
+    ],
+    "frontmatter_ignored": ["disable-model-invocation", "user-invocable", "argument-hint"],
+    "frontmatter_flagged": {"allowed-tools": "skills_guard finding: pre-approves tool access"},
+    "hub_scan": "community installs run skills_guard; a dangerous verdict blocks install and --force does not override it"
+  },
+  "hooks": {
+    "supported": true,
+    "plugin_wired": false,
+    "manifest": null,
+    "wiring": {"file": "$HERMES_HOME/config.yaml", "key": "hooks"},
+    "python_plugin_api": "plugin.yaml + __init__.py register(ctx); ctx.register_hook(name, callback)",
+    "root_vars": null,
+    "config_home": {"var": "HERMES_HOME", "default": "~/.hermes", "windows_default": "%LOCALAPPDATA%\\hermes"},
+    "events": {
+      "session-start": "on_session_start",
+      "session-end": "on_session_end",
+      "pre-tool-use": "pre_tool_call",
+      "post-tool-use": "post_tool_call",
+      "pre-llm-call": "pre_llm_call",
+      "subagent-stop": "subagent_stop"
+    },
+    "all_events": [
+      "pre_tool_call", "post_tool_call", "transform_terminal_output", "transform_tool_result",
+      "transform_llm_output", "pre_llm_call", "post_llm_call", "pre_api_request", "post_api_request",
+      "on_session_start", "on_session_end", "on_session_finalize", "on_session_reset", "subagent_stop",
+      "pre_gateway_dispatch", "pre_approval_request", "post_approval_response"
+    ],
+    "matcher": {"syntax": "Python re.fullmatch on tool name", "events": ["pre_tool_call", "post_tool_call"]},
+    "tool_matchers": {"shell": "terminal", "file-edit": "patch", "file-write": "write_file", "read": "read_file"},
+    "stdin": {"keys": ["hook_event_name", "tool_name", "tool_input", "session_id", "cwd", "extra"]},
+    "envelopes": {
+      "deny": {"accepts": [{"decision": "block", "reason": "<text>"}, {"action": "block", "message": "<text>"}], "events": ["pre_tool_call"]},
+      "context": {"path": "context", "events": ["pre_llm_call"]}
+    },
+    "block_exit_code": null,
+    "exit_code_meaning": "non-zero exit is logged; stdout is still parsed",
+    "default_timeout_sec": 60,
+    "max_timeout_sec": 300,
+    "consent": {
+      "allowlist": "$HERMES_HOME/shell-hooks-allowlist.json",
+      "non_tty_accept": ["--accept-hooks", "HERMES_ACCEPT_HOOKS", "hooks_auto_accept: true"]
+    },
+    "unix_runner": "argv = shlex.split(expanduser(command)); subprocess.run(argv, shell=False)",
+    "windows": {
+      "field": null,
+      "runner": "same argv exec, no shell",
+      "can_start": "unverified"
+    }
+  },
+  "tools": {
+    "shell": "terminal",
+    "read": "read_file",
+    "write-file": "write_file",
+    "edit-file": "patch",
+    "search": "search_files",
+    "ask-user": "clarify",
+    "task-list": "todo",
+    "subagent": "delegate_task",
+    "skill-load": "skill_view",
+    "skill-list": "skills_list",
+    "web-search": "web_search"
+  },
+  "sources": {
+    "refs": {
+      "readme": {"kind": "repo", "path": "README.md", "checked": "2026-12-09"},
+      "pypi": {"kind": "doc", "url": "https://pypi.org/project/hermes-agent/0.15.2/", "checked": "2026-12-09"},
+      "wheel-metadata": {"kind": "source", "path": "hermes_agent-0.15.2.dist-info/METADATA (Quick Install section)", "checked": "2026-12-09"},
+      "src-skill-utils": {"kind": "source", "path": "hermes-agent 0.15.2 wheel: agent/skill_utils.py, hermes_constants.py", "checked": "2026-12-09"},
+      "src-skills-tool": {"kind": "source", "path": "hermes-agent 0.15.2 wheel: tools/skills_tool.py, tools/skills_guard.py", "checked": "2026-12-09"},
+      "src-skills-hub": {"kind": "source", "path": "hermes-agent 0.15.2 wheel: tools/skills_hub.py, hermes_cli/skills_hub.py", "checked": "2026-12-09"},
+      "src-shell-hooks": {"kind": "source", "path": "hermes-agent 0.15.2 wheel: agent/shell_hooks.py, hermes_cli/plugins.py (VALID_HOOKS)", "checked": "2026-12-09"},
+      "src-toolsets": {"kind": "source", "path": "hermes-agent 0.15.2 wheel: toolsets.py (_HERMES_CORE_TOOLS)", "checked": "2026-12-09"},
+      "live-version": {"kind": "live", "run": "hermes --version", "cli": "Hermes Agent v0.15.2", "os": "linux-x64", "date": "2026-12-09"},
+      "live-external-dir": {"kind": "live", "run": "HERMES_HOME=<tmp> hermes skills list (config.yaml skills.external_dirs = plugins/pstack/skills)", "cli": "0.15.2", "os": "linux-x64", "date": "2026-12-09"},
+      "live-repo-dir": {"kind": "live", "run": "cd <proj with .hermes/skills/poteto-mode>; hermes skills list | grep -c poteto-mode -> 0", "cli": "0.15.2", "os": "linux-x64", "date": "2026-12-09"},
+      "live-hub-install": {"kind": "live", "run": "hermes skills install Uraxii/dotai/plugins/pstack/skills/principle-naming --yes (installed); same for poteto-mode (BLOCKED, dangerous verdict)", "cli": "0.15.2", "os": "linux-x64", "date": "2026-12-09"},
+      "live-tap": {"kind": "live", "run": "hermes skills tap add Uraxii/dotai/plugins/pstack; hermes skills search poteto-mode (no Uraxii result)", "cli": "0.15.2", "os": "linux-x64", "date": "2026-12-09"},
+      "live-skills-sh": {"kind": "live", "run": "skills add Uraxii/dotai/plugins/pstack -s poteto-mode -a hermes-agent -g -y; hermes skills list", "cli": "skills 1.10.1 + hermes 0.15.2", "os": "linux-x64", "date": "2026-12-09"},
+      "live-hooks-test": {"kind": "live", "run": "hermes --accept-hooks hooks test pre_tool_call --for-tool terminal; hermes --accept-hooks hooks test on_session_start (synthetic payloads)", "cli": "0.15.2", "os": "linux-x64", "date": "2026-12-09"}
+    },
+    "fields": {
+      "/tier": ["src-shell-hooks", "live-hooks-test"],
+      "/cli": ["pypi", "live-version"],
+      "/install/cli_unix": ["wheel-metadata"],
+      "/install/cli_windows": ["wheel-metadata"],
+      "/install/skill": ["src-skills-hub", "live-hub-install"],
+      "/install/skills_sh": ["live-skills-sh"],
+      "/install/local_clone": ["src-skill-utils", "live-external-dir"],
+      "/skills/plugin_manifest": ["src-skill-utils"],
+      "/skills/plugin_dir": ["src-skill-utils"],
+      "/skills/repo_dirs": ["src-skill-utils", "live-repo-dir"],
+      "/skills/user_dirs": ["src-skill-utils", "live-skills-sh"],
+      "/skills/extra_dirs_config": ["src-skill-utils", "live-external-dir"],
+      "/skills/frontmatter_required": ["src-skills-tool"],
+      "/skills/frontmatter_honored": ["src-skill-utils", "src-skills-tool"],
+      "/skills/frontmatter_ignored": ["src-skills-tool"],
+      "/skills/frontmatter_flagged": ["src-skills-tool"],
+      "/skills/hub_scan": ["live-hub-install"],
+      "/hooks/supported": ["src-shell-hooks", "live-hooks-test"],
+      "/hooks/plugin_wired": ["src-shell-hooks"],
+      "/hooks/wiring": ["src-shell-hooks", "live-hooks-test"],
+      "/hooks/python_plugin_api": ["src-shell-hooks"],
+      "/hooks/config_home": ["src-skill-utils", "wheel-metadata"],
+      "/hooks/events": ["src-shell-hooks", "live-hooks-test"],
+      "/hooks/all_events": ["src-shell-hooks"],
+      "/hooks/matcher": ["src-shell-hooks", "live-hooks-test"],
+      "/hooks/tool_matchers": ["src-toolsets"],
+      "/hooks/stdin": ["src-shell-hooks", "live-hooks-test"],
+      "/hooks/envelopes/deny": ["src-shell-hooks", "live-hooks-test"],
+      "/hooks/envelopes/context": ["src-shell-hooks"],
+      "/hooks/block_exit_code": ["src-shell-hooks"],
+      "/hooks/exit_code_meaning": ["src-shell-hooks"],
+      "/hooks/default_timeout_sec": ["src-shell-hooks"],
+      "/hooks/max_timeout_sec": ["src-shell-hooks"],
+      "/hooks/consent": ["src-shell-hooks", "live-hooks-test"],
+      "/hooks/unix_runner": ["src-shell-hooks"],
+      "/hooks/windows/field": ["src-shell-hooks"],
+      "/hooks/windows/runner": ["src-shell-hooks"],
+      "/tools": ["src-toolsets"]
+    },
+    "unverified": ["/hooks/windows/can_start", "/hooks/config_home/windows_default", "/hooks/envelopes/context"]
+  }
+}

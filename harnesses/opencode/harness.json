@@ -1,0 +1,168 @@
+{
+  "$schema": "../schemas/harness.schema.json",
+  "id": "opencode",
+  "name": "OpenCode",
+  "tier": "extension",
+  "cli": {"package": "npm:@opencode/cli", "version": "2.5.0", "binary": "opencode"},
+  "install": {
+    "cli": "npm install -g @opencode/cli",
+    "local_clone": "ln -s <clone>/plugins/<plugin>/skills ~/.config/opencode/skills",
+    "config_paths": "add <clone>/plugins/<plugin>/skills to skills.paths in ~/.config/opencode/opencode.json",
+    "skills_sh": "npx skills@latest add Uraxii/dotai/plugins/<plugin> -a opencode"
+  },
+  "skills": {
+    "plugin_manifest": null,
+    "plugin_dir": null,
+    "repo_dirs": [".opencode/skills", ".agents/skills", ".claude/skills"],
+    "repo_dirs_walk": "from the current directory up to the filesystem root",
+    "user_dirs": ["~/.config/opencode/skills", "~/.agents/skills", "~/.claude/skills"],
+    "extra_dirs_config": {"file": "opencode.json", "key": "skills.paths"},
+    "id_from": "path",
+    "symlinks_followed": true,
+    "frontmatter_required": ["description"],
+    "frontmatter_honored": ["name", "description", "disable-model-invocation", "metadata.opencode/autoinvoke"],
+    "frontmatter_ignored": ["license", "compatibility"],
+    "skill_tool": "skill",
+    "permission_action": "skill"
+  },
+  "hooks": {
+    "supported": false,
+    "shell_hooks": false,
+    "plugin_api": {
+      "language": "TypeScript or JavaScript",
+      "user_dir": "~/.config/opencode/plugins/",
+      "repo_dir": ".opencode/plugins/",
+      "config_key": "plugins",
+      "hook_domains": {
+        "session": [
+          "fork",
+          "prompt",
+          "context",
+          "compaction",
+          "generate",
+          "title",
+          "model.request",
+          "http.request",
+          "http.response",
+          "retry"
+        ],
+        "permission": ["evaluate"],
+        "shell": ["create.before"],
+        "tool": ["execute.before", "execute.after"]
+      }
+    },
+    "config_home": {"var": "XDG_CONFIG_HOME", "default": "~/.config/opencode"},
+    "windows": {"field": null, "can_start": "unverified"}
+  },
+  "tools": {
+    "shell": "shell",
+    "read": "read",
+    "write-file": "write",
+    "edit-file": "edit",
+    "patch": "patch",
+    "glob": "glob",
+    "search": "grep",
+    "ask-user": "question",
+    "subagent": "subagent",
+    "skill-load": "skill",
+    "web-fetch": "webfetch",
+    "web-search": "websearch",
+    "task-list": null
+  },
+  "windows": {
+    "install": "standalone Windows CLI binaries and desktop installers; Windows package managers are not supported",
+    "shell": "unverified"
+  },
+  "sources": {
+    "refs": {
+      "readme": {"kind": "repo", "path": "README.md", "checked": "2026-12-09"},
+      "npm": {"kind": "doc", "url": "https://www.npmjs.com/package/@opencode/cli", "checked": "2026-12-09"},
+      "docs-intro": {"kind": "doc", "url": "https://opencode.ai/docs", "checked": "2026-12-09"},
+      "docs-skills": {"kind": "doc", "url": "https://opencode.ai/docs/skills", "checked": "2026-12-09"},
+      "docs-plugins": {"kind": "doc", "url": "https://opencode.ai/docs/plugins", "checked": "2026-12-09"},
+      "docs-plugins-server": {"kind": "doc", "url": "https://opencode.ai/docs/build/plugins/server", "checked": "2026-12-09"},
+      "docs-tools": {"kind": "doc", "url": "https://opencode.ai/docs/tools", "checked": "2026-12-09"},
+      "builtin-skill": {
+        "kind": "source",
+        "path": "@opencode/cli 2.5.0 built-in skill 'opencode' (opencode api skill.list)",
+        "checked": "2026-12-09"
+      },
+      "live-version": {
+        "kind": "live",
+        "run": "opencode --version",
+        "cli": "opencode v2.5.0",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      },
+      "live-paths": {
+        "kind": "live",
+        "run": "HOME=<tmp> XDG_CONFIG_HOME=<tmp>/.config opencode debug paths",
+        "cli": "2.5.0",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      },
+      "live-skill-dirs": {
+        "kind": "live",
+        "run": "opencode service start; opencode api GET '/api/skill?location[directory]=<proj>' with dotai plugins/pstack/skills symlinked at each of the 6 user and project dirs in turn",
+        "cli": "2.5.0",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      },
+      "live-skills-paths": {
+        "kind": "live",
+        "run": "opencode.json {\"skills\":{\"paths\":[<clone>/plugins/pstack/skills,<clone>/plugins/skills/skills]}}; opencode api GET /api/skill",
+        "cli": "2.5.0",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      },
+      "live-v1": {
+        "kind": "live",
+        "run": "opencode debug skill (opencode-ai 1.19.6, same 4 dirs)",
+        "cli": "opencode-ai 1.19.6",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      },
+      "live-skills-sh": {
+        "kind": "live",
+        "run": "skills add Uraxii/dotai/plugins/pstack -s poteto-mode -a opencode -y (writes .agents/skills/poteto-mode)",
+        "cli": "skills 1.10.1",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      },
+      "builtin-skill-v1": {
+        "kind": "source",
+        "path": "opencode-ai 1.19.6 built-in skill 'customize-opencode' (opencode debug skill)",
+        "checked": "2026-12-09"
+      }
+    },
+    "fields": {
+      "/tier": ["docs-plugins", "docs-plugins-server"],
+      "/cli": ["npm", "docs-intro", "live-version"],
+      "/install/cli": ["docs-intro"],
+      "/install/local_clone": ["readme", "live-skill-dirs", "live-v1"],
+      "/install/config_paths": ["builtin-skill-v1", "live-skills-paths"],
+      "/install/skills_sh": ["live-skills-sh", "live-skill-dirs"],
+      "/skills/plugin_manifest": ["docs-skills"],
+      "/skills/plugin_dir": ["docs-skills"],
+      "/skills/repo_dirs": ["docs-skills", "live-skill-dirs"],
+      "/skills/repo_dirs_walk": ["docs-skills"],
+      "/skills/user_dirs": ["docs-skills", "live-skill-dirs"],
+      "/skills/extra_dirs_config": ["live-skills-paths"],
+      "/skills/id_from": ["docs-skills"],
+      "/skills/symlinks_followed": ["live-skill-dirs"],
+      "/skills/frontmatter_required": ["builtin-skill-v1"],
+      "/skills/frontmatter_honored": ["docs-skills"],
+      "/skills/frontmatter_ignored": ["docs-skills"],
+      "/skills/skill_tool": ["docs-skills", "docs-tools"],
+      "/skills/permission_action": ["docs-skills"],
+      "/hooks/supported": ["docs-plugins-server"],
+      "/hooks/shell_hooks": ["docs-plugins", "docs-plugins-server"],
+      "/hooks/plugin_api": ["docs-plugins", "docs-plugins-server"],
+      "/hooks/config_home": ["builtin-skill", "builtin-skill-v1", "live-paths"],
+      "/hooks/windows/field": ["docs-plugins-server"],
+      "/tools": ["docs-tools"],
+      "/windows/install": ["docs-intro"]
+    },
+    "unverified": ["/hooks/windows/can_start", "/windows/shell", "/skills/frontmatter_required", "/tools/task-list"]
+  }
+}
