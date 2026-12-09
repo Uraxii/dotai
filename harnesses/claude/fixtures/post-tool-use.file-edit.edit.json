@@ -1,0 +1,40 @@
+{
+  "session_id": "<uuid-1>",
+  "transcript_path": "<scratch>/home/.claude/projects/<project-key>/<uuid-1>.jsonl",
+  "cwd": "<scratch>/workspace",
+  "prompt_id": "<uuid-2>",
+  "permission_mode": "default",
+  "effort": {
+    "level": "high"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "<scratch>/workspace/draft.txt",
+    "old_string": "draft",
+    "new_string": "final",
+    "replace_all": false
+  },
+  "tool_response": {
+    "filePath": "<scratch>/workspace/draft.txt",
+    "oldString": "draft",
+    "newString": "final",
+    "originalFile": "draft\n",
+    "structuredPatch": [
+      {
+        "oldStart": 1,
+        "oldLines": 1,
+        "newStart": 1,
+        "newLines": 1,
+        "lines": [
+          "-draft",
+          "+final"
+        ]
+      }
+    ],
+    "userModified": false,
+    "replaceAll": false
+  },
+  "tool_use_id": "toolu_capture_3",
+  "duration_ms": 0
+}

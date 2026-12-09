@@ -1,0 +1,144 @@
+{
+  "$schema": "../schemas/harness.schema.json",
+  "id": "claude",
+  "name": "Claude Code",
+  "tier": "agents",
+  "cli": {"package": "npm:@anthropic-ai/claude-code", "version": "2.1.332", "binary": "claude"},
+  "install": {
+    "marketplace": "claude plugin marketplace add Uraxii/dotai",
+    "plugin": "claude plugin install <plugin>@Uraxii"
+  },
+  "skills": {
+    "plugin_manifest": ".claude-plugin/plugin.json",
+    "plugin_dir": "skills/",
+    "repo_dirs": [".claude/skills"],
+    "user_dirs": ["~/.claude/skills"],
+    "frontmatter_required": []
+  },
+  "agents": {"plugin_dir": "agents/", "format": "md"},
+  "hooks": {
+    "manifest": "hooks/claude-hooks.json",
+    "default_manifest": "hooks/hooks.json",
+    "root_vars": {
+      "bash": ["CLAUDE_PLUGIN_ROOT"],
+      "powershell": ["CLAUDE_PLUGIN_ROOT"],
+      "text_substitution": true
+    },
+    "data_vars": ["CLAUDE_PLUGIN_DATA"],
+    "config_home": {"var": "CLAUDE_CONFIG_DIR", "default": "~/.claude"},
+    "events": {
+      "session-start": "SessionStart",
+      "subagent-start": "SubagentStart",
+      "user-prompt-submit": "UserPromptSubmit",
+      "pre-tool-use": "PreToolUse",
+      "post-tool-use": "PostToolUse",
+      "stop": "Stop",
+      "session-end": "SessionEnd"
+    },
+    "tool_matchers": {"file-edit": "Write|Edit", "shell": "Bash|PowerShell", "read": "Read", "search": "Grep|Glob"},
+    "envelopes": {
+      "context": {
+        "path": "hookSpecificOutput.additionalContext",
+        "with": {"hookSpecificOutput.hookEventName": "<event>"}
+      },
+      "deny": {
+        "path": "hookSpecificOutput.permissionDecisionReason",
+        "with": {
+          "hookSpecificOutput.hookEventName": "PreToolUse",
+          "hookSpecificOutput.permissionDecision": "deny"
+        }
+      },
+      "stop": {"path": "reason", "with": {"decision": "block"}},
+      "notice": {"path": "systemMessage"}
+    },
+    "block_exit_code": 2,
+    "default_timeout_sec": 600,
+    "unix_runner": "sh -c",
+    "exec_form_field": "args",
+    "windows": {
+      "field": "shell",
+      "runner": ["git-bash", "powershell"],
+      "can_start": ["ps-5.1", "ps-7"]
+    }
+  },
+  "tools": {
+    "shell": "Bash",
+    "read-file": "Read",
+    "edit-file": "Edit",
+    "write-file": "Write",
+    "subagent": "Agent",
+    "ask-user": "AskUserQuestion",
+    "task-list": "TaskCreate"
+  },
+  "sources": {
+    "refs": {
+      "hooks-doc": {"kind": "doc", "url": "https://code.claude.com/docs/en/hooks", "checked": "2026-12-09"},
+      "tools-doc": {"kind": "doc", "url": "https://code.claude.com/docs/en/tools-reference", "checked": "2026-12-09"},
+      "plugins-doc": {"kind": "doc", "url": "https://code.claude.com/docs/en/plugins-reference", "checked": "2026-12-09"},
+      "install-doc": {"kind": "doc", "url": "https://code.claude.com/docs/en/discover-plugins", "checked": "2026-12-09"},
+      "skills-doc": {"kind": "doc", "url": "https://code.claude.com/docs/en/skills", "checked": "2026-12-09"},
+      "env-doc": {"kind": "doc", "url": "https://code.claude.com/docs/en/env-vars", "checked": "2026-12-09"},
+      "readme": {"kind": "repo", "path": "README.md", "checked": "2026-12-09"},
+      "mise": {"kind": "repo", "path": "mise.toml", "checked": "2026-12-09"},
+      "marketplace": {"kind": "repo", "path": ".claude-plugin/marketplace.json", "checked": "2026-12-09"},
+      "plan-tiers": {"kind": "repo", "path": ".ai/plans/harness-portable-skills-and-hooks/harness-folders.md", "checked": "2026-12-09"},
+      "live-capture": {
+        "kind": "live",
+        "run": "DOTAI_CAPTURE_CLAUDE_BIN=<prefix>/bin python3 -I harnesses/claude/fixtures/capture.py",
+        "cli": "2.1.332 (Claude Code)",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      },
+      "live-smoke": {
+        "kind": "live",
+        "run": "PATH=<prefix>/bin:$PATH python3 -m unittest discover -s scripts/smoke -p 'test_claude_*.py' -v",
+        "cli": "2.1.332 (Claude Code)",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      }
+    },
+    "fields": {
+      "/tier": ["plan-tiers", "plugins-doc"],
+      "/cli": ["mise", "live-capture"],
+      "/install/marketplace": ["install-doc", "readme", "marketplace"],
+      "/install/plugin": ["install-doc", "readme", "marketplace"],
+      "/skills/plugin_manifest": ["plugins-doc", "live-capture"],
+      "/skills/plugin_dir": ["plugins-doc", "skills-doc"],
+      "/skills/repo_dirs": ["skills-doc"],
+      "/skills/user_dirs": ["skills-doc"],
+      "/skills/frontmatter_required": ["skills-doc"],
+      "/agents": ["plugins-doc"],
+      "/hooks/manifest": ["plugins-doc", "live-smoke"],
+      "/hooks/default_manifest": ["plugins-doc", "live-capture"],
+      "/hooks/root_vars/bash": ["plugins-doc", "live-capture"],
+      "/hooks/root_vars/powershell": ["plugins-doc"],
+      "/hooks/root_vars/text_substitution": ["plugins-doc", "live-smoke"],
+      "/hooks/data_vars": ["plugins-doc", "live-capture"],
+      "/hooks/config_home": ["env-doc", "live-capture"],
+      "/hooks/events": ["hooks-doc", "live-capture"],
+      "/hooks/tool_matchers/file-edit": ["tools-doc", "live-capture"],
+      "/hooks/tool_matchers/shell": ["tools-doc", "hooks-doc", "live-capture"],
+      "/hooks/tool_matchers/read": ["tools-doc", "live-capture"],
+      "/hooks/tool_matchers/search": ["tools-doc", "live-capture"],
+      "/hooks/envelopes/context": ["hooks-doc", "live-smoke"],
+      "/hooks/envelopes/deny": ["hooks-doc", "live-smoke"],
+      "/hooks/envelopes/stop": ["hooks-doc", "live-smoke"],
+      "/hooks/envelopes/notice": ["hooks-doc"],
+      "/hooks/block_exit_code": ["hooks-doc"],
+      "/hooks/default_timeout_sec": ["hooks-doc"],
+      "/hooks/unix_runner": ["hooks-doc", "live-capture"],
+      "/hooks/exec_form_field": ["hooks-doc", "live-capture"],
+      "/hooks/windows/field": ["hooks-doc", "tools-doc"],
+      "/hooks/windows/runner": ["hooks-doc"],
+      "/hooks/windows/can_start": ["hooks-doc", "tools-doc"],
+      "/tools/shell": ["tools-doc", "live-capture"],
+      "/tools/read-file": ["tools-doc", "live-capture"],
+      "/tools/edit-file": ["tools-doc", "live-capture"],
+      "/tools/write-file": ["tools-doc", "live-capture"],
+      "/tools/subagent": ["tools-doc", "live-capture"],
+      "/tools/ask-user": ["tools-doc"],
+      "/tools/task-list": ["tools-doc"]
+    },
+    "unverified": []
+  }
+}

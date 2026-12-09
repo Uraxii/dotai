@@ -1,0 +1,15 @@
+{
+  "session_id": "<uuid-1>",
+  "transcript_path": "<scratch>/home/.claude/projects/<project-key>/<uuid-1>.jsonl",
+  "cwd": "<scratch>/workspace",
+  "prompt_id": "<uuid-2>",
+  "permission_mode": "default",
+  "effort": {
+    "level": "high"
+  },
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "DOTAI_SMOKE_OK",
+  "background_tasks": [],
+  "session_crons": []
+}
