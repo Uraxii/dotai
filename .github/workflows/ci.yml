@@ -29,6 +29,33 @@ jobs:
           version: "2026.10.25"
       - run: mise run ci
 
+  commit-messages:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # A squash merge uses the title as the commit subject. Editing only the
+      # title does not rerun CI; push a commit or rerun the job.
+      - name: Check commit messages and the pull request title
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          failed=0
+          msg=$(mktemp)
+          for sha in $(git rev-list "$BASE..$HEAD"); do
+            git log -1 --format=%B "$sha" >"$msg"
+            sh .githooks/commit-msg "$msg" || { echo "  in commit $sha" >&2; failed=1; }
+          done
+          printf '%s\n' "$TITLE" >"$msg"
+          sh .githooks/commit-msg "$msg" || { echo "  in the pull request title" >&2; failed=1; }
+          exit "$failed"
+
   smoke:
     name: Smoke (${{ matrix.harness }})
     runs-on: ubuntu-24.04
