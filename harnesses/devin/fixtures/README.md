@@ -23,7 +23,7 @@ Devin has no documented offline model stub. The other harnesses' smoke tests use
 4. Run one turn that reads a file, edits a file, and runs a shell command: `devin --respect-workspace-trust false -p "<prompt>"`.
 5. Copy each payload here as `<event>[.<tool-kind>].json`, for example `pre-tool-use.file-edit.json`. Replace `session_id`, `prompt_id`, user names, and paths with neutral values.
 
-Events to capture: `session-start`, `user-prompt-submit`, `pre-tool-use.file-read`, `pre-tool-use.file-edit`, `pre-tool-use.shell`, `post-tool-use.file-edit`, `post-tool-use.shell`, `stop`, `session-end`.
+Events to capture: `session-start`, `user-prompt-submit`, `pre-tool-use.read`, `pre-tool-use.file-edit`, `pre-tool-use.shell`, `post-tool-use.file-edit`, `post-tool-use.shell`, `stop`, `session-end`.
 
 ## Fields to confirm in the capture
 
