@@ -45,6 +45,15 @@ def hook_events(harness, plugin):
     return hooks.keys()
 
 
+def leaked_path(text, *markers):
+    """Return the first real home, repository, temp path or marker in text, else None."""
+    temp = tempfile.gettempdir()
+    paths = {str(Path.home()), str(ROOT), temp, os.path.realpath(temp)}
+    # A path of "/" or "" would match every fixture.
+    needles = [path for path in sorted(paths) if len(path) > 1] + list(markers)
+    return next((needle for needle in needles if needle in text), None)
+
+
 def cli(args, env, cwd, *, private=False, timeout=45, payload=None):
     result = subprocess.run(
         args, env=env, cwd=cwd, timeout=timeout, input=payload,

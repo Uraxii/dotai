@@ -158,8 +158,8 @@ def main():
                 facts["events"].setdefault(name, {k: v for k, v in clean.items() if k != "stdin"})
     for name, payload in sorted(fixtures.items()):
         text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
-        if "/tmp" in text or "dotai-codex-capture" in text:
-            raise SystemExit(f"unscrubbed path in {name}")
+        if leak := support.leaked_path(text, "dotai-codex-capture"):
+            raise SystemExit(f"unscrubbed {leak} in {name}")
         (OUT / f"{name}.json").write_text(text)
     print(json.dumps(facts, indent=2, sort_keys=True))
 

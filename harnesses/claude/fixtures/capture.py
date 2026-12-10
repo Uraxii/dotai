@@ -17,6 +17,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -52,7 +53,8 @@ def tee(out: Path, form: str) -> None:
               "shell": os.environ.get("HOOK_SHELL", "").strip() or None,
               "env": {k: k in os.environ for k in ROOT_VARS}}
     out.mkdir(parents=True, exist_ok=True)
-    (out / f"{len(list(out.iterdir())):03d}.json").write_text(json.dumps(record))
+    # monotonic_ns orders records by arrival; the pid keeps parallel hooks from colliding.
+    (out / f"{time.monotonic_ns():020d}-{os.getpid()}.json").write_text(json.dumps(record))
 
 
 def stub_model() -> type:
@@ -133,7 +135,7 @@ def scrub(payload: dict, scratch: Path, cwd: Path) -> dict:
 
 def main() -> None:
     sys.path.insert(0, str(REPO / "scripts/smoke"))
-    from support import cli, install_claude
+    from support import cli, install_claude, leaked_path
 
     package = os.environ.get("DOTAI_SMOKE_CLAUDE_PACKAGE", "@anthropic-ai/claude-code@2.1.332")
     with tempfile.TemporaryDirectory(prefix="dotai-capture-") as tmp:
@@ -174,7 +176,10 @@ def main() -> None:
             if not hits:
                 missing.append(name)
                 continue
-            (HERE / name).write_text(json.dumps(scrub(hits[which], scratch, cwd), indent=2) + "\n")
+            text = json.dumps(scrub(hits[which], scratch, cwd), indent=2) + "\n"
+            if leak := leaked_path(text, "dotai-capture-"):
+                sys.exit(f"unscrubbed {leak} in {name}")
+            (HERE / name).write_text(text)
         print(json.dumps({
             "version": cli(["claude", "--version"], env, cwd).strip(),
             "tools_in_first_request": stub.tool_names[0] if stub.tool_names else [],
