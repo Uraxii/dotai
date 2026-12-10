@@ -1,0 +1,150 @@
+{
+  "$schema": "../schemas/harness.schema.json",
+  "id": "pi",
+  "name": "Pi coding agent",
+  "tier": "extension",
+  "cli": {
+    "package": "npm:@earendil-works/pi-coding-agent",
+    "version": "1.8.0",
+    "binary": "pi",
+    "node": ">=22.19.0",
+    "repo_pin": null
+  },
+  "install": {
+    "local": "pi install <checkout>/plugins/<plugin>",
+    "extension": "pi -e <checkout>/plugins/pstack/pi/index.ts",
+    "project_flag": "--local",
+    "remote": null
+  },
+  "skills": {
+    "plugin_dir": "skills/",
+    "user_dirs": ["~/.pi/agent/skills", "~/.agents/skills"],
+    "repo_dirs": [".pi/skills", ".agents/skills"],
+    "frontmatter_required": ["name", "description"],
+    "frontmatter_honored": ["name", "description", "disable-model-invocation"],
+    "frontmatter_ignored": ["allowed-tools"],
+    "force_load": "/skill:<name>"
+  },
+  "extension": {
+    "entry": "plugins/pstack/pi/index.ts",
+    "api_package": "@earendil-works/pi-coding-agent",
+    "host_provided": [
+      "@earendil-works/pi-ai",
+      "@earendil-works/pi-agent-core",
+      "@earendil-works/pi-coding-agent",
+      "@earendil-works/pi-tui",
+      "typebox"
+    ],
+    "discovery": {
+      "package_dir": "extensions/",
+      "package_manifest_key": "pi.extensions",
+      "user_dir": "~/.pi/agent/extensions",
+      "repo_dir": ".pi/extensions"
+    },
+    "loaded_by_install": false,
+    "events": {
+      "session-start": "session_start",
+      "session-end": "session_shutdown",
+      "before-agent-start": "before_agent_start",
+      "agent-start": "agent_start",
+      "agent-before-settle": "agent_before_settle",
+      "agent-settled": "agent_settled",
+      "pre-tool-use": "tool_call",
+      "post-tool-use": "tool_result"
+    },
+    "registers": {
+      "tools": ["agent", "send_message", "list_agents", "stop_agent", "ask_user_question", "schedule_wakeup"],
+      "commands": ["loop"],
+      "flags": ["pstack-depth"]
+    }
+  },
+  "hooks": {
+    "command_hooks": false,
+    "config_home": {"var": "PI_CODING_AGENT_DIR", "default": "~/.pi/agent", "flag": "--agent-dir"},
+    "windows": {
+      "field": null,
+      "runner": ["git-bash"],
+      "can_start": ["ps-7", "ps-5.1"]
+    }
+  },
+  "tools": {
+    "read-file": "read",
+    "write-file": "write",
+    "edit-file": "edit",
+    "shell": "bash",
+    "windows-shell": "powershell",
+    "search": "grep",
+    "glob": "find",
+    "list": "ls",
+    "web-search": null,
+    "task-list": null,
+    "subagent": "agent",
+    "ask-user": "ask_user_question",
+    "schedule": "schedule_wakeup"
+  },
+  "sources": {
+    "refs": {
+      "npm-registry": {"kind": "doc", "url": "https://registry.npmjs.org/@earendil-works/pi-coding-agent", "checked": "2026-12-09"},
+      "skills-doc": {"kind": "doc", "url": "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/skills.md", "checked": "2026-12-09"},
+      "packages-doc": {"kind": "doc", "url": "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/packages.md", "checked": "2026-12-09"},
+      "extensions-doc": {"kind": "doc", "url": "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/extensions.md", "checked": "2026-12-09"},
+      "configuration-doc": {"kind": "doc", "url": "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/configuration.md", "checked": "2026-12-09"},
+      "env-doc": {"kind": "doc", "url": "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/environment-variables.md", "checked": "2026-12-09"},
+      "cli-doc": {"kind": "doc", "url": "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/cli.md", "checked": "2026-12-09"},
+      "windows-doc": {"kind": "doc", "url": "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/windows.md", "checked": "2026-12-09"},
+      "extension-source": {"kind": "repo", "path": "plugins/pstack/pi/", "checked": "2026-12-09"},
+      "mise-toml": {"kind": "repo", "path": "mise.toml", "checked": "2026-12-09"},
+      "live-skills-load": {
+        "kind": "live",
+        "run": "mise exec npm:@earendil-works/pi-coding-agent@1.8.0 -- bash harnesses/pi/fixtures/skills-load.sh",
+        "cli": "pi 1.8.0",
+        "os": "linux-x64",
+        "date": "2026-12-09"
+      }
+    },
+    "fields": {
+      "/tier": ["extension-source", "live-skills-load"],
+      "/cli/package": ["npm-registry", "live-skills-load"],
+      "/cli/version": ["npm-registry", "live-skills-load"],
+      "/cli/binary": ["npm-registry", "live-skills-load"],
+      "/cli/node": ["npm-registry"],
+      "/cli/repo_pin": ["mise-toml"],
+      "/install/local": ["packages-doc", "live-skills-load"],
+      "/install/extension": ["packages-doc", "live-skills-load"],
+      "/install/project_flag": ["packages-doc"],
+      "/skills/plugin_dir": ["packages-doc", "live-skills-load"],
+      "/skills/user_dirs": ["configuration-doc", "skills-doc"],
+      "/skills/repo_dirs": ["configuration-doc", "skills-doc"],
+      "/skills/frontmatter_required": ["skills-doc"],
+      "/skills/frontmatter_honored": ["skills-doc"],
+      "/skills/frontmatter_ignored": ["skills-doc"],
+      "/skills/force_load": ["skills-doc"],
+      "/extension/entry": ["extension-source", "live-skills-load"],
+      "/extension/api_package": ["extension-source", "extensions-doc"],
+      "/extension/host_provided": ["packages-doc"],
+      "/extension/discovery": ["packages-doc", "extensions-doc"],
+      "/extension/loaded_by_install": ["packages-doc", "live-skills-load"],
+      "/extension/events": ["extensions-doc", "extension-source"],
+      "/extension/registers": ["extension-source", "live-skills-load"],
+      "/hooks/command_hooks": ["extensions-doc", "configuration-doc"],
+      "/hooks/config_home": ["env-doc", "cli-doc", "configuration-doc"],
+      "/hooks/windows/field": ["extensions-doc", "configuration-doc"],
+      "/hooks/windows/runner": ["windows-doc"],
+      "/hooks/windows/can_start": ["windows-doc"],
+      "/tools/read-file": ["cli-doc", "live-skills-load"],
+      "/tools/write-file": ["cli-doc", "live-skills-load"],
+      "/tools/edit-file": ["cli-doc", "live-skills-load"],
+      "/tools/shell": ["cli-doc", "live-skills-load"],
+      "/tools/windows-shell": ["cli-doc", "windows-doc"],
+      "/tools/search": ["cli-doc"],
+      "/tools/glob": ["cli-doc"],
+      "/tools/list": ["cli-doc"],
+      "/tools/web-search": ["cli-doc"],
+      "/tools/task-list": ["cli-doc"],
+      "/tools/subagent": ["extension-source", "live-skills-load"],
+      "/tools/ask-user": ["extension-source", "live-skills-load"],
+      "/tools/schedule": ["extension-source", "live-skills-load"]
+    },
+    "unverified": ["/install/remote"]
+  }
+}

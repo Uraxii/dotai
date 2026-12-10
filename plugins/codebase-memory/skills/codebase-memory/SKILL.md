@@ -3,7 +3,7 @@ name: codebase-memory
 description: "Use the codebase knowledge graph for structural code queries. Triggers on: explore the codebase, understand the architecture, what functions exist, show me the structure, who calls this function, what does X call, trace the call chain, find callers of, show dependencies, impact analysis, dead code, unused functions, high fan-out, refactor candidates, code quality audit, graph query syntax, Cypher query examples, edge types, how to use search_graph."
 compatibility: Needs the codebase-memory-mcp server. This plugin registers it.
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   author: DeusData
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/DeusData/codebase-memory-mcp/tree/v0.11.0
@@ -52,7 +52,7 @@ Graph tools return precise structural results in ~500 tokens vs ~80K for grep.
 ## Sessions and Subagents
 - At session start or after compaction, call `list_projects`/`index_status` before structural exploration, then choose Scout, Verify, or Auditor for the task.
 - Before delegating, query the graph and coverage in the parent. Pass the tier, exact project, generation/freshness, bounded scope, queries and pagination state, qualified symbols, paths, call-chain findings, coverage ranges/reasons, source fallback already performed, and unresolved questions to the child.
-- Runtimes such as Hermes isolate child context: put those graph findings in the `context` argument to `delegate_task`; do not assume the child inherits MCP access or the parent's conversation.
+- Runtimes that isolate child context need those graph findings in the brief you pass the child; do not assume the child inherits MCP access or the parent's conversation.
 - A child without MCP tools must not call or claim MCP access. It should work from the supplied evidence and use read/grep on exact source, especially every reported missed-coverage range.
 
 ## Quality Analysis

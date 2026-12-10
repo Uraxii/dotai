@@ -1,0 +1,72 @@
+{
+  "$schema": "../schemas/harness.schema.json",
+  "id": "skills-sh",
+  "name": "skills.sh targets (skills CLI)",
+  "tier": "skills",
+  "kind": "installer",
+  "cli": {"package": "npm:skills", "version": "1.10.1", "binary": "skills"},
+  "install": {
+    "plugin": "npx skills@latest add Uraxii/dotai/plugins/<plugin>",
+    "one_skill": "npx skills@latest add Uraxii/dotai/plugins/<plugin> -s <skill> -a <agent> -y",
+    "list_only": "npx skills@latest add Uraxii/dotai/plugins/<plugin> --list"
+  },
+  "skills": {
+    "plugin_manifest": null,
+    "plugin_dir": "skills/",
+    "source_layouts": ["skills/<name>/SKILL.md", "skills/<category>/<name>/SKILL.md", "skills/<category>/<category>/<name>/SKILL.md"],
+    "repo_dirs": [".agents/skills"],
+    "user_dirs": ["~/.config/agents/skills"],
+    "per_agent_dirs": "docs/agents.md in the skills package (table: agent, --agent, project path, global path)",
+    "agent_dirs_checked": {
+      "cursor": {"repo": ".agents/skills/", "user": "~/.cursor/skills/"},
+      "gemini-cli": {"repo": ".agents/skills/", "user": "~/.gemini/skills/"}
+    },
+    "install_mode": {
+      "default": "symlink to one canonical copy",
+      "flag_copy": "--copy",
+      "windows": "copy mode is documented for agents where symlinks are not supported"
+    },
+    "lockfile": "skills-lock.json",
+    "frontmatter_required": ["name", "description"],
+    "frontmatter_honored": ["name", "description", "metadata.internal"],
+    "frontmatter_ignored": null
+  },
+  "hooks": {"command_hooks": false, "windows": {"runner": null}},
+  "tools": null,
+  "telemetry": {"opt_out_env": ["DISABLE_TELEMETRY", "DO_NOT_TRACK"], "side_effect": "opt-out also skips the skills.sh security audit check"},
+  "sources": {
+    "refs": {
+      "readme": {"kind": "repo", "path": "README.md", "checked": "2026-12-09"},
+      "npm": {"kind": "doc", "url": "https://www.npmjs.com/package/skills", "checked": "2026-12-09"},
+      "pkg-readme": {"kind": "doc", "url": "https://github.com/vercel-labs/skills#readme", "path": "skills@1.10.1 README.md", "checked": "2026-12-09"},
+      "pkg-agents": {"kind": "doc", "path": "skills@1.10.1 docs/agents.md", "checked": "2026-12-09"},
+      "pkg-commands": {"kind": "doc", "path": "skills@1.10.1 docs/commands.md", "checked": "2026-12-09"},
+      "pkg-creating": {"kind": "doc", "path": "skills@1.10.1 docs/creating-skills.md", "checked": "2026-12-09"},
+      "live-help": {"kind": "live", "run": "skills --help", "cli": "skills 1.10.1", "os": "linux-x64", "date": "2026-12-09"},
+      "live-list": {"kind": "live", "run": "skills add Uraxii/dotai/plugins/pstack --list (Found 61 skills, poteto-mode listed)", "cli": "skills 1.10.1", "os": "linux-x64", "date": "2026-12-09"},
+      "live-add-project": {"kind": "live", "run": "skills add Uraxii/dotai/plugins/pstack -s poteto-mode -a opencode -a hermes-agent -a cursor -y", "cli": "skills 1.10.1", "os": "linux-x64", "date": "2026-12-09"}
+    },
+    "fields": {
+      "/tier": ["pkg-readme", "live-help"],
+      "/kind": ["pkg-readme"],
+      "/cli": ["npm", "live-help"],
+      "/install/plugin": ["readme", "live-list"],
+      "/install/one_skill": ["live-help", "live-add-project"],
+      "/install/list_only": ["live-help", "live-list"],
+      "/skills/plugin_dir": ["pkg-creating", "live-list"],
+      "/skills/source_layouts": ["pkg-creating"],
+      "/skills/repo_dirs": ["pkg-agents", "live-add-project"],
+      "/skills/user_dirs": ["pkg-agents"],
+      "/skills/per_agent_dirs": ["pkg-agents"],
+      "/skills/agent_dirs_checked": ["pkg-agents", "live-add-project"],
+      "/skills/install_mode": ["pkg-commands", "live-add-project"],
+      "/skills/lockfile": ["pkg-readme"],
+      "/skills/frontmatter_required": ["pkg-creating"],
+      "/skills/frontmatter_honored": ["pkg-creating"],
+      "/hooks/command_hooks": ["pkg-readme", "live-help"],
+      "/skills/install_mode/windows": ["pkg-commands"],
+      "/telemetry": ["pkg-readme", "pkg-commands"]
+    },
+    "unverified": ["/skills/frontmatter_ignored", "/hooks/windows/runner", "/skills/plugin_manifest", "/tools"]
+  }
+}

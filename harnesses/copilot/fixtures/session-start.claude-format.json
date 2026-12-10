@@ -1,0 +1,8 @@
+{
+  "cwd": "<CWD>",
+  "hook_event_name": "SessionStart",
+  "initial_prompt": "Exercise the temporary test fixture and reply.",
+  "session_id": "<UUID>",
+  "source": "new",
+  "timestamp": "<TIMESTAMP>"
+}

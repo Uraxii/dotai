@@ -1,0 +1,12 @@
+{
+  "cwd": "<CWD>",
+  "sessionId": "<UUID>",
+  "timestamp": 1700000000000,
+  "toolArgs": {
+    "new_str": "capture fixture edited",
+    "old_str": "capture fixture",
+    "path": "<CWD>/small.txt"
+  },
+  "toolCallId": "call_capture",
+  "toolName": "edit"
+}

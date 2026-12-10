@@ -1,0 +1,32 @@
+#!/bin/sh
+# Rejects a commit whose subject is not a Conventional Commits 1.0.0 subject,
+# as CONTRIBUTING.md requires. POSIX sh, so it runs under Git for Windows too.
+#
+# Usage: .githooks/commit-msg MESSAGE_FILE
+# Install: git config core.hooksPath .githooks. CI runs it on pull request commits.
+
+# Git drops comment and blank lines before it stores the message.
+subject=$(tr -d '\r' <"$1" | grep -v -e '^#' -e '^[[:space:]]*$' | head -n 1)
+
+# git commit --fixup and --squash subjects; git rebase --autosquash folds them away.
+case $subject in
+  'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;;
+esac
+
+types='feat|fix|docs|test|refactor|perf|build|ci|chore|revert'
+if printf '%s\n' "$subject" | grep -Eq "^($types)(\([^()[:space:]]+\))?!?: [^[:space:]]"; then
+  exit 0
+fi
+
+cat >&2 <<MSG
+commit-msg: the commit subject does not follow Conventional Commits 1.0.0.
+
+  Rule:     <type>(<scope>)!: <description>
+            type is one of: feat fix docs test refactor perf build ci chore revert
+            (<scope>) and ! are optional. The description must not be empty.
+  Subject:  $subject
+  Example:  fix(steer): drop the Hermes plan-file allowance
+
+See CONTRIBUTING.md. Git skips this hook with git commit --no-verify.
+MSG
+exit 1

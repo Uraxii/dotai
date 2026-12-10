@@ -1,0 +1,8 @@
+{
+  "session_id": "<uuid-1>",
+  "transcript_path": "<scratch>/home/.claude/projects/<project-key>/<uuid-1>.jsonl",
+  "cwd": "<scratch>/workspace",
+  "prompt_id": "<uuid-2>",
+  "hook_event_name": "SessionEnd",
+  "reason": "other"
+}

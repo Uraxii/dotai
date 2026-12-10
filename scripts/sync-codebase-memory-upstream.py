@@ -144,6 +144,15 @@ SKILL_HEADER = (
     "  source: https://github.com/DeusData/codebase-memory-mcp/tree/v0.11.0\n"
 )
 
+HERMES_SENTENCE = (
+    "Runtimes such as Hermes isolate child context: put those graph findings"
+    " in the `context` argument to `delegate_task`;"
+)
+RUNTIME_SENTENCE = (
+    "Runtimes that isolate child context need those graph findings"
+    " in the brief you pass the child;"
+)
+
 
 def current_skill_version() -> str:
     """The checked-in skill version, so a sync keeps it; bump it after a sync."""
@@ -161,6 +170,9 @@ def with_local_setup(skill: str, version: str) -> str:
     if not skill.startswith("---\n") or not close:
         raise SystemExit("upstream skill no longer has frontmatter")
     skill = f"{head}\n{SKILL_HEADER.format(version=version)}---\n{body}"
+    if HERMES_SENTENCE not in skill:
+        raise SystemExit(f"upstream skill no longer has {HERMES_SENTENCE!r}")
+    skill = skill.replace(HERMES_SENTENCE, RUNTIME_SENTENCE)
     return skill.replace(SKILL_ANCHOR, SKILL_SETUP + SKILL_ANCHOR, 1)
 
 

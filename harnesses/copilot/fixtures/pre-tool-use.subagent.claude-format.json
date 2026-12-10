@@ -1,0 +1,15 @@
+{
+  "cwd": "<CWD>",
+  "hook_event_name": "PreToolUse",
+  "session_id": "<UUID>",
+  "timestamp": "<TIMESTAMP>",
+  "tool_input": {
+    "agent_type": "explore",
+    "description": "Probe subagent",
+    "mode": "sync",
+    "name": "probe",
+    "prompt": "Reply done."
+  },
+  "tool_name": "Agent",
+  "tool_use_id": "call_capture"
+}

@@ -1,0 +1,10 @@
+{
+  "cwd": "<CWD>",
+  "hook_event_name": "UserPromptSubmit",
+  "model": "gpt-5.5",
+  "permission_mode": "bypassPermissions",
+  "prompt": "Exercise the temporary test fixture and reply.",
+  "session_id": "<SESSION_ID>",
+  "transcript_path": "<CODEX_HOME>/sessions/<YYYY>/<MM>/<DD>/rollout-<TIMESTAMP>-<SESSION_ID>.jsonl",
+  "turn_id": "<TURN_ID>"
+}

@@ -36,11 +36,22 @@ def plugins_for(harness):
 
 def hook_events(harness, plugin):
     manifest = json.loads((plugin / MANIFESTS[harness]).read_text())
-    hooks = manifest.get("hooks", "hooks.json" if harness == "copilot" else "hooks/hooks.json")
+    hooks = manifest.get("hooks", "hooks.json" if harness in ("copilot", "devin") else "hooks/hooks.json")
     if isinstance(hooks, str):
         path = plugin / hooks
-        hooks = json.loads(path.read_text()).get("hooks", {}) if path.is_file() else {}
+        data = json.loads(path.read_text()) if path.is_file() else {}
+        # Devin's plugin hooks.json is the event map itself, with no "hooks" wrapper.
+        hooks = data if harness == "devin" else data.get("hooks", {})
     return hooks.keys()
+
+
+def leaked_path(text, *markers):
+    """Return the first real home, repository, temp path or marker in text, else None."""
+    temp = tempfile.gettempdir()
+    paths = {str(Path.home()), str(ROOT), temp, os.path.realpath(temp)}
+    # A path of "/" or "" would match every fixture.
+    needles = [path for path in sorted(paths) if len(path) > 1] + list(markers)
+    return next((needle for needle in needles if needle in text), None)
 
 
 def cli(args, env, cwd, *, private=False, timeout=45, payload=None):

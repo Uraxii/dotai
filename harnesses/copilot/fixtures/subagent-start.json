@@ -1,0 +1,10 @@
+{
+  "agentId": "<UUID>",
+  "agentName": "explore",
+  "agentType": "explore",
+  "cwd": "<CWD>",
+  "parentAgentId": "<UUID>",
+  "sessionId": "<UUID>",
+  "timestamp": 1700000000000,
+  "transcriptPath": "<HOME>/.copilot/session-state/<UUID>/events.jsonl"
+}

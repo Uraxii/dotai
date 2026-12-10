@@ -8,7 +8,7 @@ Ships in the [`pstack`](../../README.md) plugin of [Uraxii/dotai](https://github
 
 ## Requirements
 
-Requires one of these runtimes: Claude Code, Codex, Pi, GitHub Copilot, opencode, or Gemini CLI. On GitHub Copilot, the sheet check runs `scripts/check-sheet.sh` with `sh`.
+Requires one of these runtimes: Claude Code, Codex, Pi, GitHub Copilot, or Gemini CLI. On GitHub Copilot, the sheet check runs `scripts/check-sheet.sh` with `sh`.
 
 ## Install
 

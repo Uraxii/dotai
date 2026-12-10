@@ -6,6 +6,21 @@ node = "24.22.2"
 jq = "1.8.1"
 "aqua:rhysd/actionlint" = "1.7.11"
 
+# Devin publishes no GitHub releases; these are the tarballs and checksums from
+# https://static.devin.ai/cli/<version>/manifest.json, which install.sh reads.
+# CI sets MISE_DISABLE_TOOLS=http:devin: no CI job runs Devin.
+[tools."http:devin"]
+version = "3000.16.16"
+bin_path = "bin"
+
+[tools."http:devin".platforms]
+linux-x64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-x86_64-unknown-linux.tar.gz", checksum = "sha256:1cb9f1395caa1b430154fd8c9420d1f174d5b6a4fa211f472a4bfe957bc84c45" }
+linux-arm64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-aarch64-unknown-linux.tar.gz", checksum = "sha256:bfec88bd4d63fc91531b56f18567d07bf6553e57685b24ee26a48457e0040939" }
+macos-x64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-x86_64-apple-darwin.tar.gz", checksum = "sha256:f59e98fa3ab0c3544d528fc25bd62e3b7993bbbbd2eabce56fc833bec022059e" }
+macos-arm64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-aarch64-apple-darwin.tar.gz", checksum = "sha256:67d056d3a49de614b63364651c0689ed740f70ec7a514cc81fba0821f49e8875" }
+windows-x64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-x86_64-pc-windows.zip", checksum = "sha256:699b5aa193e93750c974f864ba190143ea6265ff9331fdcab6f9dc5e122522b4" }
+windows-arm64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-aarch64-pc-windows.zip", checksum = "sha256:a596646b4daf8787448adeaf0f9924ce1a8637849b14c95b00bbadd4360806ee" }
+
 [tasks.test]
 description = "Run plugin hook tests and Shunt evals"
 run = "bash scripts/run-hook-tests.sh"
@@ -13,6 +28,13 @@ run = "bash scripts/run-hook-tests.sh"
 [tasks."check:manifests"]
 description = "Check generated plugin files"
 run = "python3 scripts/generate-plugin-manifests.py --check"
+
+[tasks."check:harnesses"]
+description = "Check harness profiles against the shared vocabulary"
+run = [
+  "python3 scripts/check-harness-profiles.py --self-test",
+  "python3 scripts/check-harness-profiles.py",
+]
 
 [tasks."lint:hooks"]
 description = "Check hook commands and manifest references"
@@ -24,7 +46,7 @@ run = "actionlint"
 
 [tasks.ci]
 description = "Run the deterministic repository checks (test includes hook lint)"
-depends = ["test", "check:manifests", "lint:workflows"]
+depends = ["test", "check:manifests", "check:harnesses", "lint:workflows"]
 
 [tasks."smoke:claude"]
 description = "Run Claude Code against a local model stub"

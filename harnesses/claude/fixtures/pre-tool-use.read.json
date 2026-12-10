@@ -1,0 +1,16 @@
+{
+  "session_id": "<uuid-1>",
+  "transcript_path": "<scratch>/home/.claude/projects/<project-key>/<uuid-1>.jsonl",
+  "cwd": "<scratch>/workspace",
+  "prompt_id": "<uuid-2>",
+  "permission_mode": "default",
+  "effort": {
+    "level": "high"
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Read",
+  "tool_input": {
+    "file_path": "<scratch>/workspace/notes.txt"
+  },
+  "tool_use_id": "toolu_capture_1"
+}

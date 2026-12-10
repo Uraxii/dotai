@@ -1,7 +1,7 @@
 #!/bin/bash
 # Lints every hook manifest, runs every plugin hook test, every skill script
-# test and the shunt evals, and checks that the files each plugin carries its
-# own copy of have not drifted apart.
+# test, the Git hook tests and the shunt evals, and checks that the files each
+# plugin carries its own copy of have not drifted apart.
 #
 # Usage: scripts/run-hook-tests.sh
 # Needs bash and jq for the shell tests, and Python 3.11 or later for the
@@ -23,7 +23,8 @@ for shared in hook-json.awk run-hook.cmd; do
   done
 done
 
-for test in "$root"/plugins/*/hooks/tests/*.test.sh "$root"/plugins/*/skills/*/scripts/*.test.sh; do
+for test in "$root"/plugins/*/hooks/tests/*.test.sh "$root"/plugins/*/skills/*/scripts/*.test.sh \
+  "$root"/.githooks/tests/*.test.sh; do
   bash "$test" || failed=1
 done
 for test in "$root"/plugins/*/hooks/tests/*.test.py; do

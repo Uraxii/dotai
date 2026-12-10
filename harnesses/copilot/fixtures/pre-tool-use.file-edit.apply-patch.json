@@ -1,0 +1,8 @@
+{
+  "cwd": "<CWD>",
+  "sessionId": "<UUID>",
+  "timestamp": 1700000000000,
+  "toolArgs": "*** Begin Patch\n*** Update File: small.txt\n@@\n-capture fixture\n+capture fixture edited\n*** End Patch\n",
+  "toolCallId": "call_capture",
+  "toolName": "apply_patch"
+}

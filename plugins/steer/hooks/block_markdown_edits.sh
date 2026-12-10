@@ -18,7 +18,6 @@
 # - Claude Code plan mode: $CLAUDE_CONFIG_DIR/plans/, default ~/.claude/plans/.
 # - GitHub Copilot CLI: $COPILOT_HOME/session-state/<id>/plan.md, default
 #   ~/.copilot/session-state/<id>/plan.md.
-# - Hermes /plan: <root>/.hermes/plans/, with <root> as for .ai/.
 # Other directories named plans, such as docs/plans/, are not allowed.
 #
 # The user asked when their latest prompt in the transcript names the file's
@@ -108,7 +107,7 @@ in_harness_plans() {
   return 1
 }
 
-# in_project_allowed FILE CWD: succeeds when FILE is inside <root>/.ai/ or <root>/.hermes/plans/.
+# in_project_allowed FILE CWD: succeeds when FILE is inside <root>/.ai/.
 in_project_allowed() {
   local path dir rest='' rel root
   path=$(absolute "$1" "$2") || return 1
@@ -127,7 +126,7 @@ in_project_allowed() {
     root=$(lexical "${root//\\//}")
     case $path in "${root%/}"/*) rel=${path#"${root%/}"/} ;; *) return 1 ;; esac
   fi
-  case $rel in .ai/* | .hermes/plans/*) return 0 ;; esac
+  case $rel in .ai/*) return 0 ;; esac
   return 1
 }
 
