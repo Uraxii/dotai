@@ -113,6 +113,6 @@
       "/hooks/events": "changelog: PreCompact and PostCompact in v3000.11.92",
       "/tools": "core tool names table"
     },
-    "unverified": ["/hooks/windows/runner", "/hooks/windows/can_start", "/hooks/config_home/var", "/hooks/unix_runner"]
+    "unverified": ["/hooks/windows/runner", "/hooks/windows/can_start", "/hooks/config_home/var", "/hooks/unix_runner", "/hooks/root_vars/powershell", "/hooks/windows/field"]
   }
 }
