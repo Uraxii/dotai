@@ -11,12 +11,10 @@ Research: `research/01-articles.md`, `research/02-templates-specs.md`,
 | Templates and specs: Standard Readme spec and linter, READMINE, Zalando, Make a README (from its GitHub source), jehna best practices, Amazing GitHub Template, readme-md-generator | Read |
 | 17 exemplary READMEs (libraries and CLIs) and 102 curator notes | Read and measured with scripts |
 | ARCHITECTURE.md (matklad, from its GitHub source), esbuild architecture doc | Read |
-| Articles: Bugayenko, thoughtbot, Preston-Werner (RDD), Changelog "top ten", freeCodeCamp, the 2024 talk, John Jago | **Not read.** The network blocks these hosts. |
+| Articles: Bugayenko, thoughtbot, Preston-Werner (RDD), Changelog "top ten", freeCodeCamp, John Jago | Read (session 3). See section 13. |
+| Talk "Build a Better README" (TPRC 2024) | **Not read.** The page needs a sign-in. No transcript or slides found. |
 
-The plan does not use the unread articles. Their likely themes are
-"README first", "say what it is", and "show it working". The measured data
-already supports these themes. If you allow the hosts, run the article
-research again and update section 6 (lint thresholds) and `references/principles.md`.
+Section 13 lists the changes that the article research added.
 
 ## 1. Decisions
 
@@ -314,3 +312,26 @@ Step 4 asks the user and names the file, so a "yes" unlocks it. Drafts in
 3. Default lint profile: evidence thresholds. `--profile standard-readme` is the strict mode.
 4. Article hosts: no answer. The network is not changed. The build starts
    without the article research. The article research stays open.
+
+## 13. Changes from the article research (session 3)
+
+Source: `research/01-articles.md`, "Plan deltas". Accepted:
+
+| ID | Change | Level |
+|---|---|---|
+| A1 | `tagline` also fails when the first block before the first H2 is a list, quote, or table. | FAIL |
+| A2 | New `tagline-echo`: the tagline only restates the H1. | INFO |
+| A3 | New `license-present`: no LICENSE or COPYING file and no License H2. A LICENSE file alone passes. Needs `--repo`. | WARN |
+| A4 | New `help-path`: no link or heading that tells where to get help. | INFO |
+| A5 | New `examples-link`: `examples/` exists, but the README does not link it. Needs `--repo`. | INFO |
+| A7 | `fence-lang` also flags indented code blocks. | INFO |
+| A8 | New `heading-depth`: H5 and H6 only. | INFO |
+| A9 | New `dev-commands`: a test command from `discover.py` is in neither README nor CONTRIBUTING.md. Needs `--repo`. | INFO |
+
+Rejected: A6 (`demo` for apps only). The lint has no reliable project
+type, and nobody checked the rule against the 17 samples.
+
+For SKILL.md and references (unit B): B1-B10 go to `references/principles.md`.
+C1: step 8 proposes a one-line GitHub "About" text. C2: a README-first
+draft is allowed for a project with no code; mark unchecked commands
+`TODO(verify)`. C3: inline rule 1 adds "one paragraph, no list".
