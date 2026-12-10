@@ -36,7 +36,22 @@ ci: run the harness profile checker in mise run ci
 chore(release): bump plugins changed since main
 ```
 
+### Check commit messages locally
+
+The repository has a `commit-msg` Git hook in `.githooks/`. It rejects a commit when the subject does not follow the format above. Git does not run hooks from a clone by itself, so turn the hook on once in each clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+The hook is a POSIX `sh` script. It runs in Git Bash on Windows and in the shell on macOS and Linux. It does not need mise or other tools.
+
+- It accepts `fixup!`, `squash!`, and `amend!` subjects, because `git rebase --autosquash` removes them.
+- It rejects the default Git `Merge ...` and `Revert "..."` subjects. Write `revert: ...` or a Conventional Commits merge message.
+
 ## Pull requests
+
+- CI checks each commit in a pull request and the pull request title with the same hook. A change to the title only does not start CI again. Push a commit or run the job again.
 
 - The pull request title must be a Conventional Commits subject line. A squash merge uses the title as the commit subject.
 - Merge with **Squash and merge**. If you use a merge commit, change its message to a Conventional Commits message. Do not keep the default `Merge pull request #...` message.
