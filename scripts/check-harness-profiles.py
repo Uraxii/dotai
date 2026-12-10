@@ -49,7 +49,8 @@ DIRS_CONFIG = frozenset({"file", "key"})
 VOCABULARY: dict[str, frozenset[str] | None] = {
     "": frozenset({
         "$schema", "id", "name", "tier", "kind", "cli", "install", "skills",
-        "agents", "extension", "hooks", "tools", "telemetry", "sources",
+        "agents", "extension", "hooks", "tools", "telemetry", "ci",
+        "sources",
     }),
     "/cli": frozenset({"package", "version", "binary", "node", "repo_pin"}),
     "/install": frozenset({
@@ -111,6 +112,7 @@ VOCABULARY: dict[str, frozenset[str] | None] = {
     "/hooks/windows": frozenset({"field", "fallback_field", "runner", "can_start"}),
     "/tools": TOOLS,
     "/telemetry": frozenset({"opt_out_env", "side_effect"}),
+    "/ci": frozenset({"smoke", "reason"}),
     "/sources": frozenset({"refs", "fields", "notes", "unverified"}),
     "/sources/refs": ANY,
     "/sources/refs/*": frozenset({

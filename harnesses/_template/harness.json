@@ -1,0 +1,41 @@
+{
+  "$schema": "../schemas/harness.schema.json",
+  "id": "TODO(add-harness): folder name, lowercase, hyphens",
+  "name": "TODO(add-harness): product name as its docs write it",
+  "tier": "TODO(add-harness): skills, hooks, agents or extension",
+  "cli": {
+    "package": "TODO(add-harness): package manager id, for example npm:<package>",
+    "version": "TODO(add-harness): pinned version you checked",
+    "binary": "TODO(add-harness): command name on PATH"
+  },
+  "install": {
+    "plugin": "TODO(add-harness): command that installs one dotai plugin; keep <plugin> as the placeholder"
+  },
+  "skills": {
+    "plugin_manifest": null,
+    "repo_dirs": ["TODO(add-harness): project skill folder, for example .agents/skills"],
+    "user_dirs": ["TODO(add-harness): user skill folder"],
+    "frontmatter_required": ["name", "description"]
+  },
+  "hooks": {"command_hooks": false},
+  "tools": null,
+  "ci": {
+    "smoke": false,
+    "reason": "TODO(add-harness): set smoke true and add the id to the CI smoke matrix, or say why CI cannot run it"
+  },
+  "sources": {
+    "refs": {
+      "docs": {"kind": "doc", "url": "TODO(add-harness): doc URL", "checked": "TODO(add-harness): YYYY-MM-DD"},
+      "ci-workflow": {"kind": "repo", "path": ".github/workflows/ci.yml", "checked": "TODO(add-harness): YYYY-MM-DD"}
+    },
+    "fields": {
+      "/tier": ["docs"],
+      "/cli": ["docs"],
+      "/install": ["docs"],
+      "/skills": ["docs"],
+      "/hooks/command_hooks": ["docs"],
+      "/ci": ["ci-workflow"]
+    },
+    "unverified": ["/tools"]
+  }
+}
