@@ -28,6 +28,6 @@ Report bugs and ask questions in the
 
 [MIT](LICENSE)
 
-## FAQ
+## Notes
 
 Rows keep the column order of the file.

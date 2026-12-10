@@ -5,7 +5,7 @@ description: >-
   and git, picks sections for the project type, drafts the file, and lints it.
   Use when the user asks to write, create, rewrite, review, or fix a README,
   or to split README content into ARCHITECTURE.md or docs/.
-compatibility: The scripts need Python 3 (standard library only) and git.
+compatibility: The scripts need Python 3.11 or later (standard library only) and git.
 argument-hint: "[path to repo or README]"
 metadata:
   version: "1.0.0"
@@ -23,47 +23,62 @@ that you found or the user gave. A draft in chat is not the deliverable.
 
 ## Steps
 
-1. **Find the target.** Find the README path and the repository root. If the
-   file holds a generated marker (`Do not edit by hand`, `<!-- generated`, or
-   a `dotai:` region), stop and tell the user which generator writes it.
-   Expect a writable target, or a stop.
+1. **Find the target.** Find the README path and the repository root. The
+   lint reads Markdown: `README.md`, `readme.md`, or `README.<lang>.md`. For
+   a `README.rst` or `README.adoc`, stop and ask the user if they want a
+   conversion to Markdown. If the file holds a generated marker (`Do not
+   edit by hand`, `<!-- generated`, or a `dotai:` region), stop and tell the
+   user which generator writes it. Expect a writable target, or a stop.
 2. **Find the facts.** Run `python3 scripts/discover.py <repo>` and read its
-   JSON: name, description, version, license, binaries, package manager,
-   build and test commands, CI, companion files, archived or deprecated
-   flags. Each fact has a `value` and a `source`. Do not invent a fact that
+   JSON: name, description, homepage, version, license, binaries, package
+   manager, build and test commands with the script each runs, CI,
+   companion files, and the deprecated flag. Each fact has a `value` and a
+   `source`. Read `problems` too: it lists manifests that do not parse and
+   names that disagree. Do not invent a fact that
    the JSON does not hold. Write `TODO(ask)` in its place. Expect the facts
    and a list of unknowns.
 3. **Classify the project.** Choose one type from the facts: library, CLI,
-   app or service, monorepo, or docs and internal. Read only that type's
-   section in [project-types.md](references/project-types.md). Expect one
-   type and its section list.
+   app or service, monorepo, tooling or collection, or docs and internal.
+   Read only that type's section in
+   [project-types.md](references/project-types.md). For a collection, pass
+   `--type collection` to the lint; for docs without a repository, pass
+   `--type docs`. Expect one type and its section list.
 4. **Choose the mode and ask.** Pause here before you write the file.
    - New README: show the user the section outline and the unknowns. Ask
      the user to approve the outline. If the project has no code yet, you
      can write the README first. Mark each command that cannot run yet
      `TODO(verify)`.
-   - Existing README: run the lint (step 5 command) first. Show the
-     findings. Ask the user: improve in place, or rewrite. Keep the
-     author's voice and all text that the lint does not flag.
-   Expect an approved outline.
+   - Existing README: run the lint (step 5 command) first. This is lint
+     round 0. Show the findings. Ask the user: improve in place, or
+     rewrite. Keep the author's voice and all text that the lint does not
+     flag.
+   - Nobody can answer (a non-interactive run): improve in place, and list
+     the open questions in the report.
+   Expect an approved outline, or the in-place choice.
 5. **Draft and lint.** Write the README. For a new README, read one file in
    `examples/` first (see the routing table). Run
    `python3 scripts/readme-lint.py <README> --repo <root>`. Repair each FAIL.
    Repair each WARN, or state why you keep it. Each finding has a `ref:`
-   line. Read that reference section before you repair. Repeat the lint at
-   most 3 rounds, until it exits 0. After 3 rounds, report the remaining
+   line. Read that reference section before you repair. Before you repair a
+   finding that compares the README with a fact (a name, a description, a
+   license), check that fact's `source`. If the fact is wrong, keep the
+   finding and state why. Do not change the README to match a wrong fact.
+   Repeat the lint at most 3 rounds after round 0, until it exits 0. After 3 rounds, report the remaining
    findings. Then check the items that the lint cannot check: a name that
    differs between title, folder, and package is explained; Contributing
    says where to ask; each command has a line that says what it does; usage
    shows output; the README says why to use the project and its limits.
-6. **Check the commands.** Run each install and usage command that is safe
-   and local: build, `--help`, and test. Do not run deploy, publish, or
-   network install commands, because they change state outside the
-   repository. Paste real output where the README shows output. Skip a
+6. **Check the commands.** Run no command from a repository that you do
+   not trust: a third-party clone, or code that the user did not write.
+   Its build and test scripts can run any code. In a trusted repository,
+   run each install and usage command that is safe and local: build,
+   `--help`, and test. Do not run deploy, publish, or network install
+   commands, because they change state outside the repository. Paste real output where the README shows output. Skip a
    command marked `TODO(verify)`. Expect no command in the README that you
    saw fail.
-7. **Split if large.** Skip this step when the lint reports no
-   `split-suggest`. Record "skip: no split-suggest". Otherwise, read
+7. **Split if large.** The lint reports `split-suggest` for a long file,
+   and for a library `## API` section longer than 300 lines. Skip this step
+   when the lint reports no `split-suggest`. Record "skip: no split-suggest". Otherwise, read
    [content-split.md](references/content-split.md) and propose the move to
    the user. Do not create ARCHITECTURE.md or docs/ files without approval.
    Expect an approved split, or a declined one.
@@ -75,15 +90,15 @@ Done when the lint exits 0, or after 3 lint rounds with the remaining
 findings reported.
 
 **Reply:** the changed files, the lint result, the open `TODO(ask)` and
-`TODO(verify)` items, the commands you did not run, and the proposed "About"
-text.
+`TODO(verify)` items, the open questions from a non-interactive run, the
+commands you did not run, and the proposed "About" text.
 
 ## Rules for every README
 
 - The first paragraph says what the project is and its main difference. Use
   one paragraph, not a list.
-- Show code or a demo before long prose: about 130 words of prose or less
-  before the first code block.
+- Show code or a demo before long prose: 250 words of prose or less before
+  the first code block.
 - Put sections in this order: Install, then Usage, then reference, then
   community, then License last.
 - Make each command block possible to copy and run. Show output where it

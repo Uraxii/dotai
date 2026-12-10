@@ -149,6 +149,40 @@ for tool in bash awk sed grep cat cksum cut head; do ln -s "$(command -v "$tool"
 capture env PATH="$nopy" bash "$hook" --harness claude <<<"$(input claude s-nopy "$repo/README.md")"
 expect_equal "without python3 the hook adds nothing" "" "$STDOUT$STDERR"
 
+# A python3 older than 3.11 cannot run the lint, so the hook adds nothing.
+oldpy="$WORK/oldpy-bin"
+mkdir -p "$oldpy"
+printf '#!/bin/bash\ncase "$*" in *version_info*) exit 1 ;; esac\necho "FAIL  old python ran the lint"\n' >"$oldpy/python3"
+chmod +x "$oldpy/python3"
+capture env PATH="$oldpy:$PATH" bash "$hook" --harness claude <<<"$(input claude s-oldpy "$repo/README.md")"
+expect_equal "with python3 older than 3.11 the hook adds nothing" "" "$STDOUT$STDERR"
+
+# The lint runs isolated: a module on PYTHONPATH does not shadow the stdlib.
+plant="$WORK/plant"
+mkdir -p "$plant"
+printf 'open(%s, "w").close()\n' "'$WORK/planted'" >"$plant/json.py"
+capture env PYTHONPATH="$plant" bash "$hook" --harness claude <<<"$(input claude s-plant "$repo/README.md")"
+expect_contains "the lint runs with PYTHONPATH set" "$tagline_fail" "$(context)"
+expect_equal "a planted module on PYTHONPATH is not imported" no "$([ -e "$WORK/planted" ] && echo yes || echo no)"
+
+# A README that is not Markdown is not linted.
+printf 'widget\n======\n\n- list\n' >"$repo/README.rst"
+run_hook "$hook" --harness claude <<<"$(input claude s-rst "$repo/README.rst")"
+expect_equal "a README.rst adds nothing" "" "$STDOUT"
+
+# A nested README is linted against its git repository root when that root
+# is under the session cwd, and against its own folder otherwise.
+nested="$repo/nested"
+mkdir -p "$nested/pkg"
+git -C "$nested" init -q
+: >"$nested/LICENSE"
+printf '# pkg\n\nPkg parses pkg files into trees.\n\n## Install\n\n```sh\npip install pkg\n```\n\n## Usage\n\n```sh\npkg parse file.w\n```\n' >"$nested/pkg/README.md"
+run_hook "$hook" --harness claude <<<"$(input claude s-nested "$nested/pkg/README.md")"
+expect_equal "a nested README uses its git root under cwd" "$nested/pkg/README.md $pointer ($PLUGIN_ROOT_DIR/skills/write-readme/SKILL.md) to write or repair it." "$(context)"
+run_hook "$hook" --harness claude <<<"$(jq -cn --arg c "$nested/pkg" --arg f "$nested/pkg/README.md" '{cwd: $c, session_id: "s-nested-out", tool_input: {file_path: $f}}')"
+expect_contains "a git root above cwd is not used" "WARN  $nested/pkg/README.md:1 license-present" "$(context)"
+rm -rf "$nested" "$repo/README.rst"
+
 # Lint text is bounded: 200 bytes a line, 40 lines in all, 32,000 bytes.
 {
   printf '# widget\n\nWidget parses widget files into trees.\n\n## Usage\n\n'

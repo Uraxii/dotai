@@ -8,7 +8,7 @@ Ships in the [`readme`](../../README.md) plugin of [Uraxii/dotai](https://github
 
 ## Requirements
 
-The scripts need Python 3 (standard library only) and git.
+The scripts need Python 3.11 or later (standard library only) and git.
 
 ## Install
 

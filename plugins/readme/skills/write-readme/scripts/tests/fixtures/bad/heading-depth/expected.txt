@@ -1,4 +1,4 @@
-INFO  README.md:22 heading-depth: H5 heading 'Encoding'
-      fix: flatten to H4 or less, or move the detail to docs/
+INFO  README.md:22 heading-depth: 1 heading deeper than H4; the first is H5 'Encoding'
+      fix: flatten them to H4 or less, or move the detail to docs/
       ref: references/section-order.md#heading-depth
 readme-lint.py: README.md: 0 failed, 0 warnings

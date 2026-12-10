@@ -13,7 +13,9 @@
 # README, it adds the lint's FAIL and WARN lines with their fixes. The lint is
 # not run on ARCHITECTURE.md: its checks are for READMEs. Each lint line is
 # cut to 200 bytes, 40 lines are kept in all, and the whole context is cut to
-# 32,000 bytes, each with a notice. Without python3 it adds nothing.
+# 32,000 bytes, each with a notice. Without python3 3.11 or later it adds
+# nothing. A nested README is linted against its git repository root when
+# that root is under the session cwd, else against its own folder.
 
 hooks_dir=${BASH_SOURCE[0]%[/\\]*}
 [ "$hooks_dir" = "${BASH_SOURCE[0]}" ] && hooks_dir=.
@@ -30,6 +32,7 @@ harness=
 case "$harness" in claude | codex | copilot) ;; *) exit 0 ;; esac
 [ -f "$lint" ] || exit 0
 command -v python3 >/dev/null 2>&1 || exit 0
+python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1 || exit 0
 skill_dir=$(cd "$skill_dir" && pwd)
 
 # The input is parsed once: the cwd, session id and path lines, then the text
@@ -56,6 +59,16 @@ new_pointer() {
   local marker
   marker="${TMPDIR:-/tmp}/readme-lint-pointer-$session-$(printf '%s' "$1" | cksum | cut -d' ' -f1)"
   (set -C && : >"$marker") 2>/dev/null
+}
+
+# repo_root DIR: the git repository root of DIR when it is under the session
+# cwd, else DIR.
+repo_root() {
+  local top
+  top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) &&
+    top=$(CDPATH= cd -P -- "$top" 2>/dev/null && pwd -P) &&
+    [[ "$top" == "$root" || "$top" == "$root/"* ]] || top=$1
+  printf '%s\n' "$top"
 }
 
 context=
@@ -91,7 +104,7 @@ while IFS= read -r path; do
   # Keep each FAIL or WARN line and its fix line; drop INFO findings, ref
   # lines and the summary. A line quotes file text, so it is cut to 200 bytes
   # on a character boundary.
-  found=$(python3 "$lint" "$file" --repo "$dir" 2>/dev/null |
+  found=$(python3 -I "$lint" "$file" --repo "$(repo_root "$dir")" 2>/dev/null |
     LC_ALL=C awk '/^(FAIL|WARN)  / { keep = 1 } /^[A-Z]+  / && !/^(FAIL|WARN)  / { keep = 0 }
       /^      ref: / || /^readme-lint\.py: / { next }
       keep { if (length($0) > 200) { $0 = substr($0, 1, 200); sub(/[\300-\377][\200-\277]*$/, "") } print }')

@@ -2,7 +2,7 @@
 
 # readme
 
-Reads the repository for facts such as the install and test commands, the license, and the CI, then writes or repairs a README in the order readers look for things. A lint reports each missing section, vague tagline, and broken link with its repair. After each README edit, a hook adds the lint's FAIL and WARN lines to the agent's context and never blocks the edit. With the steer plugin, a prompt that names the README unlocks README.md for editing; a prompt such as "document this project" does not, so the skill asks before it writes the file.
+Reads the repository for facts such as the install and test commands, the license, and the CI, then writes or repairs a README in the order readers look for things. A lint reports each missing section, vague tagline, and broken link with its repair. After each README edit, a hook adds the lint's FAIL and WARN lines to the agent's context and never blocks the edit. With the steer plugin, a prompt that names the README unlocks README.md for editing; a prompt such as "document this project" does not, so the skill asks before it writes the file. The lint and the hook need Python 3.11 or later; with an older python3 the hook adds nothing.
 
 ## Skills
 

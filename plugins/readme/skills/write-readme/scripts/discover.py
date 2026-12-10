@@ -11,7 +11,9 @@ Exit 2 when DIR is not a directory.
 """
 from __future__ import annotations
 
+import configparser
 import json
+import os
 import re
 import subprocess
 import sys
@@ -20,8 +22,8 @@ import xml.etree.ElementTree as ElementTree
 from collections.abc import Callable
 from pathlib import Path
 
-MANIFESTS = ("package.json", "pyproject.toml", "Cargo.toml", "go.mod",
-             "composer.json", "pom.xml", "mise.toml")
+MANIFESTS = ("package.json", "pyproject.toml", "setup.cfg", "setup.py",
+             "Cargo.toml", "go.mod", "composer.json", "pom.xml", "mise.toml")
 LOCKFILES = (
     ("package-lock.json", "npm"), ("yarn.lock", "yarn"),
     ("pnpm-lock.yaml", "pnpm"), ("bun.lock", "bun"), ("bun.lockb", "bun"),
@@ -46,8 +48,25 @@ MAKE_TARGET = re.compile(r"^([A-Za-z0-9][\w.-]*)\s*:(?![:=])")
 JUST_RECIPE = re.compile(r"^@?([A-Za-z_][\w-]*)\b[^:=\n]*:(?!=)")
 JUST_KEYWORDS = frozenset({"set", "alias", "export", "import", "mod"})
 GEMSPEC_FIELD = r"\.{}\s*=\s*['\"]([^'\"]+)['\"]"
+# setup.py is read as text, never run: only a literal keyword argument counts.
+SETUP_PY_FIELD = r"\b{}\s*=\s*['\"]([^'\"]+)['\"]"
+ENTRY_POINT = re.compile(r"^\s*([\w.-]+)\s*=", re.M)
+HOMEPAGE_KEYS = ("homepage", "home", "documentation")
+BODY_MAX_LINES = 20
 
 Fact = dict
+
+
+def table(data: object, *keys: str) -> dict:
+    """The TOML or JSON table at the key path, or {} when any step is not a
+    table: a manifest can put a string where a table belongs."""
+    for key in keys:
+        data = data.get(key) if isinstance(data, dict) else None
+    return data if isinstance(data, dict) else {}
+
+
+def list_of(value: object) -> list:
+    return value if isinstance(value, list) else []
 
 
 def fact(value: object, source: str | None) -> Fact:
@@ -65,6 +84,8 @@ class Manifests:
         self.problems: list[str] = []
         self.package = self._load("package.json", json.loads)
         self.pyproject = self._load("pyproject.toml", tomllib.loads)
+        self.setup_cfg = self._load("setup.cfg", parse_cfg)
+        self.setup_py = self._read("setup.py")
         self.cargo = self._load("Cargo.toml", tomllib.loads)
         self.composer = self._load("composer.json", json.loads)
         self.mise = self._load("mise.toml", tomllib.loads)
@@ -90,7 +111,7 @@ class Manifests:
             return {}
         try:
             data = parse(text)
-        except (ValueError, tomllib.TOMLDecodeError) as error:
+        except (ValueError, configparser.Error) as error:
             self.problems.append(f"{name}: cannot parse: {error}")
             return {}
         return data if isinstance(data, dict) else {}
@@ -102,19 +123,30 @@ class Manifests:
         return found
 
     def project(self) -> dict:
-        project = self.pyproject.get("project")
-        return project if isinstance(project, dict) else {}
+        return table(self.pyproject, "project")
 
     def poetry(self) -> dict:
-        poetry = self.pyproject.get("tool", {}).get("poetry")
-        return poetry if isinstance(poetry, dict) else {}
+        return table(self.pyproject, "tool", "poetry")
 
     def crate(self) -> dict:
-        crate = self.cargo.get("package")
-        return crate if isinstance(crate, dict) else {}
+        return table(self.cargo, "package")
+
+    def metadata(self) -> dict:
+        return table(self.setup_cfg, "metadata")
 
 
-def first_string(candidates: list[tuple[object, str]]) -> Fact:
+def parse_cfg(text: str) -> dict:
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.read_string(text)
+    return {name: dict(parser[name]) for name in parser.sections()}
+
+
+def first_string(candidates: list[tuple[object, str]],
+                 prefer: str = "") -> Fact:
+    """The first non-empty string. Candidates from the file named prefer, the
+    manifest that gave the name, go first."""
+    candidates = sorted(candidates,
+                        key=lambda c: c[1].split(" ")[0] != prefer)
     for value, source in candidates:
         if isinstance(value, str) and value.strip():
             return fact(value.strip(), source)
@@ -126,6 +158,13 @@ def gem_field(m: Manifests, field: str) -> tuple[object, str]:
         return None, ""
     found = re.search(GEMSPEC_FIELD.format(field), m.gemspec)
     return (found.group(1) if found else None), f"{m.gemspec_name} {field}"
+
+
+def setup_py_field(m: Manifests, field: str) -> tuple[object, str]:
+    if m.setup_py is None or "setup(" not in m.setup_py:
+        return None, ""
+    found = re.search(SETUP_PY_FIELD.format(field), m.setup_py)
+    return (found.group(1) if found else None), f"setup.py {field}"
 
 
 def go_module(m: Manifests) -> str | None:
@@ -151,8 +190,10 @@ def pom_name(m: Manifests) -> str | None:
 
 def git(root: Path, *args: str) -> str | None:
     try:
+        # surrogateescape: a file name need not be UTF-8.
         result = subprocess.run(["git", "-C", str(root), *args],
-                                capture_output=True, text=True, check=False)
+                                capture_output=True, text=True,
+                                errors="surrogateescape", check=False)
     except OSError:
         return None
     return result.stdout.strip() if result.returncode == 0 else None
@@ -168,43 +209,83 @@ def remote_repo_name(url: str) -> str:
         .rsplit(":", 1)[-1]
 
 
-def find_name(m: Manifests, remote: Fact, root: Path) -> Fact:
+def name_candidates(m: Manifests) -> list[Fact]:
     module = go_module(m)
-    found = first_string([
+    candidates = [
         (m.package.get("name"), "package.json name"),
         (m.project().get("name"), "pyproject.toml project.name"),
         (m.poetry().get("name"), "pyproject.toml tool.poetry.name"),
+        (m.metadata().get("name"), "setup.cfg metadata.name"),
+        setup_py_field(m, "name"),
         (m.crate().get("name"), "Cargo.toml package.name"),
         (module.rsplit("/", 1)[-1] if module else None, "go.mod module"),
         (m.composer.get("name"), "composer.json name"),
         gem_field(m, "name"),
         (pom_name(m), "pom.xml name"),
-    ])
-    if found["value"] is not None:
-        return found
+    ]
+    return [fact(value.strip(), source) for value, source in candidates
+            if isinstance(value, str) and value.strip()]
+
+
+def squash(name: str) -> str:
+    return re.sub(r"[-_\s.]", "", name.rsplit("/", 1)[-1].lower())
+
+
+def pick_name(found: list[Fact], wanted: list[tuple[str, str]],
+              problems: list[str]) -> Fact:
+    """The first name, or, when the manifests disagree, the first that
+    matches a wanted name (the git remote, then the folder)."""
+    if len({squash(f["value"]) for f in found}) < 2:
+        return found[0]
+    chosen, why = found[0], "the first manifest"
+    for label, name in wanted:
+        match = next((f for f in found if squash(f["value"]) == squash(name)),
+                     None)
+        if match:
+            chosen, why = match, f"which matches the {label}"
+            break
+    listing = ", ".join(f"'{f['value']}' ({f['source']})" for f in found)
+    problems.append(f"manifests disagree on the name: {listing}; chose "
+                    f"'{chosen['value']}', {why}")
+    return chosen
+
+
+def find_name(m: Manifests, remote: Fact, root: Path) -> Fact:
     # A remote names the whole repository, so it names only its top folder.
-    if remote["value"] and is_git_toplevel(root):
-        return fact(remote_repo_name(remote["value"]), "git remote origin")
-    return fact(root.resolve().name, "folder name")
+    remote_name = (remote_repo_name(remote["value"])
+                   if remote["value"] and is_git_toplevel(root) else None)
+    folder = root.resolve().name
+    found = name_candidates(m)
+    if found:
+        wanted = [("git remote", remote_name)] if remote_name else []
+        return pick_name(found, [*wanted, ("folder name", folder)],
+                         m.problems)
+    if remote_name:
+        return fact(remote_name, "git remote origin")
+    return fact(folder, "folder name")
 
 
-def find_description(m: Manifests) -> Fact:
-    return first_string([
+def find_description(m: Manifests, prefer: str) -> Fact:
+    return first_string(prefer=prefer, candidates=[
         (m.package.get("description"), "package.json description"),
         (m.project().get("description"), "pyproject.toml project.description"),
         (m.poetry().get("description"),
          "pyproject.toml tool.poetry.description"),
+        (m.metadata().get("description"), "setup.cfg metadata.description"),
+        setup_py_field(m, "description"),
         (m.crate().get("description"), "Cargo.toml package.description"),
         (m.composer.get("description"), "composer.json description"),
         gem_field(m, "summary"),
     ])
 
 
-def find_version(m: Manifests) -> Fact:
-    return first_string([
+def find_version(m: Manifests, prefer: str) -> Fact:
+    return first_string(prefer=prefer, candidates=[
         (m.package.get("version"), "package.json version"),
         (m.project().get("version"), "pyproject.toml project.version"),
         (m.poetry().get("version"), "pyproject.toml tool.poetry.version"),
+        (m.metadata().get("version"), "setup.cfg metadata.version"),
+        setup_py_field(m, "version"),
         (m.crate().get("version"), "Cargo.toml package.version"),
         (m.composer.get("version"), "composer.json version"),
         gem_field(m, "version"),
@@ -219,15 +300,34 @@ def license_value(value: object) -> object:
     return value
 
 
-def find_license(m: Manifests) -> Fact:
-    return first_string([
+def find_license(m: Manifests, prefer: str) -> Fact:
+    return first_string(prefer=prefer, candidates=[
         (license_value(m.package.get("license")), "package.json license"),
         (license_value(m.project().get("license")),
          "pyproject.toml project.license"),
         (m.poetry().get("license"), "pyproject.toml tool.poetry.license"),
+        (m.metadata().get("license"), "setup.cfg metadata.license"),
+        setup_py_field(m, "license"),
         (m.crate().get("license"), "Cargo.toml package.license"),
         (license_value(m.composer.get("license")), "composer.json license"),
         gem_field(m, "license"),
+    ])
+
+
+def find_homepage(m: Manifests) -> Fact:
+    urls = table(m.project(), "urls")
+    urls = {k.lower(): (v, f"pyproject.toml project.urls.{k}")
+            for k, v in urls.items()}
+    return first_string([
+        (m.package.get("homepage"), "package.json homepage"),
+        *(urls.get(key, (None, "")) for key in HOMEPAGE_KEYS),
+        (m.poetry().get("homepage"), "pyproject.toml tool.poetry.homepage"),
+        (m.metadata().get("url"), "setup.cfg metadata.url"),
+        setup_py_field(m, "url"),
+        (m.crate().get("homepage"), "Cargo.toml package.homepage"),
+        (m.crate().get("documentation"), "Cargo.toml package.documentation"),
+        (m.composer.get("homepage"), "composer.json homepage"),
+        gem_field(m, "homepage"),
     ])
 
 
@@ -261,16 +361,21 @@ def package_bins(m: Manifests, root: Path) -> list[Fact]:
 
 def python_bins(m: Manifests) -> list[Fact]:
     bins: list[Fact] = []
-    for table, source in ((m.project().get("scripts"), "project.scripts"),
-                          (m.poetry().get("scripts"), "tool.poetry.scripts")):
-        if isinstance(table, dict):
-            bins += [fact(k, f"pyproject.toml {source}.{k}") for k in table]
+    for scripts, source in ((m.project().get("scripts"), "project.scripts"),
+                            (m.poetry().get("scripts"),
+                             "tool.poetry.scripts")):
+        if isinstance(scripts, dict):
+            bins += [fact(k, f"pyproject.toml {source}.{k}") for k in scripts]
+    console = table(m.setup_cfg, "options.entry_points").get(
+        "console_scripts", "")
+    bins += [fact(name, "setup.cfg options.entry_points.console_scripts."
+                        + name) for name in ENTRY_POINT.findall(console)]
     return bins
 
 
 def cargo_bins(m: Manifests, root: Path) -> list[Fact]:
     declared = [fact(entry["name"], "Cargo.toml [[bin]] name")
-                for entry in m.cargo.get("bin", []) or []
+                for entry in list_of(m.cargo.get("bin"))
                 if isinstance(entry, dict) and "name" in entry]
     if declared or not m.crate().get("name"):
         return declared
@@ -283,7 +388,7 @@ def find_bins(m: Manifests, root: Path) -> list[Fact]:
     bins = package_bins(m, root) + python_bins(m) + cargo_bins(m, root)
     for main in sorted(root.glob("cmd/*/main.go")):
         bins.append(fact(main.parent.name, main.relative_to(root).as_posix()))
-    for entry in m.composer.get("bin", []) or []:
+    for entry in list_of(m.composer.get("bin")):
         if isinstance(entry, str):
             bins.append(fact(Path(entry).name, "composer.json bin"))
     return bins
@@ -301,8 +406,20 @@ def js_runner(managers: list[Fact]) -> str:
     return JS_RUNNERS["npm"]
 
 
-def command(name: str, run: str, source: str) -> Fact:
-    return fact({"name": name, "run": run}, source)
+def command(name: str, run: str, source: str, body: object) -> Fact:
+    """A command, with the script it runs so that an agent can explain it
+    without a second read."""
+    return fact({"name": name, "run": run, "body": script_text(body)}, source)
+
+
+def script_text(body: object) -> str:
+    if isinstance(body, dict):
+        body = body.get("run", "")
+    if isinstance(body, list):
+        body = "\n".join(str(line) for line in body)
+    lines = str(body).splitlines()
+    text = "\n".join(lines[:BODY_MAX_LINES])
+    return text + ("\n..." if len(lines) > BODY_MAX_LINES else "")
 
 
 def find_commands(m: Manifests, root: Path,
@@ -311,16 +428,17 @@ def find_commands(m: Manifests, root: Path,
     scripts = m.package.get("scripts")
     if isinstance(scripts, dict):
         runner = js_runner(managers)
-        commands += [command(k, f"{runner} {k}", f"package.json scripts.{k}")
-                     for k in scripts]
+        commands += [command(k, f"{runner} {k}", f"package.json scripts.{k}",
+                             v) for k, v in scripts.items()]
     scripts = m.composer.get("scripts")
     if isinstance(scripts, dict):
         commands += [command(k, f"composer run-script {k}",
-                             f"composer.json scripts.{k}") for k in scripts]
+                             f"composer.json scripts.{k}", v)
+                     for k, v in scripts.items()]
     tasks = m.mise.get("tasks")
     if isinstance(tasks, dict):
-        commands += [command(k, f"mise run {k}", f"mise.toml tasks.{k}")
-                     for k in tasks]
+        commands += [command(k, f"mise run {k}", f"mise.toml tasks.{k}", v)
+                     for k, v in tasks.items()]
     commands += line_targets(root, "Makefile", MAKE_TARGET, "make")
     commands += line_targets(root, "justfile", JUST_RECIPE, "just")
     return commands
@@ -330,14 +448,26 @@ def line_targets(root: Path, name: str, pattern: re.Pattern[str],
                  tool: str) -> list[Fact]:
     found: list[Fact] = []
     seen: set[str] = set()
-    for number, line in enumerate(read_lines(root / name), 1):
+    lines = read_lines(root / name)
+    for number, line in enumerate(lines, 1):
         match = pattern.match(line)
         if not match or match.group(1) in seen | JUST_KEYWORDS:
             continue
         seen.add(match.group(1))
         found.append(command(match.group(1), f"{tool} {match.group(1)}",
-                             f"{name} line {number}"))
+                             f"{name} line {number}",
+                             recipe(lines[number:])))
     return found
+
+
+def recipe(lines: list[str]) -> list[str]:
+    """The indented lines that follow a Make target or a just recipe."""
+    body: list[str] = []
+    for line in lines:
+        if not line[:1].isspace() or not line.strip():
+            break
+        body.append(line.strip())
+    return body
 
 
 def find_companions(root: Path) -> list[Fact]:
@@ -372,8 +502,10 @@ def project_files(root: Path) -> tuple[list[Path], str]:
     listed = git(root, "ls-files", "-z")
     if listed is not None:
         return [root / p for p in listed.split("\0") if p], "git ls-files"
-    paths = [p for p in root.rglob("*") if p.is_file()
-             and not SKIPPED_DIRS & set(p.relative_to(root).parts)]
+    paths: list[Path] = []
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in SKIPPED_DIRS]
+        paths += [Path(folder, name) for name in files]
     return paths, "file walk"
 
 
@@ -383,8 +515,11 @@ def find_size(root: Path) -> Fact:
     for path in files:
         if path.suffix not in CODE_SUFFIXES or not path.is_file():
             continue
-        if path.stat().st_size <= MAX_COUNTED_FILE_BYTES:
-            code_lines += path.read_bytes().count(b"\n")
+        try:
+            if path.stat().st_size <= MAX_COUNTED_FILE_BYTES:
+                code_lines += path.read_bytes().count(b"\n")
+        except OSError:
+            continue
     return fact({"files": len(files), "code_lines": code_lines}, source)
 
 
@@ -401,23 +536,28 @@ def find_deprecated(m: Manifests) -> Fact:
         return fact(True, "package.json deprecated")
     if INACTIVE_CLASSIFIER in (m.project().get("classifiers") or []):
         return fact(True, "pyproject.toml project.classifiers")
-    status = m.cargo.get("badges", {}).get("maintenance", {}).get("status")
+    status = table(m.cargo, "badges", "maintenance").get("status")
     if status in ("deprecated", "none"):
         return fact(True, "Cargo.toml badges.maintenance.status")
     return fact(False, "manifests")
 
 
-def discover(root: Path) -> dict:
+def discover(root: Path, with_size: bool = True) -> dict:
+    """The facts about root. with_size=False skips the size fact, which reads
+    every code file; the lint does not use it."""
     m = Manifests(root)
     remote_url = git(root, "remote", "get-url", "origin")
     remote = fact(remote_url, "git remote origin") if remote_url else UNKNOWN
     managers = find_package_managers(root)
     docs = root / "docs"
+    name = find_name(m, remote, root)
+    manifest = (name["source"] or "").split(" ")[0]
     facts = {
-        "name": find_name(m, remote, root),
-        "description": find_description(m),
-        "version": find_version(m),
-        "license": find_license(m),
+        "name": name,
+        "description": find_description(m, manifest),
+        "homepage": find_homepage(m),
+        "version": find_version(m, manifest),
+        "license": find_license(m, manifest),
         "license_file": find_license_file(root),
         "manifests": fact(m.present(), "repo root"),
         "bins": find_bins(m, root),
@@ -429,8 +569,9 @@ def discover(root: Path) -> dict:
         "repository": remote,
         "default_branch": find_default_branch(root),
         "deprecated": find_deprecated(m),
-        "size": find_size(root),
     }
+    if with_size:
+        facts["size"] = find_size(root)
     facts["problems"] = m.problems
     return facts
 

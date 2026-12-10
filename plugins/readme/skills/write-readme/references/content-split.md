@@ -50,8 +50,10 @@ the page to start.
 
 ## split-suggest
 
-The README has more than 500 lines and no links to docs, or more than 20
-H2s. Use the table above to choose the parts to move, then propose the move.
+The README has more than 500 lines and no links to the project's own docs,
+or more than 20 H2s, or a `## API` section longer than 300 lines. Own docs
+are a relative link, or a link to the repository or the homepage host. A
+link to another project's `/docs/` does not count. Use the table above to choose the parts to move, then propose the move.
 This check is advice. Keep a long README when it is one reference for a
 small tool, and say so in the reply.
 

@@ -52,6 +52,7 @@ Usage.
 when the user asks for that standard. It changes these checks:
 
 - `tagline-length` and `section-order` are FAIL, not WARN.
+- `tagline-quote` is WARN, not INFO.
 - `toc` asks for a Contents section at 100 lines, not 350.
 
 ## Header block checks
@@ -60,14 +61,17 @@ The header block is everything before the first H2.
 
 ### one-h1
 
-Use exactly one H1, and make it the first heading. An HTML `<h1>` counts.
-Change other H1s to H2.
+Use exactly one H1, and make it the first heading. An HTML `<h1>` counts,
+also when it spans lines. A title block also counts: a logo image with alt
+text before the first heading, and no H1. The lint then uses the alt text
+as the title. Change other H1s to H2.
 
 ### title-name
 
-Make the H1 the package, repository, or folder name. If the title must
-differ, end it with the name in parentheses, as in `# Fast Diff (fdiff)`.
-Explain the difference in the overview.
+Make the H1 the package, repository, or folder name. A nested README can
+use its own folder name. If the title must differ, end it with the name in
+parentheses, as in `# Fast Diff (fdiff)`. Explain the difference in the
+overview.
 
 ### tagline
 
@@ -81,7 +85,9 @@ Keep the tagline under 120 characters. Move detail to the next paragraph.
 
 ### tagline-quote
 
-Do not start the tagline with `>`. Write a plain paragraph. A quote renders
+Do not start the tagline with `>`. Write a plain paragraph. This is INFO
+in the default profile, because many good READMEs quote their tagline, and
+WARN in the strict profile. A quote renders
 as an aside, and GitHub shows the repository description in plain text.
 
 ### tagline-echo
@@ -120,12 +126,15 @@ filler.
 ### min-structure
 
 Use 3 or more H2s when the file has more than 60 lines. Start with Install,
-Usage, and one reference or community section.
+Usage, and one reference or community section. When the file has H3s but no
+H2, the lint reports one finding: promote each H3 one level. It then skips
+`intro-length`, because no section ends the intro.
 
 ### heading-depth
 
 Do not use H5 or H6. Make a deep subsection its own H3, or move it to
-`docs/`.
+`docs/`. The lint reports one finding per file, with the count and the
+first deep heading.
 
 ### toc
 
@@ -143,6 +152,9 @@ manager. Put other platforms after it.
 
 Write a Usage section with a code block. Show the smallest real use: the
 import and one call for a library, one command and its output for a CLI.
+For a tooling or collection repository, run the lint with
+`--type collection`: a catalog table or list of the parts then replaces
+Usage. See [project-types.md](project-types.md#tooling-or-collection).
 
 ## Community and license checks
 

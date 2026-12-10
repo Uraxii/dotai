@@ -8,20 +8,23 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from urllib.parse import unquote
 
-__all__ = ["Document", "Fence", "Heading", "Link", "parse", "plain_text",
-           "slugify", "word_count"]
+__all__ = ["BADGE", "Document", "Fence", "Heading", "Link", "parse",
+           "plain_text", "slugify", "word_count"]
 
-FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})\s*([^`\s]*)")
+# A backtick fence has no backtick in its info string (CommonMark 4.5).
+FENCE_OPEN = re.compile(r"^( *)(`{3,}(?=[^`]*$)|~{3,})\s*([^`\s]*)")
+FENCE_MAX_INDENT = 3
 ATX = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
 SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
-HTML_HEADING = re.compile(r"<h([1-6])\b[^>]*>(.*?)</h\1\s*>", re.I)
+HTML_HEADING = re.compile(r"<h([1-6])\b[^>]*>(.*?)</h\1\s*>", re.I | re.S)
 HTML_ID = re.compile(r"<[a-z][^>]*\b(?:id|name)\s*=\s*[\"']([^\"']+)[\"']",
                      re.I)
 INLINE_CODE = re.compile(r"(`+)(.+?)\1")
+# A target can hold one level of balanced parentheses: docs/a_(b).md.
 INLINE_LINK = re.compile(
-    r"(!?)\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\(\s*<?([^\s)>]*)>?"
+    r"(!?)\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\(\s*"
+    r"<?((?:[^\s()<>]|\([^\s()<>]*\))*)>?"
     r"(?:\s+[\"'(][^)]*[\"')])?\s*\)")
 REFERENCE_LINK = re.compile(r"(!?)\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\[([^\]]*)\]")
 REFERENCE_DEF = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*<?(\S+?)>?(?:\s+.*)?$")
@@ -32,10 +35,15 @@ HTML_TAG = re.compile(r"</?[A-Za-z][^>]*>")
 COMMENT_OPEN, COMMENT_CLOSE = "<!--", "-->"
 INDENTED_CODE = re.compile(r"^(?: {4}|\t)\s*\S")
 LIST_ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:\s|$)")
-EMPHASIS = re.compile(r"[*_~]+")
+LIST_CONTENT = re.compile(r"^ *(?:[-*+]|\d{1,9}[.)])(?: +|$)")
+# Underscores inside a word, as in my_func, are text, not emphasis.
+EMPHASIS = re.compile(r"[*~]+|(?<!\w)_+|_+(?!\w)")
 WORD = re.compile(r"[^\W_][\w'’.-]*")
 SLUG_DROP = re.compile(r"[^\w\- ]")
-H1, H2 = 1, 2
+BADGE = re.compile(r"shields\.io|badgen|badge|codecov\.io|coveralls\.io"
+                   r"|travis-ci", re.I)
+HTML_BLOCK_TAG = re.compile(r"^\s*</?[A-Za-z]")
+H1, H2, H3 = 1, 2, 3
 
 
 @dataclass(frozen=True)
@@ -44,6 +52,7 @@ class Heading:
     text: str
     line: int
     slug: str
+    end: int
 
 
 @dataclass(frozen=True)
@@ -56,6 +65,7 @@ class Fence:
 
 @dataclass(frozen=True)
 class Link:
+    """target is the raw text: decode it only to compare, never to print."""
     target: str
     text: str
     line: int
@@ -123,7 +133,9 @@ def parse(text: str) -> Document:
     fences, fenced = _fences(lines)
     hidden = fenced | _comment_lines(lines, fenced)
     headings = _headings(lines, hidden)
-    skip = hidden | {h.line for h in headings} | _setext_marks(lines, headings)
+    skip = hidden | _setext_marks(lines, headings)
+    for heading in headings:
+        skip.update(range(heading.line, heading.end + 1))
     indented_starts, indented = _indented_code(lines, skip)
     skip |= indented
     prose = tuple((n, lines[n - 1]) for n in range(1, len(lines) + 1)
@@ -151,20 +163,36 @@ def _fences(lines: tuple[str, ...]) -> tuple[tuple[Fence, ...], set[int]]:
     fences: list[Fence] = []
     covered: set[int] = set()
     number = 1
+    list_indent = None
     while number <= len(lines):
-        opened = FENCE_OPEN.match(lines[number - 1])
-        if not opened:
+        line = lines[number - 1]
+        list_indent = _list_indent(line, list_indent)
+        max_indent = FENCE_MAX_INDENT + (list_indent or 0)
+        opened = FENCE_OPEN.match(line)
+        if not opened or len(opened.group(1)) > max_indent:
             number += 1
             continue
-        marker = opened.group(1)
-        close = re.compile(rf"^ {{0,3}}{marker[0]}{{{len(marker)},}}\s*$")
+        marker = opened.group(2)
+        close = re.compile(rf"^ {{0,{max_indent}}}"
+                           rf"{marker[0]}{{{len(marker)},}}\s*$")
         end = next((n for n in range(number + 1, len(lines) + 1)
                     if close.match(lines[n - 1])), len(lines))
         body = "\n".join(lines[number:end - 1])
-        fences.append(Fence(number, end, opened.group(2), body))
+        fences.append(Fence(number, end, opened.group(3), body))
         covered.update(range(number, end + 1))
         number = end + 1
     return tuple(fences), covered
+
+
+def _list_indent(line: str, current: int | None) -> int | None:
+    """The content indent of the list the line is in, or None outside lists.
+    A line at the left margin that is not a list item ends the list."""
+    item = LIST_CONTENT.match(line)
+    if item and (current is not None or LIST_ITEM.match(line)):
+        return len(item.group(0))
+    if line.strip() and not line[0].isspace():
+        return None
+    return current
 
 
 def _comment_lines(lines: tuple[str, ...], fenced: set[int]) -> set[int]:
@@ -185,19 +213,34 @@ def _comment_lines(lines: tuple[str, ...], fenced: set[int]) -> set[int]:
 
 def _headings(lines: tuple[str, ...],
               hidden: set[int]) -> tuple[Heading, ...]:
-    found: list[tuple[int, str, int]] = []
+    found: list[tuple[int, str, int, int]] = []
     for number, line in enumerate(lines, 1):
         if number in hidden or INDENTED_CODE.match(line):
             continue
         atx = ATX.match(line)
         if atx:
-            found.append((len(atx.group(1)), atx.group(2) or "", number))
+            found.append((len(atx.group(1)), atx.group(2) or "", number,
+                          number))
         elif _is_setext_title(lines, number, hidden):
             level = H1 if lines[number].strip().startswith("=") else H2
-            found.append((level, line.strip(), number))
-        for html in HTML_HEADING.finditer(line):
-            found.append((int(html.group(1)), html.group(2), number))
-    return tuple(_with_slugs(found))
+            found.append((level, line.strip(), number, number))
+    found += _html_headings(lines, hidden)
+    return tuple(_with_slugs(sorted(found, key=lambda h: h[2])))
+
+
+def _html_headings(lines: tuple[str, ...],
+                   hidden: set[int]) -> list[tuple[int, str, int, int]]:
+    """<h1>..</h1> headings, which can span lines, at their first line."""
+    text = "\n".join("" if n in hidden else line
+                     for n, line in enumerate(lines, 1))
+    found: list[tuple[int, str, int, int]] = []
+    for html in HTML_HEADING.finditer(text):
+        number = text.count("\n", 0, html.start()) + 1
+        if not INDENTED_CODE.match(lines[number - 1]):
+            end = number + html.group(0).count("\n")
+            found.append((int(html.group(1)), " ".join(html.group(2).split()),
+                          number, end))
+    return found
 
 
 def _is_setext_title(lines: tuple[str, ...], number: int,
@@ -212,15 +255,15 @@ def _is_setext_title(lines: tuple[str, ...], number: int,
                 or LIST_ITEM.match(line))
 
 
-def _with_slugs(found: list[tuple[int, str, int]]) -> list[Heading]:
+def _with_slugs(found: list[tuple[int, str, int, int]]) -> list[Heading]:
     seen: dict[str, int] = {}
     headings: list[Heading] = []
-    for level, text, number in found:
+    for level, text, number, end in found:
         base = slugify(text)
         count = seen.get(base, 0)
         seen[base] = count + 1
         slug = f"{base}-{count}" if count else base
-        headings.append(Heading(level, plain_text(text), number, slug))
+        headings.append(Heading(level, plain_text(text), number, slug, end))
     return headings
 
 
@@ -240,8 +283,9 @@ def _indented_code(lines: tuple[str, ...],
             in_list = True
         elif not blank and not line[0].isspace():
             in_list = False
-        if INDENTED_CODE.match(line) and not in_list \
-                and (in_code or previous_blank):
+        # An indented tag, as in a centered <div> header, is HTML, not code.
+        if INDENTED_CODE.match(line) and not in_list and (in_code or (
+                previous_blank and not HTML_BLOCK_TAG.match(line))):
             if not in_code:
                 starts.append(number)
             in_code = True
@@ -272,7 +316,7 @@ def _line_links(number: int, line: str,
         src, alt = _attr(m.group(1), "src"), _attr(m.group(1), "alt")
         links.append(Link(src or "", alt or "", number, True))
     for m in HTML_A.finditer(line):
-        links.append(Link(unquote(m.group(1)), "", number, False))
+        links.append(Link(m.group(1), "", number, False))
     return links
 
 
@@ -281,13 +325,13 @@ def _markdown_links(number: int, text: str,
     """Inline and reference links, and the images nested in their text."""
     links: list[Link] = []
     for m in INLINE_LINK.finditer(text):
-        links.append(Link(unquote(m.group(3)), m.group(2), number,
+        links.append(Link(m.group(3), m.group(2), number,
                           bool(m.group(1))))
         links += _markdown_links(number, m.group(2), definitions)
     for m in REFERENCE_LINK.finditer(text):
         target = definitions.get((m.group(3) or m.group(2)).lower())
         if target is not None:
-            links.append(Link(unquote(target), m.group(2), number,
+            links.append(Link(target, m.group(2), number,
                               bool(m.group(1))))
         links += _markdown_links(number, m.group(2), definitions)
     return links

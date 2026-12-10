@@ -307,7 +307,9 @@ PLUGINS: list[dict[str, object]] = [
             "WARN lines to the agent's context and never blocks the edit. "
             "With the steer plugin, a prompt that names the README unlocks "
             "README.md for editing; a prompt such as \"document this "
-            "project\" does not, so the skill asks before it writes the file."
+            "project\" does not, so the skill asks before it writes the "
+            "file. The lint and the hook need Python 3.11 or later; with an "
+            "older python3 the hook adds nothing."
         ),
         "keywords": ["readme", "documentation", "lint"],
         "prompts": [

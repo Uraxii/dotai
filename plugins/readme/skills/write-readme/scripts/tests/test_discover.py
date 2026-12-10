@@ -53,6 +53,7 @@ class DiscoverTest(unittest.TestCase):
             "name": {"value": "@acme/fdiff", "source": "package.json name"},
             "description": {"value": "Shows changed lines.",
                             "source": "package.json description"},
+            "homepage": UNKNOWN,
             "version": {"value": "2.1.0", "source": "package.json version"},
             "license": {"value": "MIT", "source": "package.json license"},
             "license_file": {"value": {"path": "LICENSE",
@@ -62,7 +63,8 @@ class DiscoverTest(unittest.TestCase):
             "bins": [{"value": "fdiff", "source": "package.json bin"}],
             "package_managers": [{"value": "pnpm",
                                   "source": "pnpm-lock.yaml"}],
-            "commands": [{"value": {"name": "test", "run": "pnpm test"},
+            "commands": [{"value": {"name": "test", "run": "pnpm test",
+                                    "body": "node --test"},
                           "source": "package.json scripts.test"}],
             "companion_files": [{"value": "docs/CONTRIBUTING.md",
                                  "source": "docs/CONTRIBUTING.md"}],
@@ -114,9 +116,12 @@ class DiscoverTest(unittest.TestCase):
                                "test:\n\t./run\nCC := gcc\n")
         self.write("justfile", "set shell := [\"bash\"]\nlint *args:\n\tx\n")
         self.write("mise.toml", '[tasks.ci]\nrun = "make test"\n')
-        commands = [c["value"]["run"] for c in self.facts()["commands"]]
-        self.assertEqual(commands, ["mise run ci", "make build", "make test",
-                                    "just lint"])
+        commands = [(c["value"]["run"], c["value"]["body"])
+                    for c in self.facts()["commands"]]
+        self.assertEqual(commands, [("mise run ci", "make test"),
+                                    ("make build", "cc x.c"),
+                                    ("make test", "./run"),
+                                    ("just lint", "x")])
 
     def test_name_comes_from_git_remote_only_at_the_repo_top(self) -> None:
         git(self.root, "init", "-q")
@@ -138,6 +143,83 @@ class DiscoverTest(unittest.TestCase):
         self.assertEqual(len(facts["problems"]), 1)
         self.assertTrue(facts["problems"][0].startswith(
             "package.json: cannot parse:"))
+
+    def test_string_where_a_table_belongs_is_not_fatal(self) -> None:
+        self.write("pyproject.toml", 'tool = "x"\n[project]\nname = "a"\n')
+        self.write("Cargo.toml", 'badges = "x"\n[package]\nname = "a"\n')
+        facts = self.facts()
+        self.assertEqual(facts["name"], {
+            "value": "a", "source": "pyproject.toml project.name"})
+        self.assertEqual(facts["deprecated"], {"value": False,
+                                               "source": "manifests"})
+
+    def test_non_utf8_file_name_is_not_fatal(self) -> None:
+        git(self.root, "init", "-q")
+        (self.root / bytes([0x66, 0xff]).decode("utf-8", "surrogateescape")
+         ).write_text("x = 1\n", encoding="utf-8")
+        git(self.root, "add", "-A")
+        self.assertEqual(self.facts()["size"], {
+            "value": {"files": 1, "code_lines": 0}, "source": "git ls-files"})
+
+    def test_file_walk_skips_dependency_folders(self) -> None:
+        self.write("main.py", "a\nb\n")
+        self.write("node_modules/dep/index.js", "x\n")
+        self.write("build/out.js", "x\n")
+        self.assertEqual(self.facts()["size"], {
+            "value": {"files": 1, "code_lines": 2}, "source": "file walk"})
+
+    def test_size_is_left_out_when_not_wanted(self) -> None:
+        sys.path.insert(0, str(DISCOVER.parent))
+        self.addCleanup(sys.path.remove, str(DISCOVER.parent))
+        import discover
+        self.write("main.py", "a\n")
+        self.assertNotIn("size", discover.discover(self.root, with_size=False))
+        self.assertIn("size", discover.discover(self.root))
+
+    def test_setup_cfg_and_setup_py_are_read_as_text(self) -> None:
+        self.write("setup.cfg", (
+            "[metadata]\nname = oldpkg\ndescription = Old style package.\n"
+            "license = BSD-3-Clause\nurl = https://oldpkg.dev\n\n"
+            "[options.entry_points]\nconsole_scripts =\n"
+            "    oldpkg = oldpkg.cli:main\n"))
+        self.write("setup.py", 'from setuptools import setup\n'
+                               'setup(name="oldpkg", version="1.2")\n')
+        facts = self.facts()
+        self.assertEqual(
+            {key: facts[key] for key in ("name", "description", "license",
+                                         "version", "manifests", "bins",
+                                         "homepage")},
+            {"name": {"value": "oldpkg", "source": "setup.cfg metadata.name"},
+             "description": {"value": "Old style package.",
+                             "source": "setup.cfg metadata.description"},
+             "license": {"value": "BSD-3-Clause",
+                         "source": "setup.cfg metadata.license"},
+             "version": {"value": "1.2", "source": "setup.py version"},
+             "manifests": {"value": ["setup.cfg", "setup.py"],
+                           "source": "repo root"},
+             "bins": [{"value": "oldpkg", "source": "setup.cfg options."
+                       "entry_points.console_scripts.oldpkg"}],
+             "homepage": {"value": "https://oldpkg.dev",
+                          "source": "setup.cfg metadata.url"}})
+
+    def test_name_conflict_prefers_the_folder_name(self) -> None:
+        self.root = self.root.with_name("hyperfine")
+        self.root.mkdir()
+        self.write("pyproject.toml", '[project]\nname = "hyperfine-scripts"\n'
+                                     'description = "Plots results."\n')
+        self.write("Cargo.toml", '[package]\nname = "hyperfine"\n'
+                                 'description = "A benchmarking tool."\n')
+        facts = self.facts()
+        self.assertEqual(facts["name"], {"value": "hyperfine",
+                                         "source": "Cargo.toml package.name"})
+        self.assertEqual(facts["description"], {
+            "value": "A benchmarking tool.",
+            "source": "Cargo.toml package.description"})
+        self.assertEqual(facts["problems"], [
+            "manifests disagree on the name: 'hyperfine-scripts' "
+            "(pyproject.toml project.name), 'hyperfine' (Cargo.toml "
+            "package.name); chose 'hyperfine', which matches the folder "
+            "name"])
 
     def test_not_a_directory_is_a_usage_error(self) -> None:
         result = run(str(self.root / "missing"))

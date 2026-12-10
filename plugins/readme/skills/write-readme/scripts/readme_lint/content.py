@@ -4,16 +4,15 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-from readme_lint.document import INLINE_CODE, plain_text, word_count
+from readme_lint.document import (INLINE_CODE, LIST_ITEM, plain_text,
+                                  word_count)
 from readme_lint.finding import (Check, Context, Finding, Level, facts_value,
                                  facts_values)
-from readme_lint.structure import section_key
+from readme_lint.structure import INSTALL_KEYS, section_key
 
 __all__ = ["CHECKS"]
 
 CODE_EARLY_MAX_WORDS = 250
-INSTALL_KEYS = frozenset({"install", "installation", "installing", "setup",
-                          "getting-started", "quick-start", "quickstart"})
 USAGE_PREFIXES = ("usage", "example", "getting-started", "quick-start",
                   "quickstart", "how-to-use")
 INSTALL_COMMAND = re.compile(
@@ -30,7 +29,9 @@ OPEN_QUESTION = re.compile(r"TODO\((ask|verify)\):?\s*(.*)")
 STATUS_LINE = re.compile(r"deprecat|unmaintain|archiv|no longer maintained",
                          re.I)
 MARKETING = re.compile(
-    r"\b(blazing(?:ly)?(?:[- ]fast)?|revolutionary|simply|just|easy|easily"
+    r"\b(blazing(?:ly)?(?:[- ]fast)?|revolutionary|simply"
+    # "just after install" and "just 2 steps" say when or how many.
+    r"|just(?!\s+(?:(?:after|before|now)\b|\d))|easy|easily"
     r"|effortless(?:ly)?|seamless(?:ly)?|lightning[- ]fast|world-class"
     r"|cutting-edge|game-changing)\b", re.I)
 FIX_OPEN_QUESTION = {
@@ -39,6 +40,8 @@ FIX_OPEN_QUESTION = {
               "the checked text",
 }
 TEST_COMMAND = re.compile(r"(?:^|[:_-])test")
+CATALOG_MIN_ITEMS = 2
+TABLE_HEAD_ROWS = 2
 
 
 def _code_free(text: str) -> str:
@@ -61,8 +64,24 @@ def install(ctx: Context) -> Iterator[Finding]:
                   "project")
 
 
+def _has_catalog(ctx: Context) -> bool:
+    """A table with 2 or more rows, or a list of 2 or more links, in a row."""
+    tables = items = 0
+    for _, text in ctx.doc.prose:
+        stripped = text.strip()
+        tables = tables + 1 if stripped.startswith("|") else 0
+        items = items + 1 if LIST_ITEM.match(text) and "](" in text else 0
+        if tables >= TABLE_HEAD_ROWS + CATALOG_MIN_ITEMS \
+                or items >= CATALOG_MIN_ITEMS:
+            return True
+    return False
+
+
 def usage(ctx: Context) -> Iterator[Finding]:
     if ctx.is_docs_project():
+        return
+    collection = ctx.project_type == "collection"
+    if collection and _has_catalog(ctx):
         return
     for heading in ctx.doc.headings:
         if heading.level > 1 and section_key(heading).startswith(
@@ -70,7 +89,16 @@ def usage(ctx: Context) -> Iterator[Finding]:
             if ctx.doc.fences_between(heading.line,
                                       ctx.doc.section_end(heading)):
                 return
-    yield Finding(Level.FAIL, ctx.doc.first_h2_line() if ctx.doc.h2s() else 1,
+    line = ctx.doc.first_h2_line() if ctx.doc.h2s() else 1
+    if collection:
+        yield Finding(Level.FAIL, line,
+                      f"no catalog of the parts (a table or a list of "
+                      f"{CATALOG_MIN_ITEMS} or more links) and no Usage "
+                      "section with a code block",
+                      "add a '## Plugins' or similar section with a table "
+                      "that links each part")
+        return
+    yield Finding(Level.FAIL, line,
                   "no Usage or Example section with a code block",
                   "add '## Usage' with a code block that shows the main use")
 

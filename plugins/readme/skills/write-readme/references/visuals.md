@@ -27,7 +27,8 @@ badges, and badges that repeat another badge.
 
 Put badges before the first H2, after the title or logo. Do not give them a
 heading. Put badges of the same kind on one line: CI and quality first,
-then package and license.
+then package and license. A package version badge can also be the first
+line of `## Install`, next to the command that installs that version.
 
 ## Images
 

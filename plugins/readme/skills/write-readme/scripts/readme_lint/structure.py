@@ -5,11 +5,12 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from readme_lint.document import (H1, LIST_ITEM, REFERENCE_DEF, Heading,
-                                  plain_text, slugify, word_count)
+from readme_lint.document import (BADGE, H1, H3, LIST_ITEM, REFERENCE_DEF,
+                                  Heading, plain_text, slugify, word_count)
 from readme_lint.finding import Check, Context, Finding, Level, facts_value
 
-__all__ = ["CHECKS", "IntroBlock", "intro_blocks", "section_key", "tagline"]
+__all__ = ["API_KEYS", "CHECKS", "INSTALL_KEYS", "IntroBlock", "intro_blocks",
+           "section_key", "tagline", "title"]
 
 TAGLINE_MAX_CHARS = 120
 INTRO_MAX_WORDS = 120
@@ -21,18 +22,25 @@ NAME_NOISE = re.compile(r"[-_\s.]")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9`*\[])")
 TITLE_ALIAS = re.compile(r"\(([^()]+)\)\s*$")
 
-# Canonical H2 order (Standard Readme, L20). Unlisted sections are unranked.
+INSTALL_KEYS = frozenset({"install", "installation", "installing", "setup",
+                          "getting-started", "quick-start", "quickstart"})
+API_KEYS = frozenset({"api", "api-reference", "reference"})
+# Canonical H2 order (Standard Readme, L20, and references/section-order.md).
+# Unlisted sections are unranked.
 SECTION_RANKS: tuple[tuple[str, frozenset[str]], ...] = (
     ("Table of contents", frozenset({"table-of-contents", "contents", "toc"})),
-    ("Background", frozenset({"background", "about", "motivation", "why"})),
-    ("Install", frozenset({"install", "installation", "installing", "setup",
-                           "getting-started", "quick-start", "quickstart"})),
+    ("Background", frozenset({"background", "about", "motivation", "why",
+                              "features"})),
+    ("Install", INSTALL_KEYS),
     ("Usage", frozenset({"usage", "example", "examples", "how-to-use"})),
-    ("API", frozenset({"api", "api-reference", "reference"})),
+    ("FAQ", frozenset({"faq"})),
+    ("API", API_KEYS),
+    ("Support", frozenset({"support", "getting-help", "contact",
+                           "community"})),
     ("Maintainers", frozenset({"maintainer", "maintainers", "authors",
                                "author"})),
     ("Thanks", frozenset({"thanks", "credits", "acknowledgements",
-                          "acknowledgments"})),
+                          "acknowledgments", "related", "prior-art"})),
     ("Contributing", frozenset({"contributing", "contribute"})),
     ("License", frozenset({"license", "licence", "licensing"})),
 )
@@ -94,12 +102,29 @@ def tagline(ctx: Context) -> IntroBlock | None:
     return blocks[0]
 
 
+def title(ctx: Context) -> Heading | None:
+    """The H1, or else a title block: an image with alt text, not a badge,
+    before the first heading. The alt text is the title."""
+    h1s = [h for h in ctx.doc.headings if h.level == H1]
+    if h1s:
+        return h1s[0]
+    first = ctx.doc.headings[0].line if ctx.doc.headings \
+        else len(ctx.doc.lines) + 1
+    for link in ctx.doc.links:
+        alt = link.text.strip()
+        if link.image and link.line < first and alt \
+                and not BADGE.search(link.target):
+            return Heading(H1, alt, link.line, slugify(alt), link.line)
+    return None
+
+
 def one_h1(ctx: Context) -> Iterator[Finding]:
     fix = "keep one '# Name' title as the first heading; make others '##'"
     headings = ctx.doc.headings
     h1s = [h for h in headings if h.level == H1]
     if not h1s:
-        yield Finding(Level.FAIL, 1, "no H1 title", fix)
+        if title(ctx) is None:
+            yield Finding(Level.FAIL, 1, "no H1 title", fix)
     elif headings[0].level != H1:
         yield Finding(Level.FAIL, headings[0].line,
                       "the first heading is not the H1 title", fix)
@@ -113,18 +138,20 @@ def _squash(name: str) -> str:
 
 
 def title_name(ctx: Context) -> Iterator[Finding]:
-    h1s = [h for h in ctx.doc.headings if h.level == H1]
+    heading = title(ctx)
     name = facts_value(ctx, "name")
-    if not h1s or not isinstance(name, str):
+    if heading is None or not isinstance(name, str):
         return
+    # A nested README is titled after its own folder, not the repository.
     names = {_squash(name), _squash(name.rsplit("/", 1)[-1]),
-             _squash(ctx.repo.resolve().name)}
-    title = h1s[0].text
-    alias = TITLE_ALIAS.search(title)
-    if _squash(title) in names or (alias and _squash(alias.group(1)) in names):
+             _squash(ctx.repo.resolve().name),
+             _squash(ctx.readme.resolve().parent.name)}
+    text = heading.text
+    alias = TITLE_ALIAS.search(text)
+    if _squash(text) in names or (alias and _squash(alias.group(1)) in names):
         return
-    yield Finding(Level.WARN, h1s[0].line,
-                  f"title '{title}' does not match the project name '{name}'",
+    yield Finding(Level.WARN, heading.line,
+                  f"title '{text}' does not match the project name '{name}'",
                   f"use '# {name}', or end the title with '({name})'")
 
 
@@ -163,7 +190,7 @@ def tagline_length(ctx: Context) -> Iterator[Finding]:
 def tagline_quote(ctx: Context) -> Iterator[Finding]:
     found = tagline(ctx)
     if found and found.kind == "quote":
-        yield Finding(Level.WARN, found.line,
+        yield Finding(Level.WARN if ctx.strict else Level.INFO, found.line,
                       "tagline is a '>' blockquote",
                       "remove the '>' and write the tagline as plain text")
 
@@ -173,18 +200,26 @@ def _words(text: str) -> set[str]:
 
 
 def tagline_echo(ctx: Context) -> Iterator[Finding]:
-    found = tagline(ctx)
-    h1s = [h for h in ctx.doc.headings if h.level == H1]
-    if not found or not h1s:
+    found, heading = tagline(ctx), title(ctx)
+    if not found or not heading:
         return
-    title, words = _words(h1s[0].text), _words(found.text)
-    if title <= words and len(words - title) <= ECHO_MAX_EXTRA_WORDS:
+    name, words = _words(heading.text), _words(found.text)
+    if name <= words and len(words - name) <= ECHO_MAX_EXTRA_WORDS:
         yield Finding(Level.INFO, found.line,
                       "tagline only restates the title",
                       "say what the project does and how it differs")
 
 
+def _starts_at_h3(ctx: Context) -> Heading | None:
+    """The first H3, when the file has H3s but no H2."""
+    if ctx.doc.h2s():
+        return None
+    return next((h for h in ctx.doc.headings if h.level == H3), None)
+
+
 def intro_length(ctx: Context) -> Iterator[Finding]:
+    if _starts_at_h3(ctx):
+        return
     blocks = [b for b in intro_blocks(ctx) if b.kind != "list"]
     words = sum(word_count(b.text) for b in blocks)
     if words > INTRO_MAX_WORDS:
@@ -234,13 +269,21 @@ def empty_section(ctx: Context) -> Iterator[Finding]:
         end = ctx.doc.section_end(heading)
         has_text = any(t.strip() for _, t in
                        ctx.doc.prose_between(heading.line + 1, end))
-        if not has_text and not ctx.doc.fences_between(heading.line, end):
+        has_code = ctx.doc.fences_between(heading.line, end) or any(
+            heading.line < n <= end for n in ctx.doc.indented_code)
+        if not has_text and not has_code:
             yield Finding(Level.FAIL, heading.line,
                           f"section '{heading.text}' is empty",
                           "write the section, or delete the heading")
 
 
 def min_structure(ctx: Context) -> Iterator[Finding]:
+    first_h3 = _starts_at_h3(ctx)
+    if first_h3:
+        yield Finding(Level.WARN, first_h3.line,
+                      "sections start at H3; promote them one level",
+                      "make each '###' section a '##' section")
+        return
     count = len(ctx.doc.h2s())
     if len(ctx.doc.lines) > MIN_STRUCTURE_LINES and count < MIN_H2_COUNT:
         yield Finding(Level.WARN, 1,
@@ -251,11 +294,15 @@ def min_structure(ctx: Context) -> Iterator[Finding]:
 
 
 def heading_depth(ctx: Context) -> Iterator[Finding]:
-    for heading in ctx.doc.headings:
-        if heading.level > DEEPEST_USEFUL_HEADING:
-            yield Finding(Level.INFO, heading.line,
-                          f"H{heading.level} heading '{heading.text}'",
-                          "flatten to H4 or less, or move the detail to docs/")
+    deep = [h for h in ctx.doc.headings if h.level > DEEPEST_USEFUL_HEADING]
+    if deep:
+        first = deep[0]
+        count = (f"{len(deep)} headings" if len(deep) > 1 else "1 heading")
+        yield Finding(Level.INFO, first.line,
+                      f"{count} deeper than H{DEEPEST_USEFUL_HEADING}; the "
+                      f"first is H{first.level} '{first.text}'",
+                      f"flatten them to H{DEEPEST_USEFUL_HEADING} or less, or "
+                      "move the detail to docs/")
 
 
 CHECKS = (

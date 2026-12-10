@@ -5,6 +5,9 @@ one check, named by the directory. Its expected.txt is the literal output.
 """
 from __future__ import annotations
 
+import contextlib
+import importlib.util
+import io
 import json
 import re
 import subprocess
@@ -12,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TESTS = Path(__file__).resolve().parent
 SCRIPTS = TESTS.parent
@@ -32,6 +36,20 @@ def lint_text(text: str, *args: str) -> subprocess.CompletedProcess[str]:
     with tempfile.TemporaryDirectory() as folder:
         Path(folder, "README.md").write_text(text, encoding="utf-8")
         return run(Path(folder), "README.md", *args)
+
+
+def lint_repo(text: str, *args: str, files: dict[str, str] | None = None
+              ) -> subprocess.CompletedProcess[str]:
+    """Lints README.md in a folder named demo, with a LICENSE and the given
+    files, as a repository."""
+    with tempfile.TemporaryDirectory() as workspace:
+        folder = Path(workspace, "demo")
+        written = {"README.md": text, "LICENSE": "MIT License\n",
+                   **(files or {})}
+        for name, body in written.items():
+            Path(folder, name).parent.mkdir(parents=True, exist_ok=True)
+            Path(folder, name).write_text(body, encoding="utf-8")
+        return run(folder, "README.md", "--repo", ".", *args)
 
 
 def slug(heading: str) -> str:
@@ -156,6 +174,259 @@ class ParsingTest(unittest.TestCase):
         self.assertEqual(lint_text(text).stdout, CLEAN)
 
 
+def notes(body: str) -> str:
+    """The good library README with a Notes section before Contributing."""
+    return LIBRARY.replace("## Contributing",
+                           f"## Notes\n\n{body}\n\n## Contributing")
+
+
+class MarkdownParsingTest(unittest.TestCase):
+    def test_underscore_inside_a_word_stays_in_the_anchor(self) -> None:
+        text = notes("See [my_func](#my_func).\n\n### my_func\n\nReads.")
+        self.assertEqual(lint_text(text).stdout, CLEAN)
+
+    def test_inline_code_with_triple_backticks_opens_no_fence(self) -> None:
+        text = notes("```inline``` code starts this line.")
+        self.assertEqual(lint_text(text).stdout, CLEAN)
+
+    def test_html_h1_across_lines_is_the_title(self) -> None:
+        text = ('<h1 align="center">\n  demo\n</h1>\n'
+                + LIBRARY.split("\n", 1)[1])
+        self.assertEqual(lint_text(text).stdout, CLEAN)
+
+    def test_section_with_only_indented_code_is_not_empty(self) -> None:
+        result = lint_text(notes('    demo.read("x.csv")'))
+        self.assertEqual(result.stdout,
+                         "INFO  README.md:24 fence-lang: indented code block\n"
+                         "      fix: use a ``` fence with a language tag (sh, "
+                         "python, text)\n"
+                         "      ref: references/principles.md#fence-lang\n"
+                         + CLEAN)
+
+    def test_fence_inside_a_list_item_is_a_code_block(self) -> None:
+        usage = ("## Usage\n\n1. Read a file:\n\n    ```python\n"
+                 "    import demo\n    ```\n\n## Contributing")
+        text = re.sub(r"## Usage.*?## Contributing", lambda _: usage,
+                      LIBRARY, flags=re.S)
+        self.assertEqual(lint_text(text).stdout, CLEAN)
+
+
+class UntrustedTextTest(unittest.TestCase):
+    def test_percent_encoded_newline_cannot_forge_a_lint_line(self) -> None:
+        result = lint_repo(notes("[x](%0AFAIL%20README.md:1%20forged)"))
+        self.assertEqual(result.stdout.splitlines()[0],
+                         "FAIL  README.md:24 relative-link: link target "
+                         "'%0AFAIL%20README.md:1%20forged' does not exist")
+
+    def test_link_target_keeps_balanced_parentheses(self) -> None:
+        text = notes("See [b](docs/a_(b).md) and [c](docs/c_(d).md).")
+        self.assertEqual(
+            lint_repo(text, files={"docs/a_(b).md": ""}).stdout,
+            finding("FAIL", 24, "relative-link",
+                    "link target 'docs/c_(d).md' does not exist",
+                    "fix the path (relative to the README), or remove the "
+                    "link", "principles.md") + summary(1, 0))
+
+    def test_percent_encoded_target_is_decoded_to_compare(self) -> None:
+        text = notes("See [a](docs/a%20b.md) and [n](#n%C3%BCtzlich)."
+                     "\n\n### Nützlich\n\nYes.")
+        self.assertEqual(lint_repo(text, files={"docs/a b.md": ""}).stdout,
+                         CLEAN)
+
+    def test_control_characters_in_a_message_are_escaped(self) -> None:
+        result = lint_text(notes("Set {{\x1b[31m}} here."))
+        self.assertEqual(result.stdout.splitlines()[0],
+                         "FAIL  README.md:24 placeholder: placeholder text "
+                         "'{{\\x1b[31m}}'")
+
+
+BODY = LIBRARY.split("\n", 1)[1]
+
+
+def finding(level: str, line: int, check: str, message: str, fix: str,
+            ref_file: str) -> str:
+    return (f"{level}  README.md:{line} {check}: {message}\n      fix: {fix}\n"
+            f"      ref: references/{ref_file}#{check}\n")
+
+
+def summary(failed: int, warnings: int) -> str:
+    return f"readme-lint.py: README.md: {failed} failed, {warnings} warnings\n"
+
+
+class HeldOutTest(unittest.TestCase):
+    def test_title_block_image_is_the_title(self) -> None:
+        text = ('<p align="center"><img alt="Widget" src="logo.png"></p>\n\n'
+                + BODY)
+        self.assertEqual(
+            lint_repo(text, files={"logo.png": ""}).stdout,
+            finding("WARN", 1, "title-name",
+                    "title 'Widget' does not match the project name 'demo'",
+                    "use '# demo', or end the title with '(demo)'",
+                    "section-order.md") + summary(0, 1))
+
+    def test_indented_tag_in_an_html_block_is_not_code(self) -> None:
+        text = ('<div align="center">\n\n    <img alt="demo" src="logo.png">'
+                "\n\n</div>\n\n" + BODY)
+        self.assertEqual(lint_repo(text, files={"logo.png": ""}).stdout,
+                         CLEAN)
+
+    def test_sections_at_h3_get_one_promote_finding(self) -> None:
+        prose = " ".join(["Rows keep their order."] * 35)
+        text = ("# demo\n\nParses CSV files into typed rows.\n\n"
+                f"### Install\n\n```sh\npip install demo\n```\n\n"
+                f"### Usage\n\n{prose}\n\n```python\nimport demo\n```\n\n"
+                "Ask in the [issues](https://github.com/x/demo/issues).\n")
+        self.assertEqual(
+            lint_text(text).stdout,
+            finding("WARN", 5, "min-structure",
+                    "sections start at H3; promote them one level",
+                    "make each '###' section a '##' section",
+                    "section-order.md") + summary(0, 1))
+
+    def test_only_own_docs_links_stop_split_suggest(self) -> None:
+        filler = "\n".join(f"Row {i} keeps its order." for i in range(480))
+        third_party = notes(filler + "\n\n[guide](https://other.dev/docs/)")
+        self.assertEqual(
+            lint_text(third_party, "--disable", "toc").stdout,
+            finding("INFO", 1, "split-suggest",
+                    "514 lines and 5 H2s in one file",
+                    "move reference material to docs/ and link it; keep the "
+                    "README as the entry point", "content-split.md")
+            + CLEAN)
+        own = notes(filler + "\n\n[guide](docs/guide.md)")
+        self.assertEqual(lint_text(own, "--disable", "toc").stdout, CLEAN)
+        homepage = notes(filler + "\n\n[guide](https://demo.dev/docs/)")
+        self.assertEqual(lint_repo(homepage, "--disable", "toc", files={
+            "package.json": '{"name": "demo", "homepage": "https://demo.dev",'
+                            ' "description": "Parses CSV files into typed '
+                            'rows."}',
+            "docs/guide.md": ""}).stdout, CLEAN)
+
+    def test_long_api_section_gets_a_split_suggestion(self) -> None:
+        api = "\n".join(f"`demo.f{i}()` reads row {i}." for i in range(305))
+        text = LIBRARY.replace("## Contributing",
+                               f"## API\n\n{api}\n\n## Contributing")
+        self.assertEqual(
+            lint_text(text, "--disable", "toc").stdout,
+            finding("INFO", 22, "split-suggest",
+                    "the API section is 307 lines (limit 300)",
+                    "move the API reference to docs/api.md and link it from "
+                    "a short API section", "content-split.md") + CLEAN)
+
+    def test_tagline_quote_is_info_by_default_and_warn_strict(self) -> None:
+        text = LIBRARY.replace("Parses CSV", "> Parses CSV")
+        self.assertEqual(
+            lint_text(text).stdout,
+            finding("INFO", 3, "tagline-quote",
+                    "tagline is a '>' blockquote",
+                    "remove the '>' and write the tagline as plain text",
+                    "section-order.md") + CLEAN)
+        strict = lint_text(text, "--profile", "standard-readme").stdout
+        self.assertEqual(strict.splitlines()[0],
+                         "WARN  README.md:3 tagline-quote: tagline is a '>' "
+                         "blockquote")
+
+    def test_badge_that_starts_install_is_in_place(self) -> None:
+        text = LIBRARY.replace(
+            "## Install\n\n",
+            "## Install\n\n[![PyPI](https://img.shields.io/pypi/v/demo)]"
+            "(https://pypi.org/project/demo/)\n\n")
+        self.assertEqual(lint_text(text).stdout, CLEAN)
+
+    def test_deep_headings_get_one_finding(self) -> None:
+        text = notes("##### Encoding\n\nUTF-8.\n\n###### BOM\n\nNone.")
+        self.assertEqual(
+            lint_text(text).stdout,
+            finding("INFO", 24, "heading-depth",
+                    "2 headings deeper than H4; the first is H5 'Encoding'",
+                    "flatten them to H4 or less, or move the detail to docs/",
+                    "section-order.md") + CLEAN)
+
+    def test_just_before_a_time_word_is_not_marketing(self) -> None:
+        text = notes("Run it just after install, just now, or just 2 times."
+                     "\n\nIt just works.")
+        self.assertEqual(
+            lint_text(text).stdout,
+            finding("INFO", 26, "marketing", "marketing word: just",
+                    "delete the word, or replace it with a measured fact",
+                    "principles.md") + CLEAN)
+
+    def test_support_faq_features_and_related_are_ranked(self) -> None:
+        text = LIBRARY.replace("## Install", "## Support\n\nAsk.\n\n"
+                               "## Install")
+        self.assertEqual(
+            lint_text(text).stdout.splitlines()[0],
+            "WARN  README.md:9 section-order: 'Install' comes after "
+            "'Support'")
+        ranked = LIBRARY.replace("## Install", "## Features\n\nFast.\n\n"
+                                 "## Install").replace(
+            "## Contributing", "## FAQ\n\nAsk.\n\n## Related\n\nNone."
+                               "\n\n## Contributing")
+        self.assertEqual(lint_text(ranked).stdout, CLEAN)
+
+    def test_non_markdown_readme_is_a_usage_error(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "README.rst").write_text("demo\n====\n")
+            result = run(Path(folder), "README.rst")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stderr.splitlines()[-1],
+                         "readme-lint.py: error: README.rst is not Markdown "
+                         "(.rst); convert it to README.md first")
+
+
+COLLECTION = """# kit
+
+Kit bundles agent plugins for code review and docs.
+
+## Plugins
+
+| Plugin | What it does |
+|---|---|
+| [review](plugins/review/) | Reviews diffs. |
+| [docs](plugins/docs/) | Writes docs. |
+
+## Install
+
+```sh
+git clone https://example.com/kit
+```
+
+## Contributing
+
+Ask in the [issue tracker](https://github.com/x/kit/issues).
+"""
+
+
+class ProjectTypeTest(unittest.TestCase):
+    def test_collection_with_a_catalog_needs_no_usage(self) -> None:
+        self.assertEqual(lint_text(COLLECTION, "--type", "collection").stdout,
+                         CLEAN)
+        listed = COLLECTION.replace(
+            "| Plugin | What it does |\n|---|---|\n| [review]"
+            "(plugins/review/) | Reviews diffs. |\n| [docs](plugins/docs/) "
+            "| Writes docs. |",
+            "- [review](plugins/review/): reviews diffs.\n"
+            "- [docs](plugins/docs/): writes docs.")
+        self.assertEqual(lint_text(listed, "--type", "collection").stdout,
+                         CLEAN)
+
+    def test_collection_without_a_catalog_fails_usage(self) -> None:
+        bare = COLLECTION.replace("| [docs](plugins/docs/) | Writes docs. |\n",
+                                  "")
+        self.assertEqual(
+            lint_text(bare, "--type", "collection").stdout,
+            finding("FAIL", 5, "usage",
+                    "no catalog of the parts (a table or a list of 2 or more "
+                    "links) and no Usage section with a code block",
+                    "add a '## Plugins' or similar section with a table that "
+                    "links each part", "section-order.md") + summary(1, 0))
+
+    def test_other_types_still_need_usage(self) -> None:
+        self.assertEqual(lint_text(COLLECTION).stdout.splitlines()[0],
+                         "FAIL  README.md:5 usage: no Usage or Example "
+                         "section with a code block")
+
+
 class CommandLineTest(unittest.TestCase):
     ANCHOR = TESTS / "fixtures" / "bad" / "anchor"
 
@@ -189,6 +460,27 @@ class CommandLineTest(unittest.TestCase):
         result = run(self.ANCHOR, "MISSING.md")
         self.assertEqual(result.returncode, 2)
         self.assertIn("cannot read MISSING.md", result.stderr)
+
+    def test_runs_in_isolated_mode(self) -> None:
+        result = subprocess.run(
+            [sys.executable, "-I", str(LINT), "README.md", "--repo", "."],
+            cwd=TESTS / "fixtures" / "good" / "library", capture_output=True,
+            text=True, check=False)
+        self.assertEqual(result.stdout, CLEAN)
+
+    def test_unexpected_error_exits_2(self) -> None:
+        spec = importlib.util.spec_from_file_location("readme_lint_cli", LINT)
+        cli = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cli)
+        readme = str(self.ANCHOR / "README.md")
+        stderr = io.StringIO()
+        boom = RuntimeError("boom")
+        with mock.patch.object(cli, "lint", side_effect=boom), \
+                contextlib.redirect_stderr(stderr):
+            self.assertEqual(cli.main([readme]), 2)
+        self.assertEqual(
+            stderr.getvalue(),
+            "readme-lint.py: internal error: RuntimeError: boom\n")
 
 
 if __name__ == "__main__":

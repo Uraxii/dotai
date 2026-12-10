@@ -6,12 +6,13 @@ import re
 from collections.abc import Iterator
 from difflib import SequenceMatcher
 from pathlib import Path
+from urllib.parse import unquote
 
 from readme_lint.finding import (Check, Context, Finding, Level, facts_value,
                                  facts_values)
 from readme_lint.structure import is_license, section_key, tagline
 
-__all__ = ["CHECKS", "is_local"]
+__all__ = ["CHECKS", "fragment", "is_local"]
 
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 LICENSE_FILE = re.compile(r"^(LICEN[CS]E|COPYING)", re.I)
@@ -39,6 +40,11 @@ def is_local(target: str) -> bool:
         and not SCHEME.match(target)
 
 
+def fragment(target: str) -> str:
+    """The anchor a '#...' target names, decoded and lowercased."""
+    return unquote(target[1:]).lower()
+
+
 def _path(target: str) -> str:
     return re.split(r"[#?]", target, maxsplit=1)[0]
 
@@ -50,7 +56,7 @@ def _stem(target: str) -> str:
 def anchor(ctx: Context) -> Iterator[Finding]:
     anchors = ctx.doc.anchors()
     for link in ctx.doc.links:
-        name = link.target[1:].lower()
+        name = fragment(link.target)
         if link.target.startswith("#") and name and name not in anchors:
             yield Finding(Level.FAIL, link.line,
                           f"link '{link.target}' matches no heading",
@@ -61,21 +67,28 @@ def anchor(ctx: Context) -> Iterator[Finding]:
 def relative_link(ctx: Context) -> Iterator[Finding]:
     root = ctx.repo.resolve()
     for link in ctx.doc.links:
-        path = _path(link.target)
+        path = unquote(_path(link.target))
         if not is_local(link.target) or not path:
             continue
         base = root if path.startswith("/") else ctx.readme.resolve().parent
-        resolved = (base / path.lstrip("/")).resolve()
-        # GitHub resolves '../../issues' to repository pages outside the tree.
-        # os.path.exists, not Path.exists: before Python 3.14 a name too
-        # long for the OS raises from Path.exists.
-        if not resolved.is_relative_to(root) or os.path.exists(resolved):
+        if _outside_or_exists(root, base / path.lstrip("/")):
             continue
         kind = "image" if link.image else "link"
         yield Finding(Level.FAIL, link.line,
                       f"{kind} target '{link.target}' does not exist",
                       "fix the path (relative to the README), or remove "
                       "the link")
+
+
+def _outside_or_exists(root: Path, path: Path) -> bool:
+    # GitHub resolves '../../issues' to repository pages outside the tree.
+    # os.path.exists, not Path.exists: before Python 3.14 a name too long for
+    # the OS raises from Path.exists.
+    try:
+        resolved = path.resolve()
+    except (OSError, ValueError):
+        return False
+    return not resolved.is_relative_to(root) or os.path.exists(resolved)
 
 
 def _license_section(ctx: Context) -> tuple[int, int] | None:

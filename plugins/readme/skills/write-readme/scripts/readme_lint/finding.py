@@ -34,9 +34,13 @@ class Context:
     repo: Path | None
     facts: dict
     strict: bool
+    # The --type the user gave: "docs", "collection", or None to infer.
+    project_type: str | None = None
 
     def is_docs_project(self) -> bool:
         """A repo with no manifest is documentation: it installs nothing."""
+        if self.project_type == "docs":
+            return True
         return self.repo is not None and not facts_value(self, "manifests")
 
 

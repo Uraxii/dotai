@@ -5,9 +5,18 @@ says how to find the type in the facts, and which sections to add to the
 core. The core is the title, the tagline, Install, and Usage, plus License
 when the project has one.
 
-If two types fit, use the first match in this order: monorepo, CLI,
-library, app or service, docs and internal. A CLI that also exports an API
-is a CLI. Add an API section from the library type.
+If two types fit, use the first match in this order: monorepo, tooling or
+collection, CLI, library, app or service, docs and internal. A CLI that
+also exports an API is a CLI. Add an API section from the library type.
+
+## Contents
+
+- [Library](#library)
+- [CLI](#cli): cli-section
+- [App or service](#app-or-service)
+- [Monorepo](#monorepo)
+- [Tooling or collection](#tooling-or-collection)
+- [Docs and internal](#docs-and-internal)
 
 ## Library
 
@@ -70,6 +79,23 @@ Add:
 - Development: how to build and test all packages.
 
 Each package keeps its own README. Use the library or CLI type for it.
+
+## Tooling or collection
+
+Find it: a set of parts that a user installs or copies one by one, with no
+single entry point: plugin sets, hook sets, dotfiles, or snippet
+collections (for example, dotai or pre-commit-hooks).
+
+Add:
+- A catalog: a table or list that names each part, links it, and says
+  what it does in one line.
+- Install: how to install the whole set, and one part.
+
+A catalog replaces Usage. Run the lint with `--type collection`: its
+`usage` check then passes when the README has a catalog (a table with 2 or
+more rows, or a list of 2 or more links).
+
+Optional: Usage for one part, Configuration, Contributing.
 
 ## Docs and internal
 

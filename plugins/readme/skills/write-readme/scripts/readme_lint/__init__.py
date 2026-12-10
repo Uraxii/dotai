@@ -40,9 +40,10 @@ def ref(check: Check) -> str:
 
 
 def lint(text: str, readme: Path, repo: Path | None, facts: dict,
-         strict: bool, disabled: frozenset[str]) -> list[tuple[Check, Finding]]:
+         strict: bool, disabled: frozenset[str],
+         project_type: str | None = None) -> list[tuple[Check, Finding]]:
     """Every finding, ordered by line and then by check."""
-    ctx = Context(parse(text), readme, repo, facts, strict)
+    ctx = Context(parse(text), readme, repo, facts, strict, project_type)
     found: list[tuple[Check, Finding]] = []
     for check in CHECKS:
         if check.id in disabled or (check.needs_repo and repo is None):
