@@ -1,0 +1,12 @@
+{
+  "name": "fdiff",
+  "version": "2.1.0",
+  "description": "Shows the changed lines between two text files, with word highlights.",
+  "license": "MIT",
+  "bin": {
+    "fdiff": "bin/fdiff.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

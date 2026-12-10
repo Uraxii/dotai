@@ -1,0 +1,5 @@
+[project]
+name = "demo"
+version = "1.0.0"
+description = "The demo package."
+license = "MIT"

@@ -1,0 +1,4 @@
+WARN  README.md:14 section-order: 'Install' comes after 'Usage'
+      fix: move 'Install' before 'Usage' (order: Table of contents, Background, Install, Usage, API, Maintainers, Thanks, Contributing, License)
+      ref: references/section-order.md#section-order
+readme-lint.py: README.md: 0 failed, 1 warnings

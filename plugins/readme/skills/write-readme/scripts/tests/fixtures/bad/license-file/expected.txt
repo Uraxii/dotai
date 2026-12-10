@@ -1,0 +1,4 @@
+WARN  README.md:27 license-file: License section does not link LICENSE
+      fix: link the file: [LICENSE](LICENSE)
+      ref: references/section-order.md#license-file
+readme-lint.py: README.md: 0 failed, 1 warnings

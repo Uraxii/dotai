@@ -1,0 +1,4 @@
+WARN  README.md:1 companion-files: CONTRIBUTING.md is not linked
+      fix: link it from a section: [CONTRIBUTING.md](CONTRIBUTING.md)
+      ref: references/section-order.md#companion-files
+readme-lint.py: README.md: 0 failed, 1 warnings

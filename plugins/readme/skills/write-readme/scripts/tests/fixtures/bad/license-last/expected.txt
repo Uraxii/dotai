@@ -1,0 +1,4 @@
+FAIL  README.md:27 license-last: License is not the last H2
+      fix: move the License section to the end
+      ref: references/section-order.md#license-last
+readme-lint.py: README.md: 1 failed, 0 warnings
