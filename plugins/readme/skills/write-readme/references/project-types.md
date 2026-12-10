@@ -98,7 +98,9 @@ shapes:
 - A table with 2 or more rows.
 - A list of 2 or more links, one after the other.
 - 2 or more subheadings at the same level in one section, one per part
-  (pre-commit-hooks uses one `####` per hook).
+  (pre-commit-hooks uses one `####` per hook). The section must be a
+  project section, such as Hooks or Plugins. Subheadings under a standard
+  section, such as Install, Usage, FAQ, or Contributing, do not count.
 
 Optional: Usage for one part, Configuration, Contributing.
 
