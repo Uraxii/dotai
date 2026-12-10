@@ -41,7 +41,7 @@ def hook_events(harness, plugin):
         path = plugin / hooks
         data = json.loads(path.read_text()) if path.is_file() else {}
         # Devin's plugin hooks.json is the event map itself, with no "hooks" wrapper.
-        hooks = data.get("hooks", data)
+        hooks = data if harness == "devin" else data.get("hooks", {})
     return hooks.keys()
 
 
