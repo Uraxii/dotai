@@ -98,7 +98,7 @@ class DiscoverTest(unittest.TestCase):
         self.assertEqual(facts["package_managers"],
                          [{"value": "uv", "source": "uv.lock"}])
 
-    def test_rust_and_go_binaries(self) -> None:
+    def test_rust_binary_comes_from_the_name_manifest(self) -> None:
         self.write("Cargo.toml",
                    '[package]\nname = "ripx"\nversion = "1.0.0"\n')
         self.write("src/main.rs", "fn main() {}\n")
@@ -108,8 +108,7 @@ class DiscoverTest(unittest.TestCase):
         self.assertEqual(facts["name"], {"value": "ripx",
                                          "source": "Cargo.toml package.name"})
         self.assertEqual(facts["bins"], [
-            {"value": "ripx", "source": "src/main.rs"},
-            {"value": "stamp", "source": "cmd/stamp/main.go"}])
+            {"value": "ripx", "source": "src/main.rs"}])
 
     def test_make_just_and_mise_commands(self) -> None:
         self.write("Makefile", ".PHONY: test\nbuild: deps\n\tcc x.c\n"
@@ -220,6 +219,45 @@ class DiscoverTest(unittest.TestCase):
             "(pyproject.toml project.name), 'hyperfine' (Cargo.toml "
             "package.name); chose 'hyperfine', which matches the folder "
             "name"])
+
+    def test_wrong_value_types_in_manifests_are_not_fatal(self) -> None:
+        self.write("pyproject.toml", '[project]\nname = "a"\nclassifiers = 5\n')
+        self.write("Cargo.toml", '[package]\nname = "a"\n[[bin]]\nname = 5\n')
+        facts = self.facts()
+        self.assertEqual(facts["deprecated"], {"value": False,
+                                               "source": "manifests"})
+        self.assertEqual(facts["bins"], [])
+
+    def test_setup_py_fields_come_from_the_setup_call(self) -> None:
+        self.write("setup.py", 'version = "0.0"\nfrom setuptools import setup\n'
+                               'setup(name="pkg", version="1.2")\n')
+        self.assertEqual(self.facts()["version"], {
+            "value": "1.2", "source": "setup.py version"})
+
+    def test_bins_and_commands_come_from_the_name_manifest(self) -> None:
+        self.write("package.json", json.dumps({
+            "name": "tool", "bin": {"tool": "cli.js"},
+            "scripts": {"test": "node --test"}}))
+        self.write("composer.json", json.dumps({
+            "name": "tool", "bin": ["bin/tool-php"],
+            "scripts": {"test": "phpunit"}}))
+        self.write("Cargo.toml", '[package]\nname = "tool"\n'
+                                 '[[bin]]\nname = "tool-rs"\n')
+        facts = self.facts()
+        self.assertEqual(facts["bins"], [
+            {"value": "tool", "source": "package.json bin.tool"}])
+        self.assertEqual([c["source"] for c in facts["commands"]],
+                         ["package.json scripts.test"])
+
+    def test_bins_come_from_other_manifests_when_the_name_one_has_none(
+            self) -> None:
+        self.write("package.json", json.dumps({"name": "tool"}))
+        self.write("Cargo.toml", '[package]\nname = "tool"\n'
+                                 '[[bin]]\nname = "tool-rs"\n')
+        self.write("cmd/stamp/main.go", "package main\n")
+        self.assertEqual(self.facts()["bins"], [
+            {"value": "tool-rs", "source": "Cargo.toml [[bin]] name"},
+            {"value": "stamp", "source": "cmd/stamp/main.go"}])
 
     def test_not_a_directory_is_a_usage_error(self) -> None:
         result = run(str(self.root / "missing"))

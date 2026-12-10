@@ -87,13 +87,18 @@ single entry point: plugin sets, hook sets, dotfiles, or snippet
 collections (for example, dotai or pre-commit-hooks).
 
 Add:
-- A catalog: a table or list that names each part, links it, and says
-  what it does in one line.
+- A catalog: a table, a list, or one subheading per part. Name each part,
+  link it, and say what it does in one line.
 - Install: how to install the whole set, and one part.
 
 A catalog replaces Usage. Run the lint with `--type collection`: its
-`usage` check then passes when the README has a catalog (a table with 2 or
-more rows, or a list of 2 or more links).
+`usage` check then passes when the README has a catalog in one of these
+shapes:
+
+- A table with 2 or more rows.
+- A list of 2 or more links, one after the other.
+- 2 or more subheadings at the same level in one section, one per part
+  (pre-commit-hooks uses one `####` per hook).
 
 Optional: Usage for one part, Configuration, Contributing.
 

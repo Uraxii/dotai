@@ -153,8 +153,8 @@ manager. Put other platforms after it.
 Write a Usage section with a code block. Show the smallest real use: the
 import and one call for a library, one command and its output for a CLI.
 For a tooling or collection repository, run the lint with
-`--type collection`: a catalog table or list of the parts then replaces
-Usage. See [project-types.md](project-types.md#tooling-or-collection).
+`--type collection`: a catalog of the parts (a table, a list, or one
+subheading per part) then replaces Usage. See [project-types.md](project-types.md#tooling-or-collection).
 
 ## Community and license checks
 

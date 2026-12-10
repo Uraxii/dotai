@@ -58,7 +58,9 @@ that you found or the user gave. A draft in chat is not the deliverable.
 5. **Draft and lint.** Write the README. For a new README, read one file in
    `examples/` first (see the routing table). Run
    `python3 scripts/readme-lint.py <README> --repo <root>`. Repair each FAIL.
-   Repair each WARN, or state why you keep it. Each finding has a `ref:`
+   Repair each WARN, or state why you keep it. The edit hook runs the lint
+   without `--type`, so its `install` or `usage` FAIL can be wrong for a
+   collection or docs project: rerun with `--type` to confirm. Each finding has a `ref:`
    line. Read that reference section before you repair. Before you repair a
    finding that compares the README with a fact (a name, a description, a
    license), check that fact's `source`. If the fact is wrong, keep the

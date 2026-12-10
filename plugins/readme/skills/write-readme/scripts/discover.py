@@ -163,7 +163,8 @@ def gem_field(m: Manifests, field: str) -> tuple[object, str]:
 def setup_py_field(m: Manifests, field: str) -> tuple[object, str]:
     if m.setup_py is None or "setup(" not in m.setup_py:
         return None, ""
-    found = re.search(SETUP_PY_FIELD.format(field), m.setup_py)
+    call = m.setup_py[m.setup_py.index("setup("):]
+    found = re.search(SETUP_PY_FIELD.format(field), call)
     return (found.group(1) if found else None), f"setup.py {field}"
 
 
@@ -359,24 +360,28 @@ def package_bins(m: Manifests, root: Path) -> list[Fact]:
     return []
 
 
-def python_bins(m: Manifests) -> list[Fact]:
+def pyproject_bins(m: Manifests) -> list[Fact]:
     bins: list[Fact] = []
     for scripts, source in ((m.project().get("scripts"), "project.scripts"),
                             (m.poetry().get("scripts"),
                              "tool.poetry.scripts")):
         if isinstance(scripts, dict):
             bins += [fact(k, f"pyproject.toml {source}.{k}") for k in scripts]
+    return bins
+
+
+def setup_cfg_bins(m: Manifests) -> list[Fact]:
     console = table(m.setup_cfg, "options.entry_points").get(
         "console_scripts", "")
-    bins += [fact(name, "setup.cfg options.entry_points.console_scripts."
-                        + name) for name in ENTRY_POINT.findall(console)]
-    return bins
+    return [fact(name, "setup.cfg options.entry_points.console_scripts."
+                       + name) for name in ENTRY_POINT.findall(console)]
 
 
 def cargo_bins(m: Manifests, root: Path) -> list[Fact]:
     declared = [fact(entry["name"], "Cargo.toml [[bin]] name")
                 for entry in list_of(m.cargo.get("bin"))
-                if isinstance(entry, dict) and "name" in entry]
+                if isinstance(entry, dict)
+                and isinstance(entry.get("name"), str)]
     if declared or not m.crate().get("name"):
         return declared
     if (root / "src" / "main.rs").is_file():
@@ -384,14 +389,26 @@ def cargo_bins(m: Manifests, root: Path) -> list[Fact]:
     return []
 
 
-def find_bins(m: Manifests, root: Path) -> list[Fact]:
-    bins = package_bins(m, root) + python_bins(m) + cargo_bins(m, root)
-    for main in sorted(root.glob("cmd/*/main.go")):
-        bins.append(fact(main.parent.name, main.relative_to(root).as_posix()))
-    for entry in list_of(m.composer.get("bin")):
-        if isinstance(entry, str):
-            bins.append(fact(Path(entry).name, "composer.json bin"))
-    return bins
+def from_name_manifest(groups: dict[str, list[Fact]],
+                       manifest: str) -> list[Fact]:
+    """The facts from the manifest that gave the name, or, when it has none,
+    the facts from every manifest."""
+    return groups.get(manifest) or [f for facts in groups.values()
+                                    for f in facts]
+
+
+def find_bins(m: Manifests, root: Path, manifest: str) -> list[Fact]:
+    return from_name_manifest({
+        "package.json": package_bins(m, root),
+        "pyproject.toml": pyproject_bins(m),
+        "setup.cfg": setup_cfg_bins(m),
+        "Cargo.toml": cargo_bins(m, root),
+        "go.mod": [fact(main.parent.name, main.relative_to(root).as_posix())
+                   for main in sorted(root.glob("cmd/*/main.go"))],
+        "composer.json": [fact(Path(entry).name, "composer.json bin")
+                          for entry in list_of(m.composer.get("bin"))
+                          if isinstance(entry, str)],
+    }, manifest)
 
 
 def find_package_managers(root: Path) -> list[Fact]:
@@ -422,19 +439,17 @@ def script_text(body: object) -> str:
     return text + ("\n..." if len(lines) > BODY_MAX_LINES else "")
 
 
-def find_commands(m: Manifests, root: Path,
-                  managers: list[Fact]) -> list[Fact]:
-    commands: list[Fact] = []
-    scripts = m.package.get("scripts")
-    if isinstance(scripts, dict):
-        runner = js_runner(managers)
-        commands += [command(k, f"{runner} {k}", f"package.json scripts.{k}",
-                             v) for k, v in scripts.items()]
-    scripts = m.composer.get("scripts")
-    if isinstance(scripts, dict):
-        commands += [command(k, f"composer run-script {k}",
-                             f"composer.json scripts.{k}", v)
-                     for k, v in scripts.items()]
+def find_commands(m: Manifests, root: Path, managers: list[Fact],
+                  manifest: str) -> list[Fact]:
+    runner = js_runner(managers)
+    commands = from_name_manifest({
+        "package.json": [command(k, f"{runner} {k}",
+                                 f"package.json scripts.{k}", v)
+                         for k, v in table(m.package, "scripts").items()],
+        "composer.json": [command(k, f"composer run-script {k}",
+                                  f"composer.json scripts.{k}", v)
+                          for k, v in table(m.composer, "scripts").items()],
+    }, manifest)
     tasks = m.mise.get("tasks")
     if isinstance(tasks, dict):
         commands += [command(k, f"mise run {k}", f"mise.toml tasks.{k}", v)
@@ -534,7 +549,7 @@ def find_default_branch(root: Path) -> Fact:
 def find_deprecated(m: Manifests) -> Fact:
     if m.package.get("deprecated"):
         return fact(True, "package.json deprecated")
-    if INACTIVE_CLASSIFIER in (m.project().get("classifiers") or []):
+    if INACTIVE_CLASSIFIER in list_of(m.project().get("classifiers")):
         return fact(True, "pyproject.toml project.classifiers")
     status = table(m.cargo, "badges", "maintenance").get("status")
     if status in ("deprecated", "none"):
@@ -560,9 +575,9 @@ def discover(root: Path, with_size: bool = True) -> dict:
         "license": find_license(m, manifest),
         "license_file": find_license_file(root),
         "manifests": fact(m.present(), "repo root"),
-        "bins": find_bins(m, root),
+        "bins": find_bins(m, root, manifest),
         "package_managers": managers,
-        "commands": find_commands(m, root, managers),
+        "commands": find_commands(m, root, managers, manifest),
         "companion_files": find_companions(root),
         "docs_dir": fact("docs/", "docs/") if docs.is_dir() else UNKNOWN,
         "ci_workflows": find_workflows(root),

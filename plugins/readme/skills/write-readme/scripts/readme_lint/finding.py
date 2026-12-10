@@ -38,9 +38,10 @@ class Context:
     project_type: str | None = None
 
     def is_docs_project(self) -> bool:
-        """A repo with no manifest is documentation: it installs nothing."""
-        if self.project_type == "docs":
-            return True
+        """A repo with no manifest is documentation: it installs nothing.
+        An explicit --type wins over that inference."""
+        if self.project_type is not None:
+            return self.project_type == "docs"
         return self.repo is not None and not facts_value(self, "manifests")
 
 

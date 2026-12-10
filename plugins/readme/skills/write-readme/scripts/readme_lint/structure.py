@@ -24,14 +24,16 @@ TITLE_ALIAS = re.compile(r"\(([^()]+)\)\s*$")
 
 INSTALL_KEYS = frozenset({"install", "installation", "installing", "setup",
                           "getting-started", "quick-start", "quickstart"})
-API_KEYS = frozenset({"api", "api-reference", "reference"})
+API_KEYS = frozenset({"api", "api-reference", "reference", "cli-reference"})
 # Canonical H2 order (Standard Readme, L20, and references/section-order.md).
 # Unlisted sections are unranked.
 SECTION_RANKS: tuple[tuple[str, frozenset[str]], ...] = (
     ("Table of contents", frozenset({"table-of-contents", "contents", "toc"})),
     ("Background", frozenset({"background", "about", "motivation", "why",
-                              "features"})),
-    ("Install", INSTALL_KEYS),
+                              "features", "overview", "introduction",
+                              "demo", "screenshots"})),
+    # A Requirements section ranks with Install but does not replace it.
+    ("Install", INSTALL_KEYS | {"requirements"}),
     ("Usage", frozenset({"usage", "example", "examples", "how-to-use"})),
     ("FAQ", frozenset({"faq"})),
     ("API", API_KEYS),
@@ -41,7 +43,8 @@ SECTION_RANKS: tuple[tuple[str, frozenset[str]], ...] = (
                                "author"})),
     ("Thanks", frozenset({"thanks", "credits", "acknowledgements",
                           "acknowledgments", "related", "prior-art"})),
-    ("Contributing", frozenset({"contributing", "contribute"})),
+    ("Contributing", frozenset({"contributing", "contribute",
+                                "development"})),
     ("License", frozenset({"license", "licence", "licensing"})),
 )
 # Standard Readme puts Security right after the TOC; most READMEs do not.

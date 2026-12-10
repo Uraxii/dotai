@@ -17,7 +17,9 @@ FENCE_OPEN = re.compile(r"^( *)(`{3,}(?=[^`]*$)|~{3,})\s*([^`\s]*)")
 FENCE_MAX_INDENT = 3
 ATX = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
 SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
-HTML_HEADING = re.compile(r"<h([1-6])\b[^>]*>(.*?)</h\1\s*>", re.I | re.S)
+# A heading tag pair inside one paragraph: the match stops at a blank line.
+HTML_HEADING = re.compile(
+    r"<h([1-6])\b[^>]*>((?:(?!\n[ \t]*\n).)*?)</h\1\s*>", re.I | re.S)
 HTML_ID = re.compile(r"<[a-z][^>]*\b(?:id|name)\s*=\s*[\"']([^\"']+)[\"']",
                      re.I)
 INLINE_CODE = re.compile(r"(`+)(.+?)\1")
@@ -112,7 +114,14 @@ def slugify(text: str) -> str:
 
 def plain_text(markdown: str) -> str:
     """Rendered text: images and tags dropped, links reduced to their text."""
-    text = INLINE_CODE.sub(lambda m: m.group(2), markdown)
+    # Code spans become \0N\0 markers, so emphasis and link rules skip them.
+    spans: list[str] = []
+
+    def hold(code: re.Match[str]) -> str:
+        spans.append(code.group(2))
+        return f"\0{len(spans) - 1}\0"
+
+    text = INLINE_CODE.sub(hold, markdown.replace("\0", ""))
     previous = None
     while previous != text:
         previous = text
@@ -120,8 +129,9 @@ def plain_text(markdown: str) -> str:
                                text)
         text = REFERENCE_LINK.sub(
             lambda m: "" if m.group(1) else m.group(2), text)
-    text = HTML_TAG.sub("", text)
-    return EMPHASIS.sub("", text).strip()
+    text = EMPHASIS.sub("", HTML_TAG.sub("", text))
+    return re.sub(r"\0(\d+)\0", lambda m: spans[int(m.group(1))],
+                  text).strip()
 
 
 def word_count(markdown: str) -> int:
@@ -233,14 +243,24 @@ def _html_headings(lines: tuple[str, ...],
     """<h1>..</h1> headings, which can span lines, at their first line."""
     text = "\n".join("" if n in hidden else line
                      for n, line in enumerate(lines, 1))
+    # Tags inside inline code are text: search a copy with code blanked.
+    searched = "\n".join(_blank_code(line) for line in text.split("\n"))
     found: list[tuple[int, str, int, int]] = []
-    for html in HTML_HEADING.finditer(text):
+    for html in HTML_HEADING.finditer(searched):
         number = text.count("\n", 0, html.start()) + 1
-        if not INDENTED_CODE.match(lines[number - 1]):
+        line = lines[number - 1]
+        # An indented tag, as in a centered <div> header, is HTML, not code.
+        if not INDENTED_CODE.match(line) or HTML_BLOCK_TAG.match(line):
             end = number + html.group(0).count("\n")
-            found.append((int(html.group(1)), " ".join(html.group(2).split()),
+            inner = text[html.start(2):html.end(2)]
+            found.append((int(html.group(1)), " ".join(inner.split()),
                           number, end))
     return found
+
+
+def _blank_code(line: str) -> str:
+    """The line with each inline code span blanked, at the same length."""
+    return INLINE_CODE.sub(lambda m: " " * len(m.group(0)), line)
 
 
 def _is_setext_title(lines: tuple[str, ...], number: int,

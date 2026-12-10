@@ -58,6 +58,7 @@ for wiring in "claude hooks/claude-hooks.json PostToolUse" "codex hooks/codex-ho
   run_wiring "$harness" "$command" <<<"$(input "$harness" "$session" "$repo/README.md")"
   expect_contains "$harness: first edit adds the pointer" "$repo/README.md $pointer" "$(context)"
   expect_contains "$harness: edit reports the FAIL line" "$tagline_fail" "$(context)"
+  expect_contains "$harness: context says to confirm with --type" "rerun the lint with --type collection or --type docs to confirm" "$(context)"
   expect_contains "$harness: edit reports the fix line" "      fix: add one plain sentence under the title" "$(context)"
   expect_equal "$harness: ref lines are left out" "" "$(context | grep -F '      ref: ')"
   expect_equal "$harness: INFO findings are left out" "" "$(context | grep -E '^INFO  ')"

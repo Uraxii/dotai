@@ -65,7 +65,15 @@ def install(ctx: Context) -> Iterator[Finding]:
 
 
 def _has_catalog(ctx: Context) -> bool:
-    """A table with 2 or more rows, or a list of 2 or more links, in a row."""
+    """A table with 2 or more rows, a list of 2 or more links in a row, or a
+    section with 2 or more subheadings at its top subheading level."""
+    for section in ctx.doc.headings:
+        if section.level > 1:
+            end = ctx.doc.section_end(section)
+            levels = [h.level for h in ctx.doc.headings
+                      if section.line < h.line <= end]
+            if levels and levels.count(min(levels)) >= CATALOG_MIN_ITEMS:
+                return True
     tables = items = 0
     for _, text in ctx.doc.prose:
         stripped = text.strip()
@@ -92,9 +100,10 @@ def usage(ctx: Context) -> Iterator[Finding]:
     line = ctx.doc.first_h2_line() if ctx.doc.h2s() else 1
     if collection:
         yield Finding(Level.FAIL, line,
-                      f"no catalog of the parts (a table or a list of "
-                      f"{CATALOG_MIN_ITEMS} or more links) and no Usage "
-                      "section with a code block",
+                      f"no catalog of the parts (a table, a list of "
+                      f"{CATALOG_MIN_ITEMS} or more links, or "
+                      f"{CATALOG_MIN_ITEMS} or more subheadings in one "
+                      "section) and no Usage section with a code block",
                       "add a '## Plugins' or similar section with a table "
                       "that links each part")
         return
