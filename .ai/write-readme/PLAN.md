@@ -1,6 +1,6 @@
 # Plan: `write-readme` skill
 
-Status: proposal. Nothing is implemented.
+Status: approved (section 12). Build in progress.
 Research: `research/01-articles.md`, `research/02-templates-specs.md`,
 `research/03-examples.md`. Source list: github.com/matiassingers/awesome-readme.
 
@@ -307,9 +307,10 @@ Step 4 asks the user and names the file, so a "yes" unlocks it. Drafts in
    library, one CLI, one tooling repo such as dotai itself). Compare the
    output with the lint and the measured patterns.
 
-## 12. Open questions for the user
+## 12. Answers from the user (session 2)
 
-1. Plugin name: `readme` (proposed) or `write-readme`?
-2. License for the skill (no default).
-3. Default lint profile: evidence thresholds (proposed) or Standard Readme?
-4. Allow the blocked article hosts so the research can be completed?
+1. Plugin name: `readme`.
+2. License: the same license as the dotai repository.
+3. Default lint profile: evidence thresholds. `--profile standard-readme` is the strict mode.
+4. Article hosts: no answer. The network is not changed. The build starts
+   without the article research. The article research stays open.
