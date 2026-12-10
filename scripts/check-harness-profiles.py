@@ -3,8 +3,8 @@
 
 A profile fails when a key is outside VOCABULARY, a value is the literal
 string "unverified", a `sources.fields`, `sources.notes` or
-`sources.unverified` pointer does not resolve, a field cites an unknown
-ref id, or a leaf has no source and is not under an `unverified` pointer.
+`sources.unverified` pointer does not start with `/` or does not resolve,
+a field's ref ids are not a non-empty list of known ids, or a leaf has no source and is not under an `unverified` pointer.
 
 shortcut: phase 0 checker; phase 1 replaces it with a JSON Schema.
 
@@ -126,6 +126,11 @@ UNVERIFIED_HINT = (
     " and list the pointer in /sources/unverified"
 )
 UNSOURCED_HINT = "leaf has no source and is not under a /sources/unverified pointer"
+POINTER_HINT = "must start with /"
+IDS_HINT = (
+    "ref ids must be a non-empty list of strings;"
+    " list an unsourced pointer in /sources/unverified"
+)
 
 
 @dataclass(frozen=True)
@@ -140,6 +145,15 @@ class Problem:
 
 def _escape(key: str) -> str:
     return key.replace("~", "~0").replace("/", "~1")
+
+
+def _is_pointer(pointer: object) -> bool:
+    """The root pointer "" would cover every leaf, so it is not allowed."""
+    return isinstance(pointer, str) and pointer.startswith("/")
+
+
+def _is_id_list(ids: object) -> bool:
+    return bool(ids) and isinstance(ids, list) and all(isinstance(i, str) for i in ids)
 
 
 def _resolves(document: object, pointer: str) -> bool:
@@ -195,21 +209,30 @@ def _source_problems(profile: dict) -> Iterator[tuple[str, str]]:
     refs = sources.get("refs", {})
     for pointer, ids in sources.get("fields", {}).items():
         here = f"/sources/fields/{_escape(pointer)}"
-        if not _resolves(profile, pointer):
+        if not _is_pointer(pointer):
+            yield here, f"pointer {pointer!r} {POINTER_HINT}"
+        elif not _resolves(profile, pointer):
             yield here, f"pointer {pointer} does not resolve"
+        if not _is_id_list(ids):
+            yield here, IDS_HINT
+            continue
         for ref in ids:
             if ref not in refs:
                 yield here, f"unknown ref id {ref!r}"
     listed = itertools.chain(sources.get("notes", {}), sources.get("unverified", []))
     for pointer in listed:
-        if not _resolves(profile, pointer):
+        if not _is_pointer(pointer):
+            yield "/sources", f"pointer {pointer!r} {POINTER_HINT}"
+        elif not _resolves(profile, pointer):
             yield "/sources", f"pointer {pointer} does not resolve"
 
 
 def _coverage_problems(profile: dict) -> Iterator[tuple[str, str]]:
     sources = profile.get("sources", {})
-    sourced = {p for p, ids in sources.get("fields", {}).items() if ids}
+    fields = sources.get("fields", {})
+    sourced = {p for p, ids in fields.items() if _is_id_list(ids)}
     sourced.update(sources.get("unverified", []))
+    sourced = {p for p in sourced if _is_pointer(p)}
     facts = {k: v for k, v in profile.items() if k != "sources"}
     for pointer, node in _walk(facts):
         is_leaf = not isinstance(node, dict) or not node
@@ -236,11 +259,28 @@ def _self_test() -> None:
         "cli": {"package": "npm:x", "version": "unverified", "color": "red"},
         "sources": {
             "refs": {"doc": ref},
-            "fields": {"/tier": ["doc", "nope"], "/cli/package": ["doc"], "/gone": ["doc"]},
-            "unverified": [],
+            "fields": {
+                "/tier": ["doc", "nope"],
+                "/cli/package": ["doc"],
+                "/gone": ["doc"],
+                "": ["doc"],
+                "id": ["doc"],
+                "/name": "doc",
+                "/kind": [],
+            },
+            "unverified": ["", "tier"],
         },
+        "name": "Bad",
+        "kind": "cli",
     }
     expected = [
+        "bad: /sources/fields/: pointer '' must start with /",
+        "bad: /sources/fields/id: pointer 'id' must start with /",
+        f"bad: /sources/fields/~1name: {IDS_HINT}",
+        f"bad: /sources/fields/~1kind: {IDS_HINT}",
+        "bad: /sources: pointer '' must start with /",
+        "bad: /sources: pointer 'tier' must start with /",
+        f"bad: /kind: {UNSOURCED_HINT}",
         f"bad: /cli/version: {UNVERIFIED_HINT}",
         "bad: /cli/color: key 'color' is not in the shared vocabulary",
         "bad: /sources/fields/~1tier: unknown ref id 'nope'",
