@@ -22,7 +22,9 @@ HTML_HEADING = re.compile(
     r"<h([1-6])\b[^>]*>((?:(?!\n[ \t]*\n).)*?)</h\1\s*>", re.I | re.S)
 HTML_ID = re.compile(r"<[a-z][^>]*\b(?:id|name)\s*=\s*[\"']([^\"']+)[\"']",
                      re.I)
-INLINE_CODE = re.compile(r"(`+)(.+?)\1")
+INLINE_CODE = re.compile(r"(`+)(.+?)\1", re.S)
+HTML_CODE = re.compile(r"<code\b[^>]*>(.*?)</code\s*>", re.I | re.S)
+BLANK_LINE = re.compile(r"(\n[ \t]*\n)")
 # A target can hold one level of balanced parentheses: docs/a_(b).md.
 INLINE_LINK = re.compile(
     r"(!?)\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\(\s*"
@@ -114,14 +116,17 @@ def slugify(text: str) -> str:
 
 def plain_text(markdown: str) -> str:
     """Rendered text: images and tags dropped, links reduced to their text."""
-    # Code spans become \0N\0 markers, so emphasis and link rules skip them.
+    # Code spans and <code> tags become \0N\0 markers, so emphasis, link,
+    # and tag rules skip them.
     spans: list[str] = []
 
-    def hold(code: re.Match[str]) -> str:
-        spans.append(code.group(2))
+    def hold(code: str) -> str:
+        spans.append(code)
         return f"\0{len(spans) - 1}\0"
 
-    text = INLINE_CODE.sub(hold, markdown.replace("\0", ""))
+    text = INLINE_CODE.sub(lambda m: hold(m.group(2)),
+                           markdown.replace("\0", ""))
+    text = HTML_CODE.sub(lambda m: hold(m.group(1)), text)
     previous = None
     while previous != text:
         previous = text
@@ -244,13 +249,14 @@ def _html_headings(lines: tuple[str, ...],
     text = "\n".join("" if n in hidden else line
                      for n, line in enumerate(lines, 1))
     # Tags inside inline code are text: search a copy with code blanked.
-    searched = "\n".join(_blank_code(line) for line in text.split("\n"))
+    # A code span can cross a line break, but not a blank line.
+    searched = "".join(part if BLANK_LINE.fullmatch(part) else
+                       _blank_code(part) for part in BLANK_LINE.split(text))
+    html_block = _html_block_lines(lines, hidden)
     found: list[tuple[int, str, int, int]] = []
     for html in HTML_HEADING.finditer(searched):
         number = text.count("\n", 0, html.start()) + 1
-        line = lines[number - 1]
-        # An indented tag, as in a centered <div> header, is HTML, not code.
-        if not INDENTED_CODE.match(line) or HTML_BLOCK_TAG.match(line):
+        if not INDENTED_CODE.match(lines[number - 1]) or number in html_block:
             end = number + html.group(0).count("\n")
             inner = text[html.start(2):html.end(2)]
             found.append((int(html.group(1)), " ".join(inner.split()),
@@ -258,9 +264,26 @@ def _html_headings(lines: tuple[str, ...],
     return found
 
 
-def _blank_code(line: str) -> str:
-    """The line with each inline code span blanked, at the same length."""
-    return INLINE_CODE.sub(lambda m: " " * len(m.group(0)), line)
+def _blank_code(text: str) -> str:
+    """The text with each inline code span blanked, at the same length and
+    with the same line breaks."""
+    return INLINE_CODE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+
+
+def _html_block_lines(lines: tuple[str, ...], skip: set[int]) -> set[int]:
+    """Lines inside an HTML block: one that opens with a tag at 0-3 spaces of
+    indent and runs to the next blank line. An indented tag line in it, as in
+    a centered <div> header, is HTML, not code."""
+    inside: set[int] = set()
+    is_open = False
+    for number, line in enumerate(lines, 1):
+        if number in skip or not line.strip():
+            is_open = False
+        elif is_open or (HTML_BLOCK_TAG.match(line)
+                         and not INDENTED_CODE.match(line)):
+            is_open = True
+            inside.add(number)
+    return inside
 
 
 def _is_setext_title(lines: tuple[str, ...], number: int,
@@ -292,6 +315,7 @@ def _indented_code(lines: tuple[str, ...],
     """Indented code blocks outside lists: their first lines, and all lines."""
     starts: list[int] = []
     covered: set[int] = set()
+    html_block = _html_block_lines(lines, skip)
     in_list = in_code = False
     previous_blank = True
     for number, line in enumerate(lines, 1):
@@ -303,9 +327,8 @@ def _indented_code(lines: tuple[str, ...],
             in_list = True
         elif not blank and not line[0].isspace():
             in_list = False
-        # An indented tag, as in a centered <div> header, is HTML, not code.
-        if INDENTED_CODE.match(line) and not in_list and (in_code or (
-                previous_blank and not HTML_BLOCK_TAG.match(line))):
+        if INDENTED_CODE.match(line) and not in_list \
+                and number not in html_block and (in_code or previous_blank):
             if not in_code:
                 starts.append(number)
             in_code = True

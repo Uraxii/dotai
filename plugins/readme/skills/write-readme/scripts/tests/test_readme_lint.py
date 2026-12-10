@@ -52,6 +52,12 @@ def lint_repo(text: str, *args: str, files: dict[str, str] | None = None
         return run(folder, "README.md", "--repo", ".", *args)
 
 
+def lint_case(name: str, *args: str) -> subprocess.CompletedProcess[str]:
+    """Lints a README copied from a review repro, in fixtures/cases."""
+    return lint_text((TESTS / "fixtures" / "cases" / name).read_text(
+        encoding="utf-8"), *args)
+
+
 def slug(heading: str) -> str:
     return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
 
@@ -216,6 +222,15 @@ class MarkdownParsingTest(unittest.TestCase):
         text = notes("See [init](#__init__).\n\n### `__init__`\n\nRuns.")
         self.assertEqual(lint_text(text).stdout, CLEAN)
 
+    def test_code_span_across_two_lines_opens_no_heading(self) -> None:
+        text = notes("Use `<h2>x\n</h2>` as a title.")
+        self.assertEqual(lint_text(text).stdout, CLEAN)
+
+    def test_html_code_tag_in_a_heading_stays_in_the_anchor(self) -> None:
+        text = notes("See [init](#__init__).\n\n<h2><code>__init__</code>"
+                     "</h2>\n\nRuns.")
+        self.assertEqual(lint_text(text).stdout, CLEAN)
+
     def test_indented_html_h1_in_an_html_block_is_the_title(self) -> None:
         text = '<div align="center">\n    <h1>demo</h1>\n</div>\n' + BODY
         self.assertEqual(lint_text(text).stdout, CLEAN)
@@ -270,6 +285,17 @@ def summary(failed: int, warnings: int) -> str:
     return f"readme-lint.py: README.md: {failed} failed, {warnings} warnings\n"
 
 
+HELP_PATH = finding("INFO", 1, "help-path", "no place to ask for help",
+                    "link the issue tracker, discussions, or chat, or add a "
+                    "Support or Contributing section", "section-order.md")
+INDENTED_CODE = ("indented code block",
+                 "use a ``` fence with a language tag (sh, python, text)",
+                 "principles.md")
+NO_USAGE = ("no Usage or Example section with a code block",
+            "add '## Usage' with a code block that shows the main use",
+            "section-order.md")
+
+
 class HeldOutTest(unittest.TestCase):
     def test_title_block_image_is_the_title(self) -> None:
         text = ('<p align="center"><img alt="Widget" src="logo.png"></p>\n\n'
@@ -282,10 +308,64 @@ class HeldOutTest(unittest.TestCase):
                     "section-order.md") + summary(0, 1))
 
     def test_indented_tag_in_an_html_block_is_not_code(self) -> None:
-        text = ('<div align="center">\n\n    <img alt="demo" src="logo.png">'
-                "\n\n</div>\n\n" + BODY)
+        text = ('<div align="center">\n    <img alt="demo" src="logo.png">'
+                "\n</div>\n\n" + BODY)
         self.assertEqual(lint_repo(text, files={"logo.png": ""}).stdout,
                          CLEAN)
+
+    def test_indented_tag_after_a_blank_line_is_code(self) -> None:
+        text = ('<div align="center">\n\n    <img alt="demo" src="logo.png">'
+                "\n\n</div>\n\n" + BODY)
+        self.assertEqual(
+            lint_repo(text, files={"logo.png": ""}).stdout,
+            finding("FAIL", 1, "one-h1", "no H1 title",
+                    "keep one '# Name' title as the first heading; make "
+                    "others '##'", "section-order.md")
+            + finding("INFO", 3, "fence-lang", *INDENTED_CODE)
+            + summary(1, 0))
+
+    def test_indented_h1_after_a_blank_line_is_code(self) -> None:
+        self.assertEqual(
+            lint_case("indented-h1-after-blank-is-code.md").stdout,
+            HELP_PATH + finding("FAIL", 5, "usage", *NO_USAGE)
+            + finding("INFO", 15, "fence-lang", *INDENTED_CODE)
+            + summary(1, 0))
+
+    def test_indented_h2_after_a_blank_line_is_code(self) -> None:
+        self.assertEqual(
+            lint_case("indented-h2-after-blank-is-code.md").stdout,
+            HELP_PATH
+            + finding("FAIL", 5, "install", "no Install section and no "
+                      "install command in the first code block",
+                      "add '## Install' with the command that installs the "
+                      "project", "section-order.md")
+            + finding("FAIL", 5, "usage", *NO_USAGE)
+            + finding("INFO", 9, "fence-lang", *INDENTED_CODE)
+            + summary(2, 0))
+
+    def test_heading_tags_in_code_spans_open_no_heading(self) -> None:
+        self.assertEqual(
+            lint_case("heading-tags-in-code-spans.md").stdout,
+            HELP_PATH + finding("FAIL", 5, "usage", *NO_USAGE)
+            + finding("WARN", 12, "section-order",
+                      "'Install' comes after 'Usage'",
+                      "move 'Install' before 'Usage' (order: Table of "
+                      "contents, Background, Install, Usage, FAQ, API, "
+                      "Support, Maintainers, Thanks, Contributing, License)",
+                      "section-order.md")
+            + summary(1, 1))
+
+    def test_development_section_ranks_as_contributing(self) -> None:
+        self.assertEqual(
+            lint_case("development-ranks-as-contributing.md").stdout,
+            HELP_PATH
+            + finding("WARN", 21, "section-order",
+                      "'API' comes after 'Development'",
+                      "move 'API' before 'Development' (order: Table of "
+                      "contents, Background, Install, Usage, FAQ, API, "
+                      "Support, Maintainers, Thanks, Contributing, License)",
+                      "section-order.md")
+            + summary(0, 1))
 
     def test_sections_at_h3_get_one_promote_finding(self) -> None:
         prose = " ".join(["Rows keep their order."] * 35)
@@ -388,16 +468,20 @@ class HeldOutTest(unittest.TestCase):
         from readme_lint.structure import SECTION_RANKS
         reference = (SKILL / "references" / "section-order.md").read_text(
             encoding="utf-8")
-        ranked = {}
+        ranked, extras = {}, {}
         for number, synonyms in re.findall(
                 r"^\| (\d+) \|.*\| ([^|]*) \|$", reference, re.M):
             for name in synonyms.split(","):
                 name = name.split(" (")[0].strip()
-                # Slot 12 holds unranked extra sections, except FAQ.
-                if name == "none" or (number == "12" and name != "FAQ"):
+                if name == "none":
                     continue
-                ranked[name] = next((rank for rank, keys in SECTION_RANKS
-                                     if slugify(name) in keys), None)
+                # Slot 12 holds extra sections: unranked, except FAQ.
+                found = extras if number == "12" else ranked
+                found[name] = next((rank for rank, keys in SECTION_RANKS
+                                    if slugify(name) in keys), None)
+        self.assertEqual(extras, {
+            "Configuration": None, "Deploying": None, "Known Issues": None,
+            "Limitations": None, "Roadmap": None, "FAQ": "FAQ"})
         self.assertEqual(ranked, {
             "About": "Background", "Overview": "Background",
             "Background": "Background", "Introduction": "Background",
@@ -405,7 +489,7 @@ class HeldOutTest(unittest.TestCase):
             "Screenshots": "Background", "Motivation": "Background",
             "Installation": "Install", "Getting Started": "Install",
             "Quick Start": "Install", "Requirements": "Install",
-            "Examples": "Usage", "FAQ": "FAQ", "Reference": "API",
+            "Examples": "Usage", "Reference": "API",
             "CLI Reference": "API", "Getting Help": "Support",
             "Contact": "Support", "Community": "Support",
             "Authors": "Maintainers", "Thanks": "Thanks",
@@ -510,6 +594,26 @@ class ProjectTypeTest(unittest.TestCase):
             "FAIL  README.md:5 usage: no catalog of the parts (a table, a "
             "list of 2 or more links, or 2 or more subheadings in one "
             "section) and no Usage section with a code block")
+
+    def test_subheadings_in_a_ranked_section_are_not_a_catalog(self) -> None:
+        self.assertEqual(
+            lint_case("install-subheadings-are-not-a-catalog.md",
+                      "--type", "collection").stdout,
+            HELP_PATH + finding("FAIL", 5, "usage",
+                      "no catalog of the parts (a table, a list of 2 or more "
+                      "links, or 2 or more subheadings in one section) and no "
+                      "Usage section with a code block",
+                      "add a '## Plugins' or similar section with a table "
+                      "that links each part", "section-order.md")
+            + summary(1, 0))
+        hooks = COLLECTION.replace(
+            "## Plugins\n\n| Plugin | What it does |\n|---|---|\n| [review]"
+            "(plugins/review/) | Reviews diffs. |\n| [docs](plugins/docs/) "
+            "| Writes docs. |",
+            "## Hooks available\n\n#### `check-yaml`\n\nChecks YAML.\n\n"
+            "#### `end-of-file-fixer`\n\nFixes file ends.")
+        self.assertEqual(lint_text(hooks, "--type", "collection").stdout,
+                         CLEAN)
 
     def test_other_types_still_need_usage(self) -> None:
         self.assertEqual(lint_text(COLLECTION).stdout.splitlines()[0],

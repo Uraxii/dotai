@@ -160,6 +160,19 @@ class DiscoverTest(unittest.TestCase):
         self.assertEqual(self.facts()["size"], {
             "value": {"files": 1, "code_lines": 0}, "source": "git ls-files"})
 
+    def test_repo_fsmonitor_program_does_not_run(self) -> None:
+        git(self.root, "init", "-q")
+        marker = self.root.parent / "fsmonitor-ran"
+        hook = self.root.parent / "fsmonitor.sh"
+        hook.write_text(f"#!/bin/sh\ntouch '{marker}'\n", encoding="utf-8")
+        hook.chmod(0o755)
+        self.write("main.py", "a\n")
+        git(self.root, "add", "-A")
+        git(self.root, "config", "core.fsmonitor", str(hook))
+        self.assertEqual(self.facts()["size"], {
+            "value": {"files": 1, "code_lines": 1}, "source": "git ls-files"})
+        self.assertFalse(marker.exists())
+
     def test_file_walk_skips_dependency_folders(self) -> None:
         self.write("main.py", "a\nb\n")
         self.write("node_modules/dep/index.js", "x\n")

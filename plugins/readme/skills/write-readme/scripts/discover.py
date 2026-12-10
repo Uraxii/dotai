@@ -192,7 +192,9 @@ def pom_name(m: Manifests) -> str | None:
 def git(root: Path, *args: str) -> str | None:
     try:
         # surrogateescape: a file name need not be UTF-8.
-        result = subprocess.run(["git", "-C", str(root), *args],
+        # core.fsmonitor=false: a repo-local fsmonitor is a program git runs.
+        result = subprocess.run(["git", "-C", str(root),
+                                 "-c", "core.fsmonitor=false", *args],
                                 capture_output=True, text=True,
                                 errors="surrogateescape", check=False)
     except OSError:

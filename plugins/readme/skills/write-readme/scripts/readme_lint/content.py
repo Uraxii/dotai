@@ -8,7 +8,8 @@ from readme_lint.document import (INLINE_CODE, LIST_ITEM, plain_text,
                                   word_count)
 from readme_lint.finding import (Check, Context, Finding, Level, facts_value,
                                  facts_values)
-from readme_lint.structure import INSTALL_KEYS, section_key
+from readme_lint.structure import (INSTALL_KEYS, SECTION_RANKS,
+                                   section_key)
 
 __all__ = ["CHECKS"]
 
@@ -42,6 +43,7 @@ FIX_OPEN_QUESTION = {
 TEST_COMMAND = re.compile(r"(?:^|[:_-])test")
 CATALOG_MIN_ITEMS = 2
 TABLE_HEAD_ROWS = 2
+RANKED_KEYS = frozenset().union(*(keys for _, keys in SECTION_RANKS))
 
 
 def _code_free(text: str) -> str:
@@ -66,9 +68,10 @@ def install(ctx: Context) -> Iterator[Finding]:
 
 def _has_catalog(ctx: Context) -> bool:
     """A table with 2 or more rows, a list of 2 or more links in a row, or a
-    section with 2 or more subheadings at its top subheading level."""
+    section with 2 or more subheadings at its top subheading level. Install,
+    Usage, and the other ranked sections hold steps, not parts."""
     for section in ctx.doc.headings:
-        if section.level > 1:
+        if section.level > 1 and section_key(section) not in RANKED_KEYS:
             end = ctx.doc.section_end(section)
             levels = [h.level for h in ctx.doc.headings
                       if section.line < h.line <= end]

@@ -34,7 +34,7 @@ canonical heading. The lint accepts each synonym in the same slot.
 | 9 | `## Features` or `## Why` | O | Background, Demo, Screenshots, Motivation |
 | 10 | `## Install` | R, except docs repos | Installation, Getting Started, Quick Start, Requirements |
 | 11 | `## Usage` | R, except docs repos | Examples, Quick Start |
-| 12 | Extra sections | O | Configuration, Development, Deploying, Known Issues, Limitations, Roadmap, FAQ |
+| 12 | Extra sections | O | Configuration, Deploying, Known Issues, Limitations, Roadmap, FAQ |
 | 13 | `## API` | C: a library with a public API | Reference, CLI Reference |
 | 14 | `## Support` | O | Getting Help, Contact, Community |
 | 15 | `## Maintainers` | O | Authors |
