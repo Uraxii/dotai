@@ -13,7 +13,7 @@ failed=0
 bash "$root/scripts/lint-hook-references.sh" || failed=1
 
 # A plugin cannot read another plugin's files, so each one ships these.
-for shared in hook-json.awk run-hook.cmd; do
+for shared in hook-json.awk hook-input.awk quote-stdin.awk run-hook.cmd; do
   copies=("$root"/plugins/*/hooks/"$shared")
   for copy in "${copies[@]}"; do
     if ! cmp -s "${copies[0]}" "$copy"; then

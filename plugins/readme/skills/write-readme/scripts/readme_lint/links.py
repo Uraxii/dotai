@@ -1,6 +1,7 @@
 """Checks on links: anchors, local files, the license, and where to get help."""
 from __future__ import annotations
 
+import os.path
 import re
 from collections.abc import Iterator
 from difflib import SequenceMatcher
@@ -66,7 +67,9 @@ def relative_link(ctx: Context) -> Iterator[Finding]:
         base = root if path.startswith("/") else ctx.readme.resolve().parent
         resolved = (base / path.lstrip("/")).resolve()
         # GitHub resolves '../../issues' to repository pages outside the tree.
-        if not resolved.is_relative_to(root) or resolved.exists():
+        # os.path.exists, not Path.exists: before Python 3.14 a name too
+        # long for the OS raises from Path.exists.
+        if not resolved.is_relative_to(root) or os.path.exists(resolved):
             continue
         kind = "image" if link.image else "link"
         yield Finding(Level.FAIL, link.line,

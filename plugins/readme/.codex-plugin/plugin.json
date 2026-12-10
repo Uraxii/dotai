@@ -1,0 +1,35 @@
+{
+  "name": "readme",
+  "version": "1.0.0",
+  "description": "Write, review, and repair README.md files from repository facts, with a lint that checks structure, content, and links.",
+  "author": {
+    "name": "Uraxii",
+    "url": "https://github.com/Uraxii"
+  },
+  "homepage": "https://github.com/Uraxii/dotai",
+  "repository": "https://github.com/Uraxii/dotai",
+  "keywords": [
+    "codex",
+    "skills",
+    "readme",
+    "documentation",
+    "lint"
+  ],
+  "skills": "./skills/",
+  "hooks": "./hooks/codex-hooks.json",
+  "interface": {
+    "displayName": "readme",
+    "shortDescription": "Write and lint README.md files.",
+    "longDescription": "Reads the repository for facts such as the install and test commands, the license, and the CI, then writes or repairs a README in the order readers look for things. A lint reports each missing section, vague tagline, and broken link with its repair. After each README edit, a hook adds the lint's FAIL and WARN lines to the agent's context and never blocks the edit. With the steer plugin, a prompt that names the README unlocks README.md for editing; a prompt such as \"document this project\" does not, so the skill asks before it writes the file.",
+    "developerName": "Uraxii",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Skills",
+      "Hooks"
+    ],
+    "defaultPrompt": [
+      "Write a README for this repository.",
+      "Review this README and fix what the lint finds."
+    ]
+  }
+}

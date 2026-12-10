@@ -290,6 +290,32 @@ PLUGINS: list[dict[str, object]] = [
         ],
     },
     {
+        "name": "readme",
+        "version": "1.0.0",
+        "hooks": ["claude", "codex", "copilot"],
+        "description": (
+            "Write, review, and repair README.md files from repository facts, "
+            "with a lint that checks structure, content, and links."
+        ),
+        "short": "Write and lint README.md files.",
+        "long": (
+            "Reads the repository for facts such as the install and test "
+            "commands, the license, and the CI, then writes or repairs a "
+            "README in the order readers look for things. A lint reports "
+            "each missing section, vague tagline, and broken link with its "
+            "repair. After each README edit, a hook adds the lint's FAIL and "
+            "WARN lines to the agent's context and never blocks the edit. "
+            "With the steer plugin, a prompt that names the README unlocks "
+            "README.md for editing; a prompt such as \"document this "
+            "project\" does not, so the skill asks before it writes the file."
+        ),
+        "keywords": ["readme", "documentation", "lint"],
+        "prompts": [
+            "Write a README for this repository.",
+            "Review this README and fix what the lint finds.",
+        ],
+    },
+    {
         "name": "codebase-memory",
         "version": "2.3.1",
         "hooks": ["claude", "copilot"],

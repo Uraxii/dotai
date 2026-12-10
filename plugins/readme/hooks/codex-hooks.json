@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${PLUGIN_ROOT}/hooks/readme-lint-feedback\" --harness codex",
+            "commandWindows": "\"${PLUGIN_ROOT}/hooks/run-hook.cmd\" readme-lint-feedback --harness codex",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
