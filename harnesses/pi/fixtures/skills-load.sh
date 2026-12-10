@@ -7,7 +7,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/../../.." && pwd)
 pkg=$repo/plugins/pstack
 scratch=$(mktemp -d)
-trap 'kill "${stub:-0}" 2>/dev/null || true; rm -rf "$scratch"' EXIT
+trap 'if [[ -n ${stub:-} ]]; then kill "$stub" 2>/dev/null || true; fi; rm -rf "$scratch"' EXIT
 export HOME=$scratch/home PI_CODING_AGENT_DIR=$scratch/agent
 mkdir -p "$HOME" "$PI_CODING_AGENT_DIR" "$scratch/work"
 port=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
@@ -32,7 +32,11 @@ cat > "$PI_CODING_AGENT_DIR/models.json" <<JSON
  "models":[{"id":"stub","cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0}}]}}}
 JSON
 python3 -I "$scratch/stub.py" "$port" "$scratch/requests.jsonl" & stub=$!
-sleep 1
+for _ in {1..50}; do
+  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then break; fi
+  sleep 0.1
+done
+(exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null || { echo "stub did not start on port $port" >&2; exit 1; }
 
 pi --version
 pi install "$pkg"
