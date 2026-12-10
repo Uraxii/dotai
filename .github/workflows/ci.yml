@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+# Devin is a local-only tool in mise.toml; skip its ~100 MB download here.
+env:
+  MISE_DISABLE_TOOLS: http:devin
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

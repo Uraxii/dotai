@@ -8,6 +8,7 @@ jq = "1.8.1"
 
 # Devin publishes no GitHub releases; these are the tarballs and checksums from
 # https://static.devin.ai/cli/<version>/manifest.json, which install.sh reads.
+# CI sets MISE_DISABLE_TOOLS=http:devin: no CI job runs Devin.
 [tools."http:devin"]
 version = "3000.16.16"
 bin_path = "bin"
@@ -17,6 +18,8 @@ linux-x64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-x
 linux-arm64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-aarch64-unknown-linux.tar.gz", checksum = "sha256:bfec88bd4d63fc91531b56f18567d07bf6553e57685b24ee26a48457e0040939" }
 macos-x64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-x86_64-apple-darwin.tar.gz", checksum = "sha256:f59e98fa3ab0c3544d528fc25bd62e3b7993bbbbd2eabce56fc833bec022059e" }
 macos-arm64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-aarch64-apple-darwin.tar.gz", checksum = "sha256:67d056d3a49de614b63364651c0689ed740f70ec7a514cc81fba0821f49e8875" }
+windows-x64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-x86_64-pc-windows.zip", checksum = "sha256:699b5aa193e93750c974f864ba190143ea6265ff9331fdcab6f9dc5e122522b4" }
+windows-arm64 = { url = "https://static.devin.ai/cli/{{version}}/devin-{{version}}-aarch64-pc-windows.zip", checksum = "sha256:a596646b4daf8787448adeaf0f9924ce1a8637849b14c95b00bbadd4360806ee" }
 
 [tasks.test]
 description = "Run plugin hook tests and Shunt evals"
