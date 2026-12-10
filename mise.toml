@@ -29,6 +29,13 @@ run = "bash scripts/run-hook-tests.sh"
 description = "Check generated plugin files"
 run = "python3 scripts/generate-plugin-manifests.py --check"
 
+[tasks."check:harnesses"]
+description = "Check harness profiles against the shared vocabulary"
+run = [
+  "python3 scripts/check-harness-profiles.py --self-test",
+  "python3 scripts/check-harness-profiles.py",
+]
+
 [tasks."lint:hooks"]
 description = "Check hook commands and manifest references"
 run = "bash scripts/lint-hook-references.sh"
@@ -39,7 +46,7 @@ run = "actionlint"
 
 [tasks.ci]
 description = "Run the deterministic repository checks (test includes hook lint)"
-depends = ["test", "check:manifests", "lint:workflows"]
+depends = ["test", "check:manifests", "check:harnesses", "lint:workflows"]
 
 [tasks."smoke:claude"]
 description = "Run Claude Code against a local model stub"
