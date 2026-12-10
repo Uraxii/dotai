@@ -1,0 +1,46 @@
+{
+  "$comment": "Facts the generator needs that the phase 0 harness.json profiles do not hold. Each key is a proposed harness.schema.json field for phase 1.",
+  "claude": {
+    "manifest_root": "hooks",
+    "manifest_extra": {},
+    "entry_shape": "nested",
+    "source_matcher": true,
+    "status_message_field": "statusMessage",
+    "bash_only_on_windows": null,
+    "plain_text_context_events": [
+      "SessionStart",
+      "UserPromptSubmit"
+    ]
+  },
+  "codex": {
+    "manifest_root": "hooks",
+    "manifest_extra": {},
+    "entry_shape": "nested",
+    "source_matcher": true,
+    "status_message_field": null,
+    "bash_only_on_windows": "& \"${{{root}}}/hooks/run-hook.cmd\" {script}{args}",
+    "plain_text_context_events": [
+      "SessionStart"
+    ]
+  },
+  "copilot": {
+    "manifest_root": "hooks",
+    "manifest_extra": {
+      "version": 1
+    },
+    "entry_shape": "flat",
+    "source_matcher": false,
+    "status_message_field": null,
+    "bash_only_on_windows": "& \"$env:{root}\\hooks\\run-hook.cmd\" {script}{args}; exit $LASTEXITCODE",
+    "plain_text_context_events": []
+  },
+  "devin": {
+    "manifest_root": null,
+    "manifest_extra": {},
+    "entry_shape": "nested",
+    "source_matcher": true,
+    "status_message_field": null,
+    "bash_only_on_windows": null,
+    "plain_text_context_events": []
+  }
+}

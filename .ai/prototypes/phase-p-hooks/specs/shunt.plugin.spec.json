@@ -1,0 +1,25 @@
+{
+  "$schema": "../schemas/plugin-spec.schema.json",
+  "plugin": "shunt",
+  "requires": {"runtimes": {"awk": "posix"}, "shells": ["bash"]},
+  "hooks": [
+    {
+      "name": "check-file-size",
+      "event": "pre-tool-use",
+      "tools": ["read"],
+      "harnesses": ["claude", "copilot", "devin"],
+      "shells": ["bash"],
+      "timeout": 5,
+      "run": {"script": "check-file-size", "args": ["--harness", "{harness}"]}
+    },
+    {
+      "name": "check-bash-read",
+      "event": "pre-tool-use",
+      "tools": ["shell"],
+      "harnesses": ["claude", "codex", "copilot", "devin"],
+      "shells": ["bash"],
+      "timeout": 5,
+      "run": {"script": "check-bash-read", "args": ["--harness", "{harness}"]}
+    }
+  ]
+}

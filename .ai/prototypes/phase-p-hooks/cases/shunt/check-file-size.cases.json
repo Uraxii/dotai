@@ -1,0 +1,73 @@
+{
+  "plugin": "shunt",
+  "script": "check-file-size",
+  "shells": ["bash", "ps-7"],
+  "args": ["--harness", "{harness}"],
+  "cases": [
+    {
+      "name": "large full read is denied",
+      "event": "pre-tool-use",
+      "fixture": "pre-tool-use.read",
+      "harnesses": ["claude", "copilot"],
+      "rewrite": {"notes\\.txt|small\\.txt": "big.txt"},
+      "files": {"{tmp}/workspace/big.txt": {"lines": 400}},
+      "expect": {"exit": 0, "deny_contains": "this 400-line file"}
+    },
+    {
+      "name": "small read is allowed",
+      "event": "pre-tool-use",
+      "fixture": "pre-tool-use.read",
+      "harnesses": ["claude", "copilot"],
+      "rewrite": {"notes\\.txt|small\\.txt": "big.txt"},
+      "files": {"{tmp}/workspace/big.txt": {"lines": 10}},
+      "expect": {"exit": 0, "silent": true}
+    },
+    {
+      "name": "ranged read is allowed",
+      "event": "pre-tool-use",
+      "fixture": "pre-tool-use.read",
+      "harnesses": ["claude", "copilot"],
+      "rewrite": {
+        "\"file_path\": \"([^\"]*)notes\\.txt\"": "\"file_path\": \"\\1big.txt\", \"offset\": 1",
+        "\"path\": \"([^\"]*)small\\.txt\"": "\"path\": \"\\1big.txt\", \"view_range\": [1, 10]"
+      },
+      "files": {"{tmp}/workspace/big.txt": {"lines": 400}},
+      "expect": {"exit": 0, "silent": true}
+    },
+    {
+      "name": "handoff file is allowed",
+      "event": "pre-tool-use",
+      "fixture": "pre-tool-use.read",
+      "harnesses": ["claude", "copilot"],
+      "rewrite": {"notes\\.txt|small\\.txt": ".handoffs/big.txt"},
+      "files": {"{tmp}/workspace/.handoffs/big.txt": {"lines": 400}},
+      "expect": {"exit": 0, "silent": true}
+    },
+    {
+      "name": "handoff with dot-dot is still checked",
+      "event": "pre-tool-use",
+      "fixture": "pre-tool-use.read",
+      "harnesses": ["claude", "copilot"],
+      "rewrite": {"notes\\.txt|small\\.txt": ".handoffs/../big.txt"},
+      "files": {"{tmp}/workspace/big.txt": {"lines": 400}, "{tmp}/workspace/.handoffs/keep": "x\n"},
+      "expect": {"exit": 0, "deny_contains": "this 400-line file"}
+    },
+    {
+      "name": "missing file is allowed",
+      "event": "pre-tool-use",
+      "fixture": "pre-tool-use.read",
+      "harnesses": ["claude", "copilot"],
+      "expect": {"exit": 0, "silent": true}
+    },
+    {
+      "name": "low SHUNT_MIN_LINES lowers the limit",
+      "event": "pre-tool-use",
+      "fixture": "pre-tool-use.read",
+      "harnesses": ["claude", "copilot"],
+      "rewrite": {"notes\\.txt|small\\.txt": "big.txt"},
+      "env": {"SHUNT_MIN_LINES": "5"},
+      "files": {"{tmp}/workspace/big.txt": {"lines": 10}},
+      "expect": {"exit": 0, "deny_contains": "at most 5 lines"}
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "plugin": "pstack",
+  "script": "session-start.sh",
+  "shells": ["bash"],
+  "args": ["{harness}"],
+  "cases": [
+    {
+      "name": "no sheet injects the mandate",
+      "event": "session-start",
+      "fixture": "session-start",
+      "harnesses": ["claude", "codex"],
+      "env": {"CODEX_HOME": "{tmp}/codex", "CLAUDE_CONFIG_DIR": "{tmp}/claude"},
+      "expect": {"exit": 0, "context_contains": "You have pstack"}
+    },
+    {
+      "name": "no sheet injects the mandate (ps-7)",
+      "event": "session-start",
+      "fixture": "session-start",
+      "harnesses": ["codex"],
+      "shells": ["bash", "ps-7"],
+      "env": {"CODEX_HOME": "{tmp}/codex"},
+      "expect": {"exit": 0, "context_contains": "You have pstack"}
+    },
+    {
+      "name": "no sheet injects the Copilot mandate",
+      "event": "session-start",
+      "fixture": "session-start",
+      "harnesses": ["copilot"],
+      "env": {"COPILOT_HOME": "{tmp}/copilot"},
+      "expect": {"exit": 0, "context_contains": "pstack"}
+    },
+    {
+      "name": "session hook off stays silent",
+      "event": "session-start",
+      "fixture": "session-start",
+      "harnesses": ["codex"],
+      "shells": ["bash", "ps-7"],
+      "env": {"CODEX_HOME": "{tmp}/codex"},
+      "files": {"{tmp}/codex/pstack-models.md": "session hook: off\n"},
+      "expect": {"exit": 0, "silent": true}
+    },
+    {
+      "name": "session hook off with BOM and CRLF stays silent",
+      "event": "session-start",
+      "fixture": "session-start",
+      "harnesses": ["codex"],
+      "shells": ["bash", "ps-7"],
+      "env": {"CODEX_HOME": "{tmp}/codex"},
+      "files": {"{tmp}/codex/pstack-models.md": "﻿session hook: off\r\n"},
+      "expect": {"exit": 0, "silent": true}
+    },
+    {
+      "name": "no CODEX_HOME reads HOME/.codex",
+      "event": "session-start",
+      "fixture": "session-start",
+      "harnesses": ["codex"],
+      "shells": ["bash", "ps-7"],
+      "files": {"{tmp}/home/.codex/pstack-models.md": "session hook: off\n"},
+      "expect": {"exit": 0, "silent": true}
+    }
+  ]
+}

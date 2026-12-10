@@ -1,0 +1,60 @@
+{
+  "plugin": "personal-instructions",
+  "script": "inject_instructions.sh",
+  "shells": ["bash", "ps-7"],
+  "cases": [
+    {
+      "name": "session start injects instructions.md",
+      "event": "session-start",
+      "fixture": "session-start",
+      "harnesses": ["claude", "codex", "copilot"],
+      "args": ["--harness", "{harness}", "--event", "SessionStart"],
+      "files": {"{tmp}/plugin/instructions.md": "\n  Rule one: use \"quotes\" and a tab\there. Café.\n\n"},
+      "expect": {"exit": 0, "context_contains": "Rule one: use \"quotes\" and a tab\there. Café."}
+    },
+    {
+      "name": "subagent start injects instructions.md",
+      "event": "subagent-start",
+      "fixture": "subagent-start",
+      "harnesses": ["claude", "codex", "copilot"],
+      "args": ["--harness", "{harness}", "--event", "SubagentStart"],
+      "files": {"{tmp}/plugin/instructions.md": "Rule one.\n"},
+      "expect": {"exit": 0, "context_contains": "Rule one."}
+    },
+    {
+      "name": "main-agent file at session start",
+      "event": "session-start",
+      "fixture": "session-start",
+      "harnesses": ["claude", "codex", "copilot"],
+      "args": ["--harness", "{harness}", "--event", "SessionStart", "--file", "main-agent-instructions.md"],
+      "files": {"{tmp}/plugin/main-agent-instructions.md": "Main only.\n"},
+      "expect": {"exit": 0, "context_contains": "Main only."}
+    },
+    {
+      "name": "empty file prints nothing",
+      "event": "session-start",
+      "fixture": "session-start",
+      "harnesses": ["claude", "codex", "copilot"],
+      "args": ["--harness", "{harness}", "--event", "SessionStart"],
+      "files": {"{tmp}/plugin/instructions.md": " \n\n"},
+      "expect": {"exit": 0, "silent": true}
+    },
+    {
+      "name": "invalid UTF-8 prints nothing",
+      "event": "session-start",
+      "fixture": "session-start",
+      "harnesses": ["codex"],
+      "args": ["--harness", "{harness}", "--event", "SessionStart"],
+      "files": {"{tmp}/plugin/instructions.md": {"hex": "52756c65ff0a"}},
+      "expect": {"exit": 0, "silent": true}
+    },
+    {
+      "name": "unknown harness prints nothing",
+      "event": "session-start",
+      "fixture": "session-start",
+      "harnesses": ["claude"],
+      "args": ["--harness", "pi", "--event", "SessionStart"],
+      "expect": {"exit": 0, "silent": true}
+    }
+  ]
+}

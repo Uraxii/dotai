@@ -1,0 +1,49 @@
+{
+  "$schema": "../schemas/plugin-spec.schema.json",
+  "plugin": "steer",
+  "requires": {"runtimes": {"awk": "posix", "git": "any"}, "shells": ["bash"]},
+  "hooks": [
+    {
+      "name": "remember-prompt",
+      "event": "user-prompt-submit",
+      "harnesses": ["claude"],
+      "shells": ["bash"],
+      "timeout": 10,
+      "run": {"script": "block_markdown_edits.sh", "args": ["--remember-prompt"]}
+    },
+    {
+      "name": "markdown-reminder",
+      "event": "user-prompt-submit",
+      "harnesses": ["devin"],
+      "shells": ["bash"],
+      "timeout": 5,
+      "run": {"context_text": "Do not edit Markdown outside the .ai/ directory at the project root unless the user asks. Put scratch notes, plans, and handoffs in that directory."}
+    },
+    {
+      "name": "block-markdown-edits",
+      "event": "pre-tool-use",
+      "tools": ["file-edit"],
+      "harnesses": ["claude"],
+      "shells": ["bash"],
+      "timeout": 10,
+      "run": {"script": "block_markdown_edits.sh"}
+    },
+    {
+      "name": "forget-prompt",
+      "event": "session-end",
+      "harnesses": ["claude"],
+      "shells": ["bash"],
+      "timeout": 10,
+      "run": {"script": "block_markdown_edits.sh", "args": ["--forget-prompt"]}
+    },
+    {
+      "name": "recap",
+      "event": "stop",
+      "harnesses": ["claude", "codex", "copilot"],
+      "shells": ["bash"],
+      "timeout": 10,
+      "status_message": "Writing recap...",
+      "run": {"script": "opus_5_reduce_output.sh", "args": ["--harness", "{harness}"]}
+    }
+  ]
+}

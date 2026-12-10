@@ -1,0 +1,33 @@
+{
+  "$schema": "../schemas/plugin-spec.schema.json",
+  "plugin": "personal-instructions",
+  "requires": {"runtimes": {"awk": "posix"}, "shells": ["bash"]},
+  "hooks": [
+    {
+      "name": "inject-instructions-session",
+      "event": "session-start",
+      "source": ["startup", "clear", "compact"],
+      "harnesses": ["claude", "codex", "copilot"],
+      "shells": ["bash"],
+      "timeout": 5,
+      "run": {"script": "inject_instructions.sh", "args": ["--harness", "{harness}", "--event", "SessionStart"]}
+    },
+    {
+      "name": "inject-main-agent-instructions",
+      "event": "session-start",
+      "source": ["startup", "clear", "compact"],
+      "harnesses": ["claude", "codex", "copilot"],
+      "shells": ["bash"],
+      "timeout": 5,
+      "run": {"script": "inject_instructions.sh", "args": ["--harness", "{harness}", "--event", "SessionStart", "--file", "main-agent-instructions.md"]}
+    },
+    {
+      "name": "inject-instructions-subagent",
+      "event": "subagent-start",
+      "harnesses": ["claude", "codex", "copilot"],
+      "shells": ["bash"],
+      "timeout": 5,
+      "run": {"script": "inject_instructions.sh", "args": ["--harness", "{harness}", "--event", "SubagentStart"]}
+    }
+  ]
+}

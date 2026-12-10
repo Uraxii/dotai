@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "plugin-spec.schema.json",
+  "title": "dotai plugin spec (phase P prototype)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["plugin", "requires", "hooks"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "plugin": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "requires": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shells"],
+      "properties": {
+        "runtimes": {
+          "type": "object",
+          "propertyNames": {"enum": ["python", "node", "awk", "git"]},
+          "additionalProperties": {"type": "string"}
+        },
+        "shells": {"$ref": "#/$defs/shells"}
+      }
+    },
+    "hooks": {"type": "array", "items": {"$ref": "#/$defs/hook"}}
+  },
+  "$defs": {
+    "shell": {"enum": ["bash", "ps-5.1", "ps-7"]},
+    "shells": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/shell"},
+      "not": {"contains": {"const": "ps-5.1"}, "not": {"contains": {"const": "ps-7"}}},
+      "$comment": "ps-5.1 without ps-7 is not allowed (handoff decision)."
+    },
+    "harness": {"enum": ["claude", "codex", "copilot", "devin"]},
+    "event": {
+      "enum": [
+        "session-start", "subagent-start", "user-prompt-submit", "pre-tool-use",
+        "post-tool-use", "post-tool-use-failure", "stop", "session-end"
+      ]
+    },
+    "tool_class": {"enum": ["file-edit", "shell", "read", "search", "subagent", "any"]},
+    "hook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "event", "harnesses", "shells", "run"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+        "event": {"$ref": "#/$defs/event"},
+        "harnesses": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/harness"}
+        },
+        "shells": {"$ref": "#/$defs/shells"},
+        "tools": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/tool_class"},
+          "$comment": "Only for pre-tool-use, post-tool-use, post-tool-use-failure. Each harness profile maps a class to its matcher."
+        },
+        "source": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"enum": ["startup", "resume", "clear", "compact", "fork"]},
+          "$comment": "Only for session-start. Emitted where the profile says the harness filters on source."
+        },
+        "timeout": {"type": "integer", "minimum": 1},
+        "status_message": {"type": "string"},
+        "run": {"$ref": "#/$defs/run"}
+      },
+      "allOf": [
+        {
+          "if": {"required": ["tools"]},
+          "then": {"properties": {"event": {"enum": ["pre-tool-use", "post-tool-use", "post-tool-use-failure"]}}}
+        },
+        {
+          "if": {"required": ["source"]},
+          "then": {"properties": {"event": {"const": "session-start"}}}
+        }
+      ]
+    },
+    "run": {
+      "$comment": "How the hook runs. One of three generic forms; none names a plugin.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["script"],
+          "properties": {
+            "script": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "$comment": "File under hooks/. Bash runs it as is; PowerShell runs <stem>.ps1."
+            },
+            "args": {
+              "type": "array",
+              "items": {"type": "string", "pattern": "^[A-Za-z0-9_.{}=-]+$"},
+              "$comment": "{harness} becomes the harness id. No spaces or quotes, so one string is safe in sh, cmd, and PowerShell."
+            },
+            "runtime": {"enum": ["python"], "$comment": "Script is a Python core; the generator emits the launcher with a version probe."}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["exec"],
+          "properties": {
+            "exec": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+$", "$comment": "A program on PATH, such as codebase-memory-mcp."},
+            "args": {"type": "array", "items": {"type": "string"}}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["context_text"],
+          "properties": {
+            "context_text": {"type": "string", "$comment": "Fixed context, written through the harness context envelope."}
+          }
+        }
+      ]
+    }
+  }
+}
