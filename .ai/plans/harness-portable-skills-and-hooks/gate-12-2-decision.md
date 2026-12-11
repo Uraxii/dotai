@@ -18,12 +18,13 @@ Inputs:
 | O3 | `run.fallback_exec` for ox-vibesec on Devin | Ignore ox-vibesec for now. Drop `fallback_exec` from the schema. |
 | O4 | Open issues for the defects | Yes: #271, #272, #273. |
 | O5 | X5 stub harness `quill` | "We do not support quill." Open: see row X5. |
+| O6 | Codex `personal-instructions` on `resume` | No. Instructions are added once, at session start. The generated matcher `startup\|clear\|compact` is correct. |
 
 ## Gate rows
 
 | # | Result | Gate | What closes it |
 |---|---|---|---|
-| X1 | 15 differences, each with a fix (verified). | Go after 2 items | Change the steer recap script to accept `--harness claude`. Decide the Codex `resume` matcher. |
+| X1 | 15 differences, each with a fix (verified). | Go after 2 items | Change the steer recap script to accept `--harness claude`. The Codex `resume` difference is a fix (O6). |
 | X2 | 66 of 67 pass on bash and ps-7 (verified). `ps-5.1` static check: 0 problems. | Go (O1) | Fix `session-start.ps1` `USERPROFILE` fallback in phase 3. |
 | X3 | Linux ps-7 median 381 to 487 ms, max 577 ms, limit 2500 ms (verified). | Go (O1) | Phase F measures Windows and the Codex double start. |
 | X4 | Native `.sh` and `.ps1` (O2). ps-7 path check: about 400 ms per call, 16 of 16 attack cases agree. | Go | Port steer to `.ps1` in phase 3. Fix #271 in the shared path primitive first. |
