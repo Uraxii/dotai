@@ -231,6 +231,10 @@ class MarkdownParsingTest(unittest.TestCase):
                      "</h2>\n\nRuns.")
         self.assertEqual(lint_text(text).stdout, CLEAN)
 
+    def test_code_span_in_html_code_tag_stays_in_the_anchor(self) -> None:
+        text = notes("See [x](#x).\n\n<h2><code>`x`</code></h2>\n\nRuns.")
+        self.assertEqual(lint_text(text).stdout, CLEAN)
+
     def test_indented_html_h1_in_an_html_block_is_the_title(self) -> None:
         text = '<div align="center">\n    <h1>demo</h1>\n</div>\n' + BODY
         self.assertEqual(lint_text(text).stdout, CLEAN)

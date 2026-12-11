@@ -124,9 +124,12 @@ def plain_text(markdown: str) -> str:
         spans.append(code)
         return f"\0{len(spans) - 1}\0"
 
+    def restore(held: str) -> str:
+        return re.sub(r"\0(\d+)\0", lambda m: spans[int(m.group(1))], held)
+
     text = INLINE_CODE.sub(lambda m: hold(m.group(2)),
                            markdown.replace("\0", ""))
-    text = HTML_CODE.sub(lambda m: hold(m.group(1)), text)
+    text = HTML_CODE.sub(lambda m: hold(restore(m.group(1))), text)
     previous = None
     while previous != text:
         previous = text
@@ -135,8 +138,7 @@ def plain_text(markdown: str) -> str:
         text = REFERENCE_LINK.sub(
             lambda m: "" if m.group(1) else m.group(2), text)
     text = EMPHASIS.sub("", HTML_TAG.sub("", text))
-    return re.sub(r"\0(\d+)\0", lambda m: spans[int(m.group(1))],
-                  text).strip()
+    return restore(text).strip()
 
 
 def word_count(markdown: str) -> int:
@@ -315,7 +317,6 @@ def _indented_code(lines: tuple[str, ...],
     """Indented code blocks outside lists: their first lines, and all lines."""
     starts: list[int] = []
     covered: set[int] = set()
-    html_block = _html_block_lines(lines, skip)
     in_list = in_code = False
     previous_blank = True
     for number, line in enumerate(lines, 1):
@@ -328,7 +329,7 @@ def _indented_code(lines: tuple[str, ...],
         elif not blank and not line[0].isspace():
             in_list = False
         if INDENTED_CODE.match(line) and not in_list \
-                and number not in html_block and (in_code or previous_blank):
+                and (in_code or previous_blank):
             if not in_code:
                 starts.append(number)
             in_code = True
