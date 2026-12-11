@@ -1,6 +1,6 @@
 # Gate 12.2 decision
 
-Status: **CHANGE** (revise the plan, then close the open rows). Not GO yet.
+Status: **GO**, with the build items below carried into phases 1, 3, and 4. No open unknowns remain.
 
 Inputs:
 
@@ -17,7 +17,8 @@ Inputs:
 | O2 | Python core for steer? | No. The goal is native PowerShell and bash hooks. Steer gets a `.sh` and a `.ps1`. |
 | O3 | `run.fallback_exec` for ox-vibesec on Devin | Ignore ox-vibesec for now. Drop `fallback_exec` from the schema. |
 | O4 | Open issues for the defects | Yes: #271, #272, #273. |
-| O5 | X5 stub harness `quill` | "We do not support quill." Open: see row X5. |
+| O5 | X5 stub harness `quill` | "We do not support quill." No fake harness. |
+| O7 | X5 dry run with a fresh agent | No. A static check is enough. Each harness `GUIDE.md` must state exactly which structure is required, and the checker verifies the folder against it. Dynamic testing is overkill. |
 | O6 | Codex `personal-instructions` on `resume` | No. Instructions are added once, at session start. The generated matcher `startup\|clear\|compact` is correct. |
 
 ## Gate rows
@@ -28,7 +29,7 @@ Inputs:
 | X2 | 66 of 67 pass on bash and ps-7 (verified). `ps-5.1` static check: 0 problems. | Go (O1) | Fix `session-start.ps1` `USERPROFILE` fallback in phase 3. |
 | X3 | Linux ps-7 median 381 to 487 ms, max 577 ms, limit 2500 ms (verified). | Go (O1) | Phase F measures Windows and the Codex double start. |
 | X4 | Native `.sh` and `.ps1` (O2). ps-7 path check: about 400 ms per call, 16 of 16 attack cases agree. | Go | Port steer to `.ps1` in phase 3. Fix #271 in the shared path primitive first. |
-| X5 | Not measured. The checker passes with every field set to `"x"`. | Open | Checker fix C5 first. Then the owner decides how to run the dry run (O5). |
+| X5 | Redefined (O7): a static check, no dry run. The prototype checker passes with every field set to `"x"`, so it is not yet strict enough. | Go, build in phase 4 | Checker fix C5: required sections have bodies, no placeholder values, and the required structure comes from each `GUIDE.md`. Delete the dry-run brief and the `add-harness` dry-run step. |
 | X6 | No-go as prototyped. | Go after the generic additions, without `fallback_exec` (O3) | Add the matcher `any`, `post-tool-use-failure`, Copilot `subagent`, and `run.interpreter` to the schema. |
 | X7 | R-no-go (verified). | Go | Apply edits E1 to E9 from the findings. |
 
