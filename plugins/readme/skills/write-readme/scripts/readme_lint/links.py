@@ -5,7 +5,7 @@ import os.path
 import re
 from collections.abc import Iterator
 from difflib import SequenceMatcher
-from pathlib import Path
+from pathlib import Path, PurePath
 from urllib.parse import unquote
 
 from readme_lint.finding import (Check, Context, Finding, Level, facts_value,
@@ -91,6 +91,12 @@ def _outside_or_exists(root: Path, path: Path) -> bool:
     return not resolved.is_relative_to(root) or os.path.exists(resolved)
 
 
+def _link_to(ctx: Context, repo_path: str) -> str:
+    """A link target for a repo-relative path, relative to the README."""
+    return PurePath(os.path.relpath(ctx.repo.resolve() / repo_path,
+                                    ctx.readme.resolve().parent)).as_posix()
+
+
 def _license_section(ctx: Context) -> tuple[int, int] | None:
     for heading in ctx.doc.h2s():
         if is_license(heading):
@@ -120,7 +126,7 @@ def license_file(ctx: Context) -> Iterator[Finding]:
         yield Finding(Level.WARN, start,
                       f"License section does not link {file_fact['path']}",
                       f"link the file: [{file_fact['path']}]"
-                      f"({file_fact['path']})")
+                      f"({_link_to(ctx, file_fact['path'])})")
     license_id = facts_value(ctx, "license")
     text = "\n".join(t for _, t in ctx.doc.prose_between(start, end))
     if isinstance(license_id, str) and SPDX_ID.match(
@@ -147,7 +153,7 @@ def companion_files(ctx: Context) -> Iterator[Finding]:
         if stem in LINKED_COMPANIONS and stem not in linked:
             yield Finding(Level.WARN, 1, f"{companion} is not linked",
                           f"link it from a section: [{companion}]"
-                          f"({companion})")
+                          f"({_link_to(ctx, companion)})")
 
 
 def _normal(text: str) -> str:

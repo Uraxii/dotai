@@ -39,18 +39,18 @@ def lint_text(text: str, *args: str) -> subprocess.CompletedProcess[str]:
         return run(Path(folder), "README.md", *args)
 
 
-def lint_repo(text: str, *args: str, files: dict[str, str] | None = None
-              ) -> subprocess.CompletedProcess[str]:
-    """Lints README.md in a folder named demo, with a LICENSE and the given
-    files, as a repository."""
+def lint_repo(text: str, *args: str, files: dict[str, str] | None = None,
+              readme: str = "README.md") -> subprocess.CompletedProcess[str]:
+    """Lints the README at readme in a folder named demo, with a LICENSE and
+    the given files, as a repository."""
     with tempfile.TemporaryDirectory() as workspace:
         folder = Path(workspace, "demo")
-        written = {"README.md": text, "LICENSE": "MIT License\n",
+        written = {readme: text, "LICENSE": "MIT License\n",
                    **(files or {})}
         for name, body in written.items():
             Path(folder, name).parent.mkdir(parents=True, exist_ok=True)
             Path(folder, name).write_text(body, encoding="utf-8")
-        return run(folder, "README.md", "--repo", ".", *args)
+        return run(folder, readme, "--repo", ".", *args)
 
 
 def lint_case(name: str, *args: str) -> subprocess.CompletedProcess[str]:
@@ -315,6 +315,22 @@ NO_USAGE = ("no Usage or Example section with a code block",
 
 
 class HeldOutTest(unittest.TestCase):
+    def test_nested_readme_gets_links_relative_to_itself(self) -> None:
+        files = {"CONTRIBUTING.md": "# Contributing\n"}
+        unlinked = "# demo\n\nx\n\n## License\n\nMIT.\n"
+        result = lint_repo(unlinked, files=files, readme="pkg/README.md")
+        self.assertIn("      fix: link the file: [LICENSE](../LICENSE)\n",
+                      result.stdout)
+        self.assertIn("      fix: link it from a section: "
+                      "[CONTRIBUTING.md](../CONTRIBUTING.md)\n",
+                      result.stdout)
+        linked = ("# demo\n\nx\n\nSee [CONTRIBUTING.md](../CONTRIBUTING.md)"
+                  ".\n\n## License\n\nMIT. See [LICENSE](../LICENSE).\n")
+        checks = re.findall(r"^\w+  pkg/README\.md:\d+ ([a-z-]+):", lint_repo(
+            linked, files=files, readme="pkg/README.md").stdout, re.M)
+        self.assertEqual([c for c in checks if c in (
+            "relative-link", "license-file", "companion-files")], [])
+
     def test_title_block_image_is_the_title(self) -> None:
         text = ('<p align="center"><img alt="Widget" src="logo.png"></p>\n\n'
                 + BODY)
