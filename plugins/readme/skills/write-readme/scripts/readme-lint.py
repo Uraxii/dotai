@@ -116,4 +116,7 @@ def report(args: argparse.Namespace) -> int:
 
 
 if __name__ == "__main__":
+    # A legacy Windows code page cannot encode every README character.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main(sys.argv[1:]))

@@ -9,6 +9,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -695,6 +696,19 @@ class CommandLineTest(unittest.TestCase):
             cwd=TESTS / "fixtures" / "good" / "library", capture_output=True,
             text=True, check=False)
         self.assertEqual(result.stdout, CLEAN)
+
+    def test_non_ascii_finding_prints_on_a_legacy_code_page(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "README.md").write_text(notes("Set {{项目}} here."),
+                                                 encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(LINT), "README.md"], cwd=folder,
+                env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+                capture_output=True, check=False)
+        self.assertEqual(result.stderr, b"")
+        self.assertEqual(result.stdout.decode("utf-8").splitlines()[0],
+                         "FAIL  README.md:24 placeholder: placeholder text "
+                         "'{{项目}}'")
 
     def test_unexpected_error_exits_2(self) -> None:
         spec = importlib.util.spec_from_file_location("readme_lint_cli", LINT)
