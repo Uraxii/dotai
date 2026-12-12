@@ -135,7 +135,8 @@ def resolve_target(path: str, cwd: str, root: str) -> str | None:
 def is_within(path: str, root: str, paths: ModuleType = os.path) -> bool:
     """True when path is root or under it.
 
-    paths is the os.path module of the paths' OS: ntpath or posixpath.
+    paths is the os.path module of the paths' OS, ntpath or posixpath. It
+    is a parameter so tests can check Windows paths on any OS.
     """
     return path == root or path.startswith(paths.join(root, ""))
 
