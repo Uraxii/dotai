@@ -4,8 +4,8 @@ stdin, one JSON object or nothing on stdout, exit status 0 every time.
 Usage: python3 plugins/readme/hooks/tests/readme-lint-feedback.test.py
 Needs Python 3.11 or later, bash and git.
 
-The Windows launcher is batch, which cannot run on Linux, so the two Windows
-cases check the configured command string.
+The Windows launcher is batch, which cannot run on Linux, so the Windows
+cases check the configured command string and the launcher's text.
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import json
 import ntpath
 import os
 import posixpath
+import re
 import shutil
 import subprocess
 import sys
@@ -444,6 +445,17 @@ class FileSelection(HookTest):
                          {"PATH": f".{os.pathsep}{ENV['PATH']}"})
         self.assertEqual(pointer(readme), self.context())
         self.assertEqual(False, planted.exists())
+
+
+class WindowsLauncher(unittest.TestCase):
+    """The batch launcher's text, since batch cannot run here."""
+
+    def test_python_runs_by_call_so_shims_return_control(self) -> None:
+        text = (PLUGIN / "hooks" / "readme-lint-feedback.cmd").read_text()
+        prefix = re.compile(r"(for .* do )?if (not )?defined PYTHON ")
+        commands = [prefix.sub("", line).split(" -I ")[0]
+                    for line in text.splitlines() if " -I " in line]
+        self.assertEqual(["call %%~C", "call %PYTHON%"], commands)
 
 
 class Containment(unittest.TestCase):
