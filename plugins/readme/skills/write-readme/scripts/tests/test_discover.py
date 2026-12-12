@@ -134,6 +134,24 @@ class DiscoverTest(unittest.TestCase):
         self.assertEqual(result["name"], {"value": "steer",
                                           "source": "folder name"})
 
+    def test_remote_credentials_are_not_printed(self) -> None:
+        git(self.root, "init", "-q")
+        git(self.root, "remote", "add", "origin",
+            "https://user:TOKEN123@example.com:8443/acme/widget.git")
+        result = run(str(self.root))
+        self.assertNotIn("TOKEN123", result.stdout)
+        self.assertEqual(json.loads(result.stdout)["repository"], {
+            "value": "https://example.com:8443/acme/widget.git",
+            "source": "git remote origin"})
+
+    def test_malformed_remote_with_credentials_is_not_fatal(self) -> None:
+        git(self.root, "init", "-q")
+        git(self.root, "remote", "add", "origin",
+            "https://user:TOKEN123@[example.com/acme/widget.git")
+        result = run(str(self.root))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("TOKEN123", result.stdout)
+
     def test_bad_manifest_is_reported_not_fatal(self) -> None:
         self.write("package.json", "{not json")
         facts = self.facts()

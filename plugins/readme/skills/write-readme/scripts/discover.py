@@ -52,6 +52,9 @@ GEMSPEC_FIELD = r"\.{}\s*=\s*['\"]([^'\"]+)['\"]"
 SETUP_PY_FIELD = r"\b{}\s*=\s*['\"]([^'\"]+)['\"]"
 ENTRY_POINT = re.compile(r"^\s*([\w.-]+)\s*=", re.M)
 HOMEPAGE_KEYS = ("homepage", "home", "documentation")
+# The userinfo of a URL remote can hold a token. A regex, not urlsplit: a
+# malformed remote must not crash discover or keep its token.
+URL_USERINFO = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*://)[^/]*@")
 BODY_MAX_LINES = 20
 
 Fact = dict
@@ -564,6 +567,7 @@ def discover(root: Path, with_size: bool = True) -> dict:
     every code file; the lint does not use it."""
     m = Manifests(root)
     remote_url = git(root, "remote", "get-url", "origin")
+    remote_url = remote_url and URL_USERINFO.sub(r"\1", remote_url)
     remote = fact(remote_url, "git remote origin") if remote_url else UNKNOWN
     managers = find_package_managers(root)
     docs = root / "docs"
