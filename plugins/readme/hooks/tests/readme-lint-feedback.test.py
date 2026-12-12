@@ -4,9 +4,8 @@ stdin, one JSON object or nothing on stdout, exit status 0 every time.
 Usage: python3 plugins/readme/hooks/tests/readme-lint-feedback.test.py
 Needs Python 3.11 or later, bash and git.
 
-The Bash suite this replaced ran each Windows command and checked that it
-reported the FAIL line. The Windows launcher is now pure batch, which cannot
-run on Linux, so those two cases check the configured command string instead.
+The Windows launcher is batch, which cannot run on Linux, so the two Windows
+cases check the configured command string.
 """
 from __future__ import annotations
 
@@ -434,10 +433,12 @@ class FileSelection(HookTest):
         subprocess.run(["git", "-C", nested, "init", "-q"], check=True)
         readme.write_text(CLEAN)
         (nested / "LICENSE").write_text("")
-        fake_git, planted = WORK / "git", WORK / "planted-git-ran"
-        fake_git.write_text(f"#!/bin/sh\ntouch '{planted}'\necho /\n")
-        fake_git.chmod(0o755)
-        self.addCleanup(fake_git.unlink)
+        planted = WORK / "planted-git-ran"
+        for folder in (WORK, nested):
+            fake_git = folder / "git"
+            fake_git.write_text(f"#!/bin/sh\ntouch '{planted}'\necho /\n")
+            fake_git.chmod(0o755)
+            self.addCleanup(fake_git.unlink)
         command = [sys.executable, "-I", HOOK, "--harness", "claude"]
         self.run_command(command, edit("claude", "s-git", readme),
                          {"PATH": f".{os.pathsep}{ENV['PATH']}"})
