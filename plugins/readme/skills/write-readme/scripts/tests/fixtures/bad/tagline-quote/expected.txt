@@ -1,0 +1,4 @@
+INFO  README.md:3 tagline-quote: tagline is a '>' blockquote
+      fix: remove the '>' and write the tagline as plain text
+      ref: references/section-order.md#tagline-quote
+readme-lint.py: README.md: 0 failed, 0 warnings

@@ -1,0 +1,8 @@
+[project]
+name = "demo"
+version = "1.0.0"
+description = "Parses CSV files into typed rows."
+license = "MIT"
+
+[project.scripts]
+demo = "demo:main"

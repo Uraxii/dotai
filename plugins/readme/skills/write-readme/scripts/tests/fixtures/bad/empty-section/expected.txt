@@ -1,0 +1,4 @@
+FAIL  README.md:22 empty-section: section 'Configuration' is empty
+      fix: write the section, or delete the heading
+      ref: references/section-order.md#empty-section
+readme-lint.py: README.md: 1 failed, 0 warnings

@@ -1,0 +1,4 @@
+FAIL  README.md:5 usage: no Usage or Example section with a code block
+      fix: add '## Usage' with a code block that shows the main use
+      ref: references/section-order.md#usage
+readme-lint.py: README.md: 1 failed, 0 warnings

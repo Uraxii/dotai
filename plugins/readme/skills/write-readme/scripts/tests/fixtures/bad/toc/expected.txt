@@ -1,0 +1,4 @@
+WARN  README.md:5 toc: table of contents misses: License
+      fix: add a link to each H2 to the table of contents
+      ref: references/section-order.md#toc
+readme-lint.py: README.md: 0 failed, 1 warnings

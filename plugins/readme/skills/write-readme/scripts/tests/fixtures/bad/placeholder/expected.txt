@@ -1,0 +1,10 @@
+FAIL  README.md:24 placeholder: placeholder text 'TODO:'
+      fix: replace the placeholder with the real value
+      ref: references/principles.md#placeholder
+WARN  README.md:26 placeholder: open question: TODO(ask) which Python versions are supported?
+      fix: ask the user, then replace the TODO(ask) marker
+      ref: references/principles.md#placeholder
+WARN  README.md:28 placeholder: open question: TODO(verify) `demo --version` prints the version.
+      fix: run the command, then replace the TODO(verify) marker with the checked text
+      ref: references/principles.md#placeholder
+readme-lint.py: README.md: 1 failed, 2 warnings

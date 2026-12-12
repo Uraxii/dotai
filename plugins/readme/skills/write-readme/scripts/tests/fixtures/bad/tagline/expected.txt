@@ -1,0 +1,4 @@
+FAIL  README.md:3 tagline: the intro starts with a list, not a paragraph
+      fix: add one plain sentence under the title that says what the project is
+      ref: references/section-order.md#tagline
+readme-lint.py: README.md: 1 failed, 0 warnings

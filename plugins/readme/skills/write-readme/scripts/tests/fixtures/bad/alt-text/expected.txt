@@ -1,0 +1,7 @@
+FAIL  README.md:24 alt-text: image 'docs/table.png' has no alt text
+      fix: describe what the image shows: ![CLI listing three tasks](demo.png)
+      ref: references/visuals.md#alt-text
+WARN  README.md:26 alt-text: image 'docs/table.png' has generic alt text 'screenshot'
+      fix: describe what the image shows
+      ref: references/visuals.md#alt-text
+readme-lint.py: README.md: 1 failed, 1 warnings

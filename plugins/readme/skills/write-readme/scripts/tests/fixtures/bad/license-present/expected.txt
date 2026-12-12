@@ -1,0 +1,4 @@
+WARN  README.md:1 license-present: no LICENSE file and no License section
+      fix: add a LICENSE file, and name it in a '## License' section
+      ref: references/section-order.md#license-present
+readme-lint.py: README.md: 0 failed, 1 warnings

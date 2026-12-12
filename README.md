@@ -1,10 +1,10 @@
 # dotai
 
 Skills and agents for Claude Code, Codex, GitHub Copilot CLI, Devin, opencode,
-and Hermes, written in the open Agent Skills format. Twenty-one plugins live under
+and Hermes, written in the open Agent Skills format. Twenty-two plugins live under
 `plugins/`, and each one installs on its own. `pstack` carries the shared
 machinery: the poteto-mode workflow, the principles, the playbooks, and the
-agent files. The other twenty each cover one tool or one job. Only
+agent files. The other twenty-one each cover one tool or one job. Only
 `codex-worker` refers to `pstack` skills and agents, so install it next to
 `pstack`.
 
@@ -25,6 +25,7 @@ agent files. The other twenty each cover one tool or one job. Only
 | `ox-vibesec` | Wire the OX Security VibeSec hooks and its status and login commands through a plugin instead of settings.json. |
 | `mpocock` | Matt Pocock's skills for planning, building, and reviewing code: grilling and domain modeling, specs and tickets, TDD, bug diagnosis, code review, wayfinding maps, session handoffs, and more. |
 | `skills` | Review and author SKILL.md files, finding and repairing the smells that stop a skill triggering. |
+| `readme` | Write, review, and repair README.md files from repository facts, with a lint that checks structure, content, and links. |
 | `codebase-memory` | Query a code graph through the codebase-memory-mcp server, skill, and graph-verification agents. |
 | `caveman` | Answer in a compressed register that drops filler and keeps every technical fact. |
 | `asd-ste100` | Rewrite ambiguous English into ASD-STE100 Simplified Technical English so agents and readers cannot misread it. |
@@ -56,6 +57,7 @@ installed only one of them.
 | `plugins/mpocock/hooks/` | `handoff-token-flag.sh` warns before context compaction and points the agent at the `handoff` skill, which ships in this same plugin. Plugin installation wires it for Claude Code and Codex. |
 | `plugins/ox-vibesec/hooks/` | `ox` runs OX Security's VibeSec hook, `~/.claude/hooks/ox_mind.js`, with the newest node under `~/.ox/node/`. OX's installer puts both there, and this repo does not copy them. `hooks.json` wires it for five Claude Code events. OX's `--status` check looks for that exact path. Plugin installation wires it for Claude Code only. See `plugins/ox-vibesec/README.md`. |
 | `plugins/pstack/hooks/` | `session-start.sh` injects the poteto-mode routing mandate at session start, wired by `hooks.json` (Claude Code), `codex-hooks.json` (Codex), and `copilot-hooks.json` (Copilot CLI, which also gets `pre-tool-use.sh`). A `session hook: off` line in the user's `pstack-models.md` sheet turns it off. See [Session-start reminder](#session-start-reminder). Add `.ai/` to the exclude config of your editor, LSP, and any semantic index: `.git/info/exclude` covers git, ripgrep, and fd, but an indexer that keeps its own ignore list walks the worktrees and ends up crawling six figures of files in a repo with a few hundred tracked ones. |
+| `plugins/readme/hooks/` | `readme-lint-feedback` runs the `write-readme` lint after each edit of a README and adds its FAIL and WARN lines to the agent's context. It never blocks the edit, skips files with a generated marker, and adds a pointer to the skill once per session for each README. `claude-hooks.json` (Claude Code), `codex-hooks.json` (Codex), and `../hooks.json` (Copilot CLI) wire it. |
 | `plugins/steer/hooks/` | `opus_5_reduce_output.sh` is a Claude Code `Stop` hook that asks for a plain-English recap at the end of a turn on Opus 5 or Fable 5 that changed something. A turn that mutated nothing has nothing to recap, so it ends silently. Spawning a subagent counts as a mutation, because a delegate's own edits never reach this transcript. `block_markdown_edits.sh` is a Claude Code `PreToolUse` hook that denies `Write`, `Edit` and `MultiEdit` on `.md`, `.markdown` and `.mdx` files unless the file is inside the project's `.ai/` scratch folder (`<git top level>/.ai/`, so a worktree's own `.ai/` counts), is a plan file an agent harness writes (Claude Code's `$CLAUDE_CONFIG_DIR/plans/`, default `~/.claude/plans/`; Copilot CLI's `$COPILOT_HOME/session-state/<id>/plan.md`, default under `~/.copilot/`; Hermes' `<git top level>/.hermes/plans/`), or the user's latest prompt names the file or says "markdown" or ".md". A short "yes" or "go ahead" also unlocks, when the assistant's last message before it names the file. Inside a subagent the user's prompt in the main session still decides. Plugin installation wires both on Claude Code. On Devin, steer reminds the agent to ask before editing Markdown. It does not block edits or request a recap without a transcript. |
 
 Codex and Copilot CLI also run Steer's recap hook at turn end. On these two

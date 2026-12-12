@@ -1,0 +1,4 @@
+WARN  README.md:11 code-early: 279 words of prose before the first code block (limit 250)
+      fix: show a code example sooner; cut or move the prose above it
+      ref: references/principles.md#code-early
+readme-lint.py: README.md: 0 failed, 1 warnings
