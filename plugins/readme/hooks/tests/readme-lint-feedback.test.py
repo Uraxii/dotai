@@ -3,6 +3,10 @@ stdin, one JSON object or nothing on stdout, exit status 0 every time.
 
 Usage: python3 plugins/readme/hooks/tests/readme-lint-feedback.test.py
 Needs Python 3.11 or later, bash and git.
+
+The Bash suite this replaced ran each Windows command and checked that it
+reported the FAIL line. The Windows launcher is now pure batch, which cannot
+run on Linux, so those two cases check the configured command string instead.
 """
 from __future__ import annotations
 
@@ -301,6 +305,38 @@ class HookInput(HookTest):
         self.hook("codex", edit("codex", "s-multi", readme, french, readme))
         expected = f"{tagline_context(with_pointer=True)}\n\n{pointer(french)}"
         self.assertEqual(expected, self.context())
+
+    def test_an_added_or_moved_readme_is_linted(self) -> None:
+        readme = REPO / "README.md"
+        for session, command in (
+            ("s-add", patch(readme, header="Add File")),
+            ("s-move", f"*** Begin Patch\n*** Update File: {REPO}/notes.md"
+                       f"\n*** Move to: {readme}\n@@\n-a\n+b\n"
+                       "*** End Patch"),
+        ):
+            with self.subTest(session):
+                self.hook("codex", {"cwd": str(REPO), "session_id": session,
+                                    "tool_input": {"command": command}})
+                expected = tagline_context(with_pointer=True)
+                self.assertEqual(expected, self.context())
+
+    def test_copilot_tool_args_can_be_an_object(self) -> None:
+        tool_args = {"path": str(REPO / "README.md")}
+        self.hook("copilot", {"cwd": str(REPO), "sessionId": "s-object",
+                              "toolArgs": tool_args})
+        self.assertEqual(tagline_context(with_pointer=True), self.context())
+
+    def test_fields_of_the_wrong_type_add_nothing(self) -> None:
+        readme = str(REPO / "README.md")
+        for name, payload in (
+            ("cwd", {"cwd": 5, "tool_input": {"file_path": readme}}),
+            ("file_path", {"cwd": str(REPO), "tool_input": {"file_path": 5}}),
+            ("tool_input", {"cwd": str(REPO), "tool_input": [readme]}),
+            ("payload", [1]),
+        ):
+            with self.subTest(name):
+                self.hook("claude", payload)
+                self.assertEqual("", self.stdout + self.stderr)
 
     def test_a_deleted_readme_adds_nothing(self) -> None:
         command = patch(REPO / "README.md", header="Delete File")
