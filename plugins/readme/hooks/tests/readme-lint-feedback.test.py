@@ -6,8 +6,11 @@ Needs Python 3.11 or later, bash and git.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
+import ntpath
 import os
+import posixpath
 import shutil
 import subprocess
 import sys
@@ -55,6 +58,9 @@ ENV = {
     "CLAUDE_PLUGIN_ROOT": str(PLUGIN),
 }
 ENV.pop("PYTHONPATH", None)
+_SPEC = importlib.util.spec_from_file_location("readme_lint_feedback", HOOK)
+HOOK_MODULE = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(HOOK_MODULE)
 Payload = dict | str
 # Files with the bad README text whose names the hook does not lint.
 NOT_READMES = ("notes.md", "README.txt", "READMEX.md", "lower/readme.md")
@@ -383,6 +389,42 @@ class FileSelection(HookTest):
         outside_cwd = edit("claude", "s-nested-out", readme, cwd=readme.parent)
         self.hook("claude", outside_cwd)
         self.assertIn(f"WARN  {readme}:1 license-present", self.context())
+
+
+class Containment(unittest.TestCase):
+    """Which physical paths count as under the session cwd, for Windows and
+    POSIX paths alike. The subprocess tests only run POSIX paths."""
+
+    def test_windows_paths_split_on_backslashes(self) -> None:
+        cases = [
+            (r"C:\repo\README.md", r"C:\repo"),
+            (r"C:\repo\nested", r"C:\repo"),
+            (r"C:\repo", r"C:\repo"),
+            (r"C:\README.md", "C:\\"),
+            (r"\\server\share\repo\README.md", r"\\server\share"),
+            (r"C:\repository\README.md", r"C:\repo"),
+            (r"D:\repo\README.md", r"C:\repo"),
+            (r"C:\README.md", r"C:\repo"),
+        ]
+        self.assertEqual(
+            [True, True, True, True, True, False, False, False],
+            [HOOK_MODULE.is_within(path, root, ntpath)
+             for path, root in cases],
+        )
+
+    def test_posix_paths_split_on_slashes(self) -> None:
+        cases = [
+            ("/repo/README.md", "/repo"),
+            ("/repo", "/repo"),
+            ("/README.md", "/"),
+            ("/repository/README.md", "/repo"),
+            ("/repo\\README.md", "/rep"),
+        ]
+        self.assertEqual(
+            [True, True, True, False, False],
+            [HOOK_MODULE.is_within(path, root, posixpath)
+             for path, root in cases],
+        )
 
 
 class Bounds(HookTest):

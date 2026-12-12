@@ -26,6 +26,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from types import ModuleType
 
 HOOKS = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.abspath(os.path.join(HOOKS, "..", "skills", "write-readme"))
@@ -37,7 +38,6 @@ GENERATED = re.compile(
 )
 SESSION_ID = re.compile(r"[A-Za-z0-9_.-]+")
 PATCH_HEADER = re.compile(r"\*\*\* (?:Add File|Update File|Move to): (.*)")
-WINDOWS_ABSOLUTE = re.compile(r"[A-Za-z]:[/\\]")
 FINDING = re.compile(rb"[A-Z]+  ")
 KEPT_FINDING = re.compile(rb"(FAIL|WARN)  ")
 DROPPED_LINE = re.compile(rb"      ref: |readme-lint\.py: ")
@@ -114,15 +114,21 @@ def resolve_target(path: str, cwd: str, root: str) -> str | None:
     path = path.removesuffix("\r")
     if not path:
         return None
-    if not (path.startswith("/") or WINDOWS_ABSOLUTE.match(path)):
-        path = (cwd or ".") + "/" + path
-    folder, _, name = path.replace("\\", "/").rpartition("/")
-    if not TARGET_NAME.fullmatch(name) or not os.path.isdir(folder or "/"):
+    folder, name = os.path.split(os.path.join(cwd or ".", path))
+    if not TARGET_NAME.fullmatch(name) or not os.path.isdir(folder):
         return None
-    file = os.path.join(os.path.realpath(folder or "/"), name)
+    file = os.path.join(os.path.realpath(folder), name)
     if not os.path.isfile(file) or os.path.islink(file):
         return None
-    return file if file.startswith(root + "/") else None
+    return file if is_within(file, root) else None
+
+
+def is_within(path: str, root: str, paths: ModuleType = os.path) -> bool:
+    """True when path is root or under it.
+
+    paths is the os.path module of the paths' OS: ntpath or posixpath.
+    """
+    return path == root or path.startswith(paths.join(root, ""))
 
 
 def is_generated(file: str) -> bool:
@@ -180,7 +186,7 @@ def repo_root(folder: str, root: str) -> str:
     if found.returncode != 0 or not top or not os.path.isdir(top):
         return folder
     top = os.path.realpath(top)
-    return top if top == root or top.startswith(root + "/") else folder
+    return top if is_within(top, root) else folder
 
 
 def cut_bytes(text: bytes, limit: int) -> bytes:
