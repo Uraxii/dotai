@@ -56,13 +56,20 @@ LINT_INTRO = (
 
 
 def text_field(mapping: object, key: str) -> str | None:
-    """The string at key, "" when missing, or None when it is not a string."""
+    """The string at key.
+
+    "" when mapping is not a dict or has no key, None when the value is not
+    a string.
+    """
     value = mapping.get(key, "") if isinstance(mapping, dict) else ""
     return value if isinstance(value, str) else None
 
 
 def copilot_path(payload: dict) -> str | None:
-    """toolArgs.path, where toolArgs is an object or a string holding one."""
+    """toolArgs.path, where toolArgs is an object or a string holding one.
+
+    "" when missing or not JSON, None when the path is not a string.
+    """
     arguments = payload.get("toolArgs")
     if isinstance(arguments, str):
         try:
@@ -73,7 +80,7 @@ def copilot_path(payload: dict) -> str | None:
 
 
 def edit_paths(harness: str, payload: dict) -> list[str | None]:
-    """The paths the edit wrote, one string each."""
+    """The paths the edit wrote, None where a path is not a string."""
     tool_input = payload.get("tool_input")
     if harness == "claude":
         return [text_field(tool_input, "file_path")]
@@ -89,7 +96,9 @@ def parse_input(
 ) -> tuple[str, str, list[str]] | None:
     """(cwd, session, paths) from the hook input, or None to do nothing.
 
-    A cwd or path that holds a newline is not one directory or file.
+    A cwd that is not a string means do nothing, a path that is not a string
+    is skipped, and a session id that is not a string counts as missing. A
+    cwd or path that holds a newline is not one directory or file.
     """
     try:
         payload = json.loads(raw)
@@ -132,9 +141,10 @@ def is_within(path: str, root: str, paths: ModuleType = os.path) -> bool:
 
 
 def is_generated(file: str) -> bool:
+    """True when a line of file holds a generated marker."""
     try:
         with open(file, "rb") as handle:
-            return GENERATED.search(handle.read()) is not None
+            return any(GENERATED.search(line) for line in handle)
     except OSError:
         return False
 
