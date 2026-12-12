@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
+from discover import inside
 from readme_lint.document import (INLINE_CODE, LIST_ITEM, plain_text,
                                   word_count)
 from readme_lint.finding import (Check, Context, Finding, Level, facts_value,
@@ -215,8 +216,11 @@ def dev_commands(ctx: Context) -> Iterator[Finding]:
     texts = ["\n".join(ctx.doc.lines)]
     for companion in facts_values(ctx, "companion_files"):
         if companion.rsplit("/", 1)[-1].upper().startswith("CONTRIBUTING"):
+            path = ctx.repo / companion
+            if not inside(ctx.repo, path):
+                continue
             try:
-                texts.append((ctx.repo / companion).read_text(
+                texts.append(path.read_text(
                     encoding="utf-8", errors="replace"))
             except OSError:
                 continue

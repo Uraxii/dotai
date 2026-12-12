@@ -100,7 +100,7 @@ class Manifests:
 
     def _read(self, name: str) -> str | None:
         path = self.root / name
-        if not path.is_file():
+        if not path.is_file() or not inside(self.root, path):
             return None
         try:
             return path.read_text(encoding="utf-8")
@@ -136,6 +136,15 @@ class Manifests:
 
     def metadata(self) -> dict:
         return table(self.setup_cfg, "metadata")
+
+
+def inside(root: Path, path: Path) -> bool:
+    """Whether path, after symlinks, is inside root. Every read of a repo
+    file checks this, so a symlink cannot print a file from outside."""
+    try:
+        return path.resolve().is_relative_to(root.resolve())
+    except (OSError, RuntimeError):  # RuntimeError: a symlink loop
+        return False
 
 
 def parse_cfg(text: str) -> dict:
@@ -341,14 +350,16 @@ def find_license_file(root: Path) -> Fact:
     for path in sorted(root.iterdir()):
         if path.is_file() and re.match(r"(LICEN[CS]E|COPYING)", path.name,
                                        re.I):
-            first = next((line.strip() for line in read_lines(path)
+            first = next((line.strip() for line in read_lines(root, path)
                           if line.strip()), "")
             return fact({"path": path.name, "first_line": first},
                         f"{path.name} line 1")
     return UNKNOWN
 
 
-def read_lines(path: Path) -> list[str]:
+def read_lines(root: Path, path: Path) -> list[str]:
+    if not inside(root, path):
+        return []
     try:
         return path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
@@ -468,7 +479,7 @@ def line_targets(root: Path, name: str, pattern: re.Pattern[str],
                  tool: str) -> list[Fact]:
     found: list[Fact] = []
     seen: set[str] = set()
-    lines = read_lines(root / name)
+    lines = read_lines(root, root / name)
     for number, line in enumerate(lines, 1):
         match = pattern.match(line)
         if not match or match.group(1) in seen | JUST_KEYWORDS:
@@ -510,7 +521,8 @@ def find_workflows(root: Path) -> list[Fact]:
         return workflows
     for path in sorted([*directory.glob("*.yml"), *directory.glob("*.yaml")]):
         relative = path.relative_to(root).as_posix()
-        names = [m.group(1).strip().strip("'\"") for line in read_lines(path)
+        names = [m.group(1).strip().strip("'\"")
+                 for line in read_lines(root, path)
                  if (m := re.match(r"name:\s*(.+)", line))]
         name = names[0] if names else path.stem
         workflows.append(fact({"file": relative, "name": name},
@@ -533,7 +545,8 @@ def find_size(root: Path) -> Fact:
     files, source = project_files(root)
     code_lines = 0
     for path in files:
-        if path.suffix not in CODE_SUFFIXES or not path.is_file():
+        if path.suffix not in CODE_SUFFIXES or not path.is_file() \
+                or not inside(root, path):
             continue
         try:
             if path.stat().st_size <= MAX_COUNTED_FILE_BYTES:

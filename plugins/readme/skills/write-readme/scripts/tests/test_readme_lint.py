@@ -10,6 +10,7 @@ import importlib.util
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -268,6 +269,19 @@ class UntrustedTextTest(unittest.TestCase):
                      "\n\n### Nützlich\n\nYes.")
         self.assertEqual(lint_repo(text, files={"docs/a b.md": ""}).stdout,
                          CLEAN)
+
+    def test_contributing_symlink_out_of_the_repo_is_not_read(self) -> None:
+        with tempfile.TemporaryDirectory() as workspace:
+            repo = Path(workspace, "repo")
+            shutil.copytree(TESTS / "fixtures" / "bad" / "dev-commands", repo)
+            Path(workspace, "outside.md").write_text("Run `make test`.\n",
+                                                     encoding="utf-8")
+            (repo / "CONTRIBUTING.md").symlink_to(Path(workspace,
+                                                       "outside.md"))
+            result = run(repo, "README.md", "--repo", ".")
+        self.assertIn("INFO  README.md:1 dev-commands: the test command "
+                      "'make test' is not in the README or CONTRIBUTING.md\n",
+                      result.stdout)
 
     def test_control_characters_in_a_message_are_escaped(self) -> None:
         result = lint_text(notes("Set {{\x1b[31m}} here."))

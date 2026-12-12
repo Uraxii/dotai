@@ -152,6 +152,31 @@ class DiscoverTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("TOKEN123", result.stdout)
 
+    def test_symlinks_out_of_the_repo_are_not_read(self) -> None:
+        outside = self.root.parent / "secret.txt"
+        outside.write_text('{"name": "SECRET", "description": "SECRET"}\n'
+                           "SECRET:\n\tSECRET\n", encoding="utf-8")
+        for name in ("LICENSE", "package.json", "justfile"):
+            (self.root / name).symlink_to(outside)
+        result = run(str(self.root))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("SECRET", result.stdout)
+
+    def test_symlinked_folder_out_of_the_repo_is_not_read(self) -> None:
+        outside = self.root.parent / "elsewhere"
+        outside.mkdir()
+        (outside / "ci.yml").write_text("name: SECRET\n", encoding="utf-8")
+        (self.root / ".github").mkdir()
+        (self.root / ".github" / "workflows").symlink_to(outside)
+        self.assertNotIn("SECRET", run(str(self.root)).stdout)
+
+    def test_symlink_inside_the_repo_is_read(self) -> None:
+        self.write("legal/LICENSE.txt", "MIT License\n")
+        (self.root / "LICENSE").symlink_to("legal/LICENSE.txt")
+        self.assertEqual(self.facts()["license_file"], {
+            "value": {"path": "LICENSE", "first_line": "MIT License"},
+            "source": "LICENSE line 1"})
+
     def test_bad_manifest_is_reported_not_fatal(self) -> None:
         self.write("package.json", "{not json")
         facts = self.facts()
