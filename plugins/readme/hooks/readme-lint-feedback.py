@@ -114,7 +114,7 @@ def resolve_target(path: str, cwd: str, root: str) -> str | None:
     path = path.removesuffix("\r")
     if not path:
         return None
-    folder, name = os.path.split(os.path.join(cwd or ".", path))
+    folder, name = os.path.split(os.path.join(cwd, path))
     if not TARGET_NAME.fullmatch(name) or not os.path.isdir(folder):
         return None
     file = os.path.join(os.path.realpath(folder), name)
@@ -293,9 +293,14 @@ def main(arguments: list[str]) -> None:
     if parsed is None:
         return
     cwd, session, paths = parsed
-    if not os.path.isdir(cwd or "."):
+    cwd = os.path.abspath(cwd)
+    if not os.path.isdir(cwd):
         return
-    root = os.path.realpath(cwd or ".")
+    root = os.path.realpath(cwd)
+    # Windows runs a program from the current directory before PATH, and the
+    # harness starts the hook in the repository, so git and the lint's git
+    # would run a git.exe planted there. This folder is the plugin's own.
+    os.chdir(HOOKS)
     context = build_context(cwd, session, paths, root)
     if context:
         line = hook_output(harness, bounded(context)) + "\n"

@@ -390,6 +390,24 @@ class FileSelection(HookTest):
         self.hook("claude", outside_cwd)
         self.assertIn(f"WARN  {readme}:1 license-present", self.context())
 
+    def test_git_in_the_current_directory_does_not_run(self) -> None:
+        nested = REPO / "planted" / "widget"
+        readme = nested / "README.md"
+        readme.parent.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, nested.parent)
+        subprocess.run(["git", "-C", nested, "init", "-q"], check=True)
+        readme.write_text(CLEAN)
+        (nested / "LICENSE").write_text("")
+        fake_git, planted = WORK / "git", WORK / "planted-git-ran"
+        fake_git.write_text(f"#!/bin/sh\ntouch '{planted}'\necho /\n")
+        fake_git.chmod(0o755)
+        self.addCleanup(fake_git.unlink)
+        command = [sys.executable, "-I", HOOK, "--harness", "claude"]
+        self.run_command(command, edit("claude", "s-git", readme),
+                         {"PATH": f".{os.pathsep}{ENV['PATH']}"})
+        self.assertEqual(pointer(readme), self.context())
+        self.assertEqual(False, planted.exists())
+
 
 class Containment(unittest.TestCase):
     """Which physical paths count as under the session cwd, for Windows and
