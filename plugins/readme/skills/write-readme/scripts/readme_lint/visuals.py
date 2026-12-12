@@ -139,13 +139,16 @@ def toc(ctx: Context) -> Iterator[Finding]:
 
 def _web_prefix(url: str) -> str:
     """host/path of a URL or an scp-style git remote, lowercased, without the
-    scheme, the user, or a .git suffix."""
+    scheme, the user, or a .git suffix. "" for a URL urlsplit rejects."""
     scp = SCP_REMOTE.match(url)
     if scp:
         host, path = scp.group(1), scp.group(2)
     else:
-        parts = urlsplit(url)
-        host, path = parts.hostname or "", parts.path
+        try:
+            parts = urlsplit(url)
+            host, path = parts.hostname or "", parts.path
+        except ValueError:
+            return ""
     path = re.sub(r"\.git$", "", path.strip("/"))
     return f"{host}/{path}".lower().rstrip("/")
 

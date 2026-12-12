@@ -415,6 +415,13 @@ class HeldOutTest(unittest.TestCase):
                     "make each '###' section a '##' section",
                     "section-order.md") + summary(0, 1))
 
+    def test_malformed_url_does_not_stop_the_lint(self) -> None:
+        text = "# demo\n\nx\n\nSee [docs](https://[example.com]/docs/).\n"
+        result = lint_repo(text, files={"package.json": json.dumps(
+            {"name": "demo", "homepage": "https://[example.com]/docs"})})
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn(HELP_PATH, result.stdout)
+
     def test_only_own_docs_links_stop_split_suggest(self) -> None:
         filler = "\n".join(f"Row {i} keeps its order." for i in range(480))
         third_party = notes(filler + "\n\n[guide](https://other.dev/docs/)")
