@@ -49,12 +49,16 @@ that you found or the user gave. A draft in chat is not the deliverable.
      can write the README first. Mark each command that cannot run yet
      `TODO(verify)`.
    - Existing README: run the lint (step 5 command) first. This is lint
-     round 0. Show the findings. Ask the user: improve in place, or
-     rewrite. Keep the author's voice and all text that the lint does not
-     flag.
-   - Nobody can answer (a non-interactive run): improve in place, and list
-     the open questions in the report.
-   Expect an approved outline, or the in-place choice.
+     round 0. Show the findings. Ask the user: improve in place, rewrite,
+     or findings only. Keep the author's voice and all text that the lint
+     does not flag.
+   - Review only (the request asks only for a review, or the user answers
+     findings only): report each finding with its reason from its `ref:`
+     section, then stop. Do not edit the file.
+   - Nobody can answer (a non-interactive run) and the request is not
+     review only: improve in place, and list the open questions in the
+     report.
+   Expect an approved outline, the in-place choice, or a findings report.
 5. **Draft and lint.** Write the README. For a new README, read one file in
    `examples/` first (see the routing table). Run
    `python3 scripts/readme-lint.py <README> --repo <root>`. Repair each FAIL.
