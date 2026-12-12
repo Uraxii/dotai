@@ -338,6 +338,21 @@ class HookInput(HookTest):
                 self.hook("claude", payload)
                 self.assertEqual("", self.stdout + self.stderr)
 
+    def test_only_an_absolute_cwd_is_used(self) -> None:
+        readme = REPO / "README.md"
+        tool_input = {"file_path": str(readme)}
+        for name, payload in (
+            ("missing", {"session_id": "s-cwd-missing",
+                         "tool_input": tool_input}),
+            ("relative", {"cwd": REPO.name, "session_id": "s-cwd-relative",
+                          "tool_input": tool_input}),
+        ):
+            with self.subTest(name):
+                self.hook("claude", payload)
+                self.assertEqual("", self.stdout + self.stderr)
+        self.hook("claude", edit("claude", "s-cwd-absolute", readme))
+        self.assertEqual(tagline_context(with_pointer=True), self.context())
+
     def test_a_deleted_readme_adds_nothing(self) -> None:
         command = patch(REPO / "README.md", header="Delete File")
         self.hook("codex", {"cwd": str(REPO), "session_id": "s-del",

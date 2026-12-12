@@ -96,9 +96,10 @@ def parse_input(
 ) -> tuple[str, str, list[str]] | None:
     """(cwd, session, paths) from the hook input, or None to do nothing.
 
-    A cwd that is not a string means do nothing, a path that is not a string
-    is skipped, and a session id that is not a string counts as missing. A
-    cwd or path that holds a newline is not one directory or file.
+    A cwd that is missing, not a string or not an absolute path means do
+    nothing, a path that is not a string is skipped, and a session id that
+    is not a string counts as missing. A cwd or path that holds a newline is
+    not one directory or file.
     """
     try:
         payload = json.loads(raw)
@@ -110,7 +111,9 @@ def parse_input(
     session_key = "sessionId" if harness == "copilot" else "session_id"
     session = text_field(payload, session_key) or ""
     paths = [path for path in edit_paths(harness, payload) if path is not None]
-    if cwd is None or any("\n" in text for text in [cwd, *paths]):
+    if cwd is None or not os.path.isabs(cwd):
+        return None
+    if any("\n" in text for text in [cwd, *paths]):
         return None
     return cwd, session, paths
 
