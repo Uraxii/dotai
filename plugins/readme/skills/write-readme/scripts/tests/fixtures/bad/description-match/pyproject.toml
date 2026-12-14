@@ -1,0 +1,5 @@
+[project]
+name = "demo"
+version = "1.0.0"
+description = "Converts spreadsheets to JSON."
+license = "MIT"

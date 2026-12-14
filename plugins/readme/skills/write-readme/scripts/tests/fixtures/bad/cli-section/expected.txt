@@ -1,0 +1,4 @@
+WARN  README.md:5 cli-section: the project ships the command 'demo' but the README does not show it
+      fix: add a '### CLI' section with a 'demo --help' or a usage example
+      ref: references/project-types.md#cli-section
+readme-lint.py: README.md: 0 failed, 1 warnings

@@ -1,0 +1,4 @@
+WARN  README.md:30 badge-place: badge after the first H2
+      fix: move badges to the header, under the title
+      ref: references/visuals.md#badge-place
+readme-lint.py: README.md: 0 failed, 1 warnings

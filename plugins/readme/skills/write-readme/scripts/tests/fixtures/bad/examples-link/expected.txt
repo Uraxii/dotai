@@ -1,0 +1,4 @@
+INFO  README.md:1 examples-link: the examples/ directory is not linked
+      fix: link it from Usage: [examples](examples/)
+      ref: references/principles.md#examples-link
+readme-lint.py: README.md: 0 failed, 0 warnings

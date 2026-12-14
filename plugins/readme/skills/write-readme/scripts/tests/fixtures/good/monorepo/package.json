@@ -1,0 +1,9 @@
+{
+  "name": "toolbelt",
+  "private": true,
+  "description": "Small shell utilities for build scripts, published as separate packages.",
+  "license": "MIT",
+  "scripts": {
+    "test": "pnpm -r test"
+  }
+}

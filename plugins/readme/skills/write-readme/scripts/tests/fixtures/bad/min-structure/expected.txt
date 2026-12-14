@@ -1,0 +1,4 @@
+WARN  README.md:1 min-structure: 69 lines but only 2 H2 sections
+      fix: split the text into at least 3 H2 sections (Install, Usage, License)
+      ref: references/section-order.md#min-structure
+readme-lint.py: README.md: 0 failed, 1 warnings

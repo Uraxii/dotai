@@ -1,0 +1,4 @@
+FAIL  README.md:24 relative-link: link target 'docs/guide.md' does not exist
+      fix: fix the path (relative to the README), or remove the link
+      ref: references/principles.md#relative-link
+readme-lint.py: README.md: 1 failed, 0 warnings

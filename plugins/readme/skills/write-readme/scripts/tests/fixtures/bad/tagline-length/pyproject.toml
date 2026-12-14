@@ -1,0 +1,5 @@
+[project]
+name = "demo"
+version = "1.0.0"
+description = "Parses comma-separated and tab-separated files from local disks and object stores into typed, validated rows for analysis."
+license = "MIT"

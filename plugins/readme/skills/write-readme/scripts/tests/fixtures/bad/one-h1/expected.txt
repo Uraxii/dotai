@@ -1,0 +1,4 @@
+FAIL  README.md:22 one-h1: second H1 'Contributing'
+      fix: keep one '# Name' title as the first heading; make others '##'
+      ref: references/section-order.md#one-h1
+readme-lint.py: README.md: 1 failed, 0 warnings

@@ -1,0 +1,4 @@
+INFO  README.md:3 description-match: tagline differs from the manifest description 'Converts spreadsheets to JSON.'
+      fix: make them agree; edit pyproject.toml project.description or the tagline
+      ref: references/section-order.md#description-match
+readme-lint.py: README.md: 0 failed, 0 warnings

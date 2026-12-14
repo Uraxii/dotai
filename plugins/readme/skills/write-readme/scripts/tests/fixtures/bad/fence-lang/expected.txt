@@ -1,0 +1,7 @@
+INFO  README.md:26 fence-lang: code block has no language tag
+      fix: use a ``` fence with a language tag (sh, python, text)
+      ref: references/principles.md#fence-lang
+INFO  README.md:32 fence-lang: indented code block
+      fix: use a ``` fence with a language tag (sh, python, text)
+      ref: references/principles.md#fence-lang
+readme-lint.py: README.md: 0 failed, 0 warnings

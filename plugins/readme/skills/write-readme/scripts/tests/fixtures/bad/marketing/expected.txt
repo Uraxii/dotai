@@ -1,0 +1,4 @@
+INFO  README.md:24 marketing: marketing word: just
+      fix: delete the word, or replace it with a measured fact
+      ref: references/principles.md#marketing
+readme-lint.py: README.md: 0 failed, 0 warnings

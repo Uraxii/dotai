@@ -1,0 +1,10 @@
+{
+  "name": "readme",
+  "version": "1.0.0",
+  "description": "Write, review, and repair README.md files from repository facts, with a lint that checks structure, content, and links.",
+  "author": {
+    "name": "Uraxii",
+    "url": "https://github.com/Uraxii"
+  },
+  "hooks": "./hooks/claude-hooks.json"
+}

@@ -1,0 +1,4 @@
+FAIL  README.md:5 install: no Install section and no install command in the first code block
+      fix: add '## Install' with the command that installs the project
+      ref: references/section-order.md#install
+readme-lint.py: README.md: 1 failed, 0 warnings
