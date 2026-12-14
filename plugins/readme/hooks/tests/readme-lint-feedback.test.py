@@ -463,47 +463,72 @@ class FileSelection(HookTest):
 
 
 class WindowsLauncher(unittest.TestCase):
-    """The batch launcher's text, since batch cannot run here. REM lines are
-    blank, so a comment never counts as a command."""
+    """The batch launcher's text, since batch cannot run here. Lines are
+    stripped, and REM and :: lines are blank, so a comment never counts as a
+    command."""
 
-    lines = ["" if re.match(r"rem\b", line.strip(), re.IGNORECASE) else line
-             for line in (PLUGIN / "hooks" / "readme-lint-feedback.cmd"
-                          ).read_text().splitlines()]
-    pushd_at = lines.index('pushd "%~dp0" || exit /b 0')
-    probe_at = next(i for i, line in enumerate(lines)
-                    if line.startswith("for "))
-    run_at = next(i for i, line in enumerate(lines)
-                  if "call %PYTHON% -I " in line)
+    RUN = r"(?i)call\s+%PYTHON%\s+-I\s+(\S+)"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.raw = (PLUGIN / "hooks" / "readme-lint-feedback.cmd"
+                   ).read_text().splitlines()
+        comment = re.compile(r"(@?\s*rem(\s|$)|::)", re.IGNORECASE)
+        cls.lines = ["" if comment.match(line.strip()) else line.strip()
+                     for line in cls.raw]
+
+    def at(self, pattern: str) -> int:
+        """Index of the first line that pattern matches, or a test failure."""
+        for index, line in enumerate(self.lines):
+            if re.search(pattern, line):
+                return index
+        self.fail(f"no launcher line matches {pattern}")
+
+    def pushd_at(self) -> int:
+        return self.at(r'(?i)^pushd\s+"%~dp0"')
 
     def test_python_runs_by_call_so_shims_return_control(self) -> None:
         runs = [line for line in self.lines if " -I " in line]
-        self.assertEqual(2, len(runs))
+        self.assertEqual(2, len(runs), "one probe and one run")
         for line in runs:
-            self.assertRegex(line, r"call (%%~C|%PYTHON%) -I ")
+            self.assertRegex(line, r"(?i)call (%%~C|%PYTHON%) -I ")
 
     def test_probe_and_run_happen_inside_the_launcher_folder(self) -> None:
-        self.assertLess(self.pushd_at, self.probe_at)
-        self.assertLess(self.probe_at, self.run_at)
-        early = [line for line in self.lines[:self.run_at + 1]
-                 if re.search(r"\bpopd\b", line, re.IGNORECASE)]
-        self.assertEqual([], early)
-        self.assertIn("popd", self.lines[self.run_at + 1:])
+        probe_at, run_at = self.at(r"(?i)^for\s"), self.at(self.RUN)
+        self.assertLess(self.pushd_at(), probe_at)
+        self.assertLess(probe_at, run_at)
+        early = [line for line in self.lines[:run_at + 1]
+                 if re.search(r"(?i)\bpopd\b", line)]
+        self.assertEqual([], early, "a popd before the run sends py.bat "
+                         "lookups back to the repository")
+        self.assertTrue(any(re.match(r"(?i)popd\b", line)
+                            for line in self.lines[run_at + 1:]))
+
+    def test_no_comment_carries_onto_the_next_line(self) -> None:
+        self.assertEqual([], [line for line in self.raw if line.endswith("^")],
+                         "a trailing ^ can join the next line to a REM")
 
     def test_delayed_expansion_is_off_before_the_plugin_path_is_used(
             self) -> None:
-        self.assertIn("setlocal DisableDelayedExpansion",
-                      self.lines[:self.pushd_at])
+        self.assertTrue(
+            any(re.match(r"(?i)setlocal\b.*\bDisableDelayedExpansion\b",
+                         line) for line in self.lines[:self.pushd_at()]),
+            "a ! in the plugin path must stay text")
+        self.assertEqual([], [line for line in self.lines if re.search(
+            r"(?i)EnableDelayedExpansion", line)])
 
     def test_probes_read_no_stdin(self) -> None:
-        self.assertIn(" <nul ", self.lines[self.probe_at])
+        self.assertRegex(self.lines[self.at(r"(?i)^for\s")],
+                         r"(?i)\s<nul(\s|$)", "only the run reads the payload")
 
     def test_every_path_exits_0(self) -> None:
-        self.assertEqual("exit /b 0",
-                         [line for line in self.lines if line.strip()][-1])
+        self.assertRegex(self.lines[self.pushd_at()],
+                         r"(?i)\|\|\s*exit\s+/b\s+0$")
+        self.assertRegex([line for line in self.lines if line][-1],
+                         r"(?i)^exit\s+/b\s+0$")
 
     def test_the_script_is_named_relative_to_the_launcher_folder(self) -> None:
-        script = re.search(r"call %PYTHON% -I (\S+)",
-                           self.lines[self.run_at])[1]
+        script = re.search(self.RUN, self.lines[self.at(self.RUN)])[1]
         self.assertEqual("readme-lint-feedback.py", script,
                          "call re-expands % and doubles ^, so an absolute "
                          "%~dp0 path breaks")
