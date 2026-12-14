@@ -465,12 +465,22 @@ class FileSelection(HookTest):
 class WindowsLauncher(unittest.TestCase):
     """The batch launcher's text, since batch cannot run here."""
 
-    raw = (PLUGIN / "hooks" / "readme-lint-feedback.cmd").read_text(
-        ).splitlines()
+    COMMENT = re.compile(r"(?i)^@? *rem( |$)|^::")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.data = (PLUGIN / "hooks" / "readme-lint-feedback.cmd"
+                    ).read_bytes()
+
+    def lines(self) -> list[str]:
+        """The lines as cmd.exe splits them, with spaces collapsed."""
+        self.assertTrue(re.fullmatch(rb"(?:[\x20-\x7e]*\r\n)*", self.data),
+                        "only printable ASCII lines that end in CRLF, since "
+                        "cmd.exe splits lines and spaces unlike Python")
+        return [" ".join(line.split())
+                for line in self.data.decode("ascii").split("\r\n")]
 
     def test_the_command_lines_are_pinned(self) -> None:
-        comment = re.compile(r"(?i)^@?\s*rem(\s|$)|^::")
-        lines = [" ".join(line.split()) for line in self.raw]
         self.assertEqual([
             "@echo off",
             "setlocal DisableDelayedExpansion",
@@ -484,13 +494,21 @@ class WindowsLauncher(unittest.TestCase):
             "2>nul",
             "popd",
             "exit /b 0",
-        ], [line for line in lines if line and not comment.match(line)],
+        ], [line for line in self.lines()
+            if line and not self.COMMENT.match(line)],
             "batch cannot run here, so the launcher's command lines are "
             "pinned; changing them needs a deliberate update and review")
 
     def test_no_comment_carries_onto_the_next_line(self) -> None:
-        self.assertEqual([], [line for line in self.raw if line.endswith("^")],
+        self.assertEqual([], [line for line in self.lines()
+                              if line.endswith("^")],
                          "a trailing ^ can join the next line to a REM")
+
+    def test_no_comment_holds_a_percent_sign(self) -> None:
+        self.assertEqual([], [line for line in self.lines()
+                              if self.COMMENT.match(line) and "%" in line],
+                         "cmd.exe expands % before REM, and a bad %~ ends "
+                         "the script")
 
 
 class Containment(unittest.TestCase):

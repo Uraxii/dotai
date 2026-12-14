@@ -15,7 +15,8 @@ setlocal DisableDelayedExpansion
 pushd "%~dp0" || exit /b 0
 set "PYTHON="
 for %%C in ("py -3" "py -3.14" "py -3.13" "py -3.12" "py -3.11" "python" "python3") do if not defined PYTHON call %%~C -I -c "import sys; sys.exit(sys.version_info < (3, 11))" <nul >nul 2>nul && set "PYTHON=%%~C"
-REM The script name is relative because call expands percent signs again and doubles carets, which breaks an absolute path that holds them.
+REM The script name is relative because call expands percent signs again and
+REM doubles carets, which breaks an absolute path that holds them.
 if defined PYTHON call %PYTHON% -I readme-lint-feedback.py %1 %2 2>nul
 popd
 exit /b 0
