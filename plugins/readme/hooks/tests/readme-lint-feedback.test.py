@@ -465,12 +465,24 @@ class FileSelection(HookTest):
 class WindowsLauncher(unittest.TestCase):
     """The batch launcher's text, since batch cannot run here."""
 
+    lines = (PLUGIN / "hooks" / "readme-lint-feedback.cmd"
+             ).read_text().splitlines()
+
     def test_python_runs_by_call_so_shims_return_control(self) -> None:
-        text = (PLUGIN / "hooks" / "readme-lint-feedback.cmd").read_text()
-        prefix = re.compile(r"(for .* do )?if (not )?defined PYTHON ")
-        commands = [prefix.sub("", line).split(" -I ")[0]
-                    for line in text.splitlines() if " -I " in line]
-        self.assertEqual(["call %%~C", "call %PYTHON%"], commands)
+        runs = [line for line in self.lines if " -I " in line]
+        self.assertEqual(2, len(runs))
+        for line in runs:
+            self.assertRegex(line, r"call (%%~C|%PYTHON%) -I ")
+
+    def test_probes_run_from_the_launcher_folder(self) -> None:
+        probe = next(i for i, line in enumerate(self.lines)
+                     if line.startswith("for "))
+        self.assertIn('pushd "%~dp0" || exit /b 0', self.lines[:probe])
+
+    def test_the_script_is_named_relative_to_the_launcher_folder(self) -> None:
+        script = [match[1] for line in self.lines
+                  if (match := re.search(r"call %PYTHON% -I (\S+)", line))]
+        self.assertEqual(["readme-lint-feedback.py"], script)
 
 
 class Containment(unittest.TestCase):
