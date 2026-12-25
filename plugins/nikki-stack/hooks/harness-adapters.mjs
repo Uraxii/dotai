@@ -22,9 +22,14 @@ const change = (action, path, newText) => ({
   path: requiredString(path, 'file path'),
   newText: typeof newText === 'string' ? newText : null,
 });
+const replacement = (path, newText, oldText, replaceAll) => ({
+  ...change('edit', path, newText),
+  oldText: typeof oldText === 'string' ? oldText : null,
+  replaceAll: replaceAll === true,
+});
 
 const notebookEdit = (path, args) => edit([
-  change('edit', path, args.edit_mode === 'delete' ? '' : args.new_source),
+  replacement(path, args.edit_mode === 'delete' ? '' : args.new_source),
 ]);
 
 const claudeTools = {
@@ -32,8 +37,10 @@ const claudeTools = {
   PowerShell: shell,
   Read: (args) => read(args.file_path),
   Write: (args) => edit([change('write', args.file_path, args.content)]),
-  Edit: (args) => edit([change('edit', args.file_path, args.new_string)]),
-  MultiEdit: (args) => edit(args.edits.map(({ new_string }) => change('edit', args.file_path, new_string))),
+  Edit: (args) => edit([replacement(args.file_path, args.new_string, args.old_string, args.replace_all)]),
+  MultiEdit: (args) => edit(args.edits.map((item) => (
+    replacement(args.file_path, item.new_string, item.old_string, item.replace_all)
+  ))),
   NotebookEdit: (args) => notebookEdit(args.notebook_path, args),
 };
 
@@ -47,7 +54,7 @@ const copilotTools = {
   powershell: shell,
   view: (args) => read(args.path),
   create: (args) => edit([change('write', args.path, args.file_text)]),
-  edit: (args) => edit([change('edit', args.path, args.new_str)]),
+  edit: (args) => edit([replacement(args.path, args.new_str, args.old_str)]),
   str_replace_editor: (args) => copilotTools[['view', 'create'].includes(args.command) ? args.command : 'edit'](args),
   apply_patch: (patch) => edit(fileChangesInPatch(requiredString(patch, 'patch'))),
 };
@@ -61,7 +68,7 @@ const devinTools = {
   write: (args) => edit([change('write', devinPath(args), args.content)]),
   edit: (args) => edit([typeof args.content === 'string'
     ? change('write', devinPath(args), args.content)
-    : change('edit', devinPath(args), args.new_string)]),
+    : replacement(devinPath(args), args.new_string, args.old_string, args.replace_all)]),
   notebook_edit: (args) => notebookEdit(args.notebook_path ?? devinPath(args), args),
   apply_patch: (args) => {
     const patch = Object.values(args).find((value) => String(value).includes('*** Begin Patch'));
@@ -78,7 +85,7 @@ function readTool(tools, name, args, cwd) {
   return { ...tool, name };
 }
 
-function normalEvent({ harness, type, sessionId, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs }) {
+function normalEvent({ harness, type, sessionId, agentId, source, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs }) {
   if (!Object.hasOwn(NATIVE_EVENT_NAMES, type)) throw new Error(`unknown event ${type}`);
   const cwd = resolve(inputCwd ?? '');
   const hasTool = type !== 'session-start' && type !== 'prompt';
@@ -86,6 +93,8 @@ function normalEvent({ harness, type, sessionId, cwd: inputCwd, prompt, transcri
     harness,
     type,
     sessionId: sessionId ?? null,
+    agentId: agentId ?? null,
+    source: source ?? null,
     cwd,
     prompt: prompt ?? null,
     transcriptPath: transcriptPath ?? null,
@@ -98,6 +107,8 @@ const snakeCaseEventReader = (harness, tools, cwdOf) => (type, input) => normalE
   harness,
   type,
   sessionId: input.session_id,
+  agentId: input.agent_id,
+  source: input.source,
   cwd: cwdOf(input),
   prompt: input.prompt,
   transcriptPath: input.transcript_path,
@@ -147,6 +158,7 @@ export const adapters = {
       harness: 'copilot',
       type,
       sessionId: input.sessionId,
+      source: input.source,
       cwd: input.cwd,
       prompt: input.prompt,
       tools: copilotTools,
