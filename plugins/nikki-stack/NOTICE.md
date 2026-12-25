@@ -11,6 +11,17 @@ This plugin contains work that is ported from MIT-licensed sources.
 | `hooks/logic/edit-code-quality.mjs`, `hooks/code-quality/`, and `skills/principle-code-quality/guidelines/` | the `principle-code-quality` skill in [Uraxii/dotai `plugins/pstack` @ 4e60012](https://github.com/Uraxii/dotai/tree/4e60012/plugins/pstack/skills/principle-code-quality), a fork of [michael-denyer/pstack-claude @ 1bfdab4](https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack) | (c) 2026 Lauren Tan, (c) 2026 Michael Denyer | [MIT](LICENSE-pstack) |
 | `skills/principle-smallest-complete-change`, `skills/principle-finding-needs-a-case`, `skills/principle-pushback-criteria` | [DietrichGebert/ponytail 5.4.0](https://github.com/DietrichGebert/ponytail) | (c) 2026 DietrichGebert | [MIT](LICENSE-ponytail) |
 
-The files are written again and are much smaller than the source, with these exceptions. In `hooks/code-quality/`, `eslint-loaded.cjs` and `python/` are copies with small changes. The files in `skills/principle-code-quality/guidelines/` are copies with no change.
+The files are written again and are much smaller than the source, with these exceptions and those of the next section. In `hooks/code-quality/`, `eslint-loaded.cjs` and `python/` are copies with small changes. The files in `skills/principle-code-quality/guidelines/` are copies with no change.
+
+## Text from pstack
+
+The body of these 16 skills is the text of the skill with the same name in [`plugins/pstack/skills/` @ 5a1d921](https://github.com/Uraxii/dotai/tree/5a1d921/plugins/pstack/skills): `principle-attack-the-premise`, `principle-boundary-discipline`, `principle-build-the-lever`, `principle-code-quality`, `principle-explain-the-number`, `principle-fix-root-causes`, `principle-foundational-thinking`, `principle-guard-the-context-window`, `principle-make-operations-idempotent`, `principle-model-the-domain`, `principle-naming`, `principle-prove-it-works`, `principle-redesign-from-first-principles`, `principle-sequence-verifiable-units`, `principle-test-behavior-not-implementation`, `principle-type-system-discipline`. The changes are:
+
+- A reference to a pstack skill, playbook, or script that this plugin does not have is cut, or it names the equivalent in this plugin.
+- `principle-build-the-lever`: the smallest change is the default, and the text on fan-out to subagents is cut.
+- `principle-code-quality`: one sentence each is added from the pstack skills `principle-separate-before-serializing-shared-state`, `principle-migrate-callers-then-delete-legacy-apis`, and `principle-minimize-reader-load`. The rules on the file limit, error messages, secrets, N+1 queries, and unbounded queries are added from ECC `rules/common/coding-style.md`, `rules/common/security.md`, and `agents/code-reviewer.md`. One line on `shortcut:` comments is added.
+- `principle-guard-the-context-window`: two lines on the compact and handoff notices are added, and the rule on the last 20% of the context window from ECC `rules/common/performance.md`.
+- `principle-prove-it-works`: the rule on a required check that did not run is added from ECC `skills/verification-loop/SKILL.md`.
+- `principle-sequence-verifiable-units`: one sentence on Gate 2 is added.
 
 The file extensions in `hooks/code-quality/languages.json` come from [`languages.yml` of GitHub Linguist @ 17441c4](https://github.com/github-linguist/linguist/blob/17441c4584414d7f72ceec15c17126247fd25daf/lib/linguist/languages.yml).

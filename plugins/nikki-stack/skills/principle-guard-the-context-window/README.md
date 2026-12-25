@@ -2,7 +2,7 @@
 
 # principle-guard-the-context-window
 
-Apply when context fills up: large outputs, long files, repeated reads, or advice from a hook to compact or hand off. Keep summaries in the main thread, not raw payloads.
+Apply when context is filling up: large outputs, long files, repeated reads, fan-out planning. Route bulk to subagents; keep summaries in the main thread, not raw payloads.
 
 Ships in the [`nikki-stack`](../../README.md) plugin of [Uraxii/dotai](https://github.com/Uraxii/dotai). The agent reads [SKILL.md](SKILL.md); this file is for people.
 

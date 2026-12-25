@@ -2,7 +2,7 @@
 
 # principle-foundational-thinking
 
-Apply before writing or designing logic: choosing core types and data structures, ordering scaffold and feature work, asking what concurrent actors share. Get the data structures right so that the code after them becomes obvious.
+Apply before writing logic: choosing core types and data structures, sequencing scaffold-vs-feature work, asking what concurrent actors share. Get the data structures right so downstream code becomes obvious.
 
 Ships in the [`nikki-stack`](../../README.md) plugin of [Uraxii/dotai](https://github.com/Uraxii/dotai). The agent reads [SKILL.md](SKILL.md); this file is for people.
 

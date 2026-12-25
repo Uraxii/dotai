@@ -1,6 +1,6 @@
 ---
 name: principle-guard-the-context-window
-description: "Apply when context fills up: large outputs, long files, repeated reads, or advice from a hook to compact or hand off. Keep summaries in the main thread, not raw payloads."
+description: "Apply when context is filling up: large outputs, long files, repeated reads, fan-out planning. Route bulk to subagents; keep summaries in the main thread, not raw payloads."
 user-invocable: false
 license: MIT
 metadata:
@@ -10,11 +10,20 @@ metadata:
   source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/principle-guard-the-context-window
 ---
 
-# Guard the context window
+# Guard the Context Window
 
-Context is finite in a session. When it overflows, reasoning gets worse and work stops.
+The context window is finite and non-renewable within a session. Every token should be worth its cost.
 
-- **Isolate large payloads.** Give verbose output, screenshots, and large documents to a subagent. The main context gets the result, not the raw data.
+**Why:** Context overflow degrades reasoning quality, creates compression artifacts, and halts progress.
+
+**Pattern:**
+- **Isolate large payloads.** Route verbose outputs, screenshots, and large documents to subagents. The main context gets summaries, not raw data.
+- **Keep frequently used content inline.** Templates and references used on every invocation belong in the skill file, not in separate files that cost a read each time.
+- **Size phases and cap scope.** Limit files per phase, set turn budgets, account for mechanism costs.
 - **Compact at a stage boundary.** When a hook advises it, finish the stage, write its output to the run directory, then compact.
 - **Hand off before the window is full.** When the handoff notice appears, finish the current step and start the `hand-off` workflow of `principle-pick-a-workflow`.
-- **Do not start these in the last 20 percent of the window:** a large refactor, a feature across several files, or the debugging of a complex interaction. Hand off first.
+
+Avoid last 20% of context window for:
+- Large-scale refactoring
+- Feature implementation spanning multiple files
+- Debugging complex interactions

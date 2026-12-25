@@ -2,7 +2,7 @@
 
 # principle-boundary-discipline
 
-Apply when you add validation, error handling, or framework adapters. Put guards at system boundaries (CLI, config, network, external APIs); trust internal types and keep business logic in pure functions.
+Apply when wiring validation, error handling, or framework adapters. Concentrate guards at system boundaries (CLI, config, network, external APIs); trust internal types and keep business logic in pure functions.
 
 Ships in the [`nikki-stack`](../../README.md) plugin of [Uraxii/dotai](https://github.com/Uraxii/dotai). The agent reads [SKILL.md](SKILL.md); this file is for people.
 

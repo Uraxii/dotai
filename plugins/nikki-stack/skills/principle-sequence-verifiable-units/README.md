@@ -2,7 +2,7 @@
 
 # principle-sequence-verifiable-units
 
-Apply when you split work into tasks, do multi-step work (sweeps, migrations, runs of similar edits), or order commits. Break work into small units that each end in a verifiable state, and check each before the next.
+Apply to multi-step work (sweeps, migrations, runs of similar edits) and to how you stack commits and PRs. Break work into small units that each end in a verifiable state, check each before the next, and order delivery so the sequence proves itself to a reviewer.
 
 Ships in the [`nikki-stack`](../../README.md) plugin of [Uraxii/dotai](https://github.com/Uraxii/dotai). The agent reads [SKILL.md](SKILL.md); this file is for people.
 

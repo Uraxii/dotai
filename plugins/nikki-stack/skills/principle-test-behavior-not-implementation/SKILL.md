@@ -1,6 +1,6 @@
 ---
 name: principle-test-behavior-not-implementation
-description: "Apply when you write, change, review, or keep a test. Call the code the way its users do and assert the result they observe against a literal expected value. If the test would still pass when every imported function returns undefined, rewrite the assertion or delete the test."
+description: "Apply when you write, change, or keep a test. Call the code the way its users do and assert the result they observe against a literal expected value. If the test would still pass when every imported function returns undefined, rewrite the assertion or delete the test."
 user-invocable: false
 license: MIT
 metadata:
@@ -10,28 +10,22 @@ metadata:
   source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/principle-test-behavior-not-implementation
 ---
 
-# Test behavior, not implementation
+# Test Behavior, Not Implementation
 
-A test calls the code the way its users do and asserts the result they observe against a literal expected value.
+A test calls the code the way its users do and asserts the result they observe against a literal expected value. A test that asserts which calls the code made, or restates a constant the code contains, does neither.
 
-**The check:** would the test still pass if every function it imports returned `undefined`? If yes, it cannot fail for a defect. Rewrite the assertion or delete the test. A test that fails this check does not count toward the coverage target.
+The check: before you keep a test, ask whether it would still pass if every function it imports returned `undefined`. If yes, it observes no behavior and cannot fail for a defect. Rewrite the assertion or delete the test.
 
-**Five shapes that fail the check:**
+**Why:** A test that cannot fail for a defect costs CI time and review attention and catches nothing. A constant pin also fails when someone edits the constant or the prompt it restates, so it prevents that edit.
+
+**Five shapes that still pass when every imported function returns `undefined`:**
 
 - **Weak or no assertion.** No `expect`, or only `toBeDefined`, `toBeTruthy`, `not.toThrow`, `toBeInstanceOf`, `toBeGreaterThan(0)`.
-- **Mock or absence only.** Only `toHaveBeenCalled`, `not.toHaveBeenCalled`, `toBeUndefined`, `toEqual([])`, `toHaveLength(0)`.
-- **Self-referential.** The expected value comes from the code under test: `expect(f(a)).toBe(f(a))`.
-- **Constant pin.** The assertion restates a constant, a config default, or a prompt string: `expect(LIMITS.maxTools).toBe(8)`.
-- **Fixture asserts fixture.** The assertion reads data that the test built, and the subject never runs in the body.
+- **Mock or absence only.** Only `toHaveBeenCalled`, `not.toHaveBeenCalled`, `toBeUndefined`, `toEqual([])`, `toHaveLength(0)`, `not.toBe(wrongValue)`.
+- **Self-referential.** The expected value comes from the code under test: `expect(f(a)).toBe(f(a))`, `expect(parsed.url).toBe(buildUrl(...))`.
+- **Constant pin.** The assertion restates a hand-maintained constant, config default, table row, or prompt string: `expect(LIMITS.maxTools).toBe(8)`, `expect(PROMPT).toContain("You are")`.
+- **Fixture asserts fixture.** The assertion reads data the test built or a value computed in `beforeEach`, and the subject never runs inside the body.
 
-**The fix:** call the subject in the test body with one concrete input and assert the literal output or the observable effect: `expect(slugify("Hello, World!")).toBe("hello-world")`.
+**The fix:** call the subject inside the test body with one concrete input and assert the literal output or the observable effect, `expect(slugify("Hello, World!")).toBe("hello-world")`. For an absence, assert the presence on the other input in the same test. For a constant, test the mechanism that reads it with one input instead of restating the value. For a mock, assert the payload it received or the state after the call, not that it was called. When no such assertion exists, delete the test.
 
-- For an absence, assert the presence on the other input in the same test.
-- For a constant, test the mechanism that reads it.
-- For a mock, assert the payload it received or the state after the call. Mock only at a system boundary.
-
-**Keep these:**
-
-- A test of a relation across the rows of a table, and a compile-time type check.
-- An absence-only test, when the contract requires the absence and the test fails if the subject produces it. Example: a denied operation must send no email.
-- A constant pin, when the value is a promise to users. Name that promise.
+**Keep** a test of a relation across a table's rows (a key present in two tables, a parent that exists), and a compile-time check in a `*.test-d.ts` file. Keep an absence-only test when the contract requires the absence and making the subject produce it fails the test: a denied operation must send no email, so temporarily make the denied path send one and watch the test fail. Keep a constant pin when the value is a promise to users, such as a documented default, and name that promise.

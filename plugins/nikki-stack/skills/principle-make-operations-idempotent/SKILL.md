@@ -10,21 +10,21 @@ metadata:
   source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/principle-make-operations-idempotent
 ---
 
-# Make operations idempotent
+# Make Operations Idempotent
 
-Design an operation that changes state so that it reaches the same correct state however many times it runs and wherever it starts.
+Design operations so they converge to the correct state regardless of how many times they run or where they start from. Every state-mutating operation should answer: "What happens if this runs twice? What happens if the previous run crashed halfway?"
+
+**Why:** Commands, lifecycle operations, and processing loops run where crashes, restarts, and retries are normal. If partial state changes the next run's outcome, every restart becomes a debugging session.
+
+**The pattern:**
+- Convergent startup: scan for existing state, clean stale artifacts, adopt live sessions
+- Content-based cleanup: compare by content equivalence, not creation order
+- Self-healing locks: use PID-based stale lock detection
+- Idempotent scheduling: failed work respawns cleanly, fresh input regenerated after each cycle
 
 **The test:**
-
 1. What happens if this runs twice in a row?
-2. What happens if the previous run crashed at each possible point?
-3. Does a new run converge to the same end state?
+2. What happens if the previous run crashed at every possible point?
+3. Does re-execution converge to the same end state?
 
-If an answer is "it depends on what was left behind", add a reconciliation step.
-
-**Patterns:**
-
-- Startup scans for existing state, cleans stale artifacts, and adopts live sessions.
-- Cleanup compares by content, not by creation order.
-- A lock detects a stale owner, for example by its process ID.
-- Failed work starts again cleanly, with fresh input for each cycle.
+If any answer is "it depends on what state was left behind," the operation needs a reconciliation step.

@@ -2,7 +2,7 @@
 
 # principle-attack-the-premise
 
-Apply when two or more fixes that share one premise have failed the same check. Write the premise down and test it before the next fix, instead of writing another fix that assumes it.
+Apply when two or more fixes that share one premise have failed the same gate. Take a census of which actors hold the imbalance before the next fix, then question the premise instead of writing another fix that assumes it.
 
 Ships in the [`nikki-stack`](../../README.md) plugin of [Uraxii/dotai](https://github.com/Uraxii/dotai). The agent reads [SKILL.md](SKILL.md); this file is for people.
 

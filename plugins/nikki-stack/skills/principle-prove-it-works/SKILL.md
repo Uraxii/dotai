@@ -1,6 +1,6 @@
 ---
 name: principle-prove-it-works
-description: "Apply after completing a task, before declaring it done. Verify against the real product (run the feature, read the actual value, inspect the diff), not a proxy, a self-report, or 'it compiles'."
+description: "Apply after completing a task, before declaring done. Verify against the real artifact (run the feature, read the actual value, inspect the diff), not a proxy, self-report, or 'it compiles.'"
 user-invocable: false
 license: MIT
 metadata:
@@ -10,17 +10,25 @@ metadata:
   source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/principle-prove-it-works
 ---
 
-# Prove it works
+# Prove It Works
 
-Verify every result by checking the real thing directly. Do not infer from proxies, self-reports, or "it compiles".
+Verify every task output by checking the real thing directly. Do not infer from proxies, self-reports, or "it compiles."
 
-- Check process liveness directly, not through derived state.
-- Read the actual value, not a cached or derived representation.
-- When verification fails, suspect the observation method before the system.
-- For each fact you relied on, name the record it came from. Confirm that it is the record the project's rules point at.
+**Why:** Unverified work has unknown correctness. Indirect verification (file mtimes, output freshness, agent self-reports, cached screenshots) feels cheaper than direct observation. Acting on a wrong inference costs far more than checking the source.
 
-**A check that did not run is not a pass.** A blocked or failed required check means that the work is not ready. Report it as blocked or failed, with the reason.
+Check the real thing, not a proxy:
+- Check process liveness directly, not indirectly through derived state
+- Read the actual value, not a cached or derived representation
+- When verification fails, suspect the observation method before suspecting the system
 
-**Read why a check is red.** A failing check proves something only when its content is the disagreement you predicted. An exception, an empty collection, and a real mismatch all print red. Quote the difference that the assertion printed, not the assertion.
+Verify the process as well as the outcome. A correct result can rest on a broken process, and a review that checks results passes it: a clause reconstructed from the user's paste instead of the durable record, a constraint honored by chance from a file never read. For each fact you relied on, name the record it came from and confirm that record is the one the project's rules point at.
 
-**Prefer a check that can run again.** A script that repeats the same comparison is stronger proof than one look. Keep the output of the check in the run directory.
+Red is a colour, not a measurement. A failing check proves the instrument only when the failure content is the disagreement you predicted. An exception, an empty collection against a non-empty literal, and a real mismatch all print red, so quote the assertion's diff (`Extra items in the right set`), never the assertion (`assert {...} == {...}`). A convergence probe keys on behavior only the new artifact can produce, never an identity field the old one also emits. A same-SHA restart lets old code report the new commit SHA.
+
+A blocked or failed required check means NOT READY. Never report an unexecuted required check as PASS.
+
+## Script the check when you can
+
+The strongest proof is a deterministic script that re-runs the same comparison, not a one-time eyeball. Write the script, run it, and keep its output as an artifact a reviewer can re-run instead of trusting your word.
+
+Keep the artifact visible for the human.

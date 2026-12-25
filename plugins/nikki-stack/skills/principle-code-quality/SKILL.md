@@ -1,6 +1,6 @@
 ---
 name: principle-code-quality
-description: "Load before writing or changing code in any language, and before reviewing a diff, designing types or interfaces, or refactoring. Covers size limits, types and boundaries, reader load, comments, shared state, code smells, and scope."
+description: "Load before writing or changing code in any language, and before reviewing a diff, designing types or interfaces, refactoring, or debugging. Covers cross-language limits, naming, code smells, type and boundary discipline, domain modelling, reader load, deletion-first sequencing, and scope rules."
 user-invocable: false
 paths: ["**/*.py", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.cs", "**/*.gd", "**/*.go", "**/*.rs", "**/*.java", "**/*.kt", "**/*.swift", "**/*.c", "**/*.h", "**/*.cpp", "**/*.hpp", "**/*.rb", "**/*.php", "**/*.lua", "**/*.sh", "**/*.ps1"]
 metadata:
@@ -9,100 +9,193 @@ metadata:
   homepage: https://github.com/Uraxii/dotai
 ---
 
-# Code quality
+# Code quality (all languages, all vendors)
 
-The standards, configs, and lints of the project win over this file. Read the adjacent code first. Match its naming, formatting, error handling, logging, and test patterns, and use the utilities that are already there.
+Project standards, configs and lints win over this file and over every
+guideline. Skip anything the repo's tooling already enforce. Read adjacent
+code first: match its naming, formatting, error handling, logging, config,
+test patterns, and use the utilities already there.
+
+## Guidelines and hooks
+
+Each checkable rule is one file in `guidelines/`, with its languages,
+severity and detectors. Hooks send a language's global guidelines on first
+touch, and a contextual guideline when its detector or keyword fires. A new
+hit on a `block` guideline denies the edit; fix it, or follow the project's
+own standard if it says otherwise.
 
 ## Hard limits
 
-- Function: 40 lines or less. File: 600 lines or less, with one cohesive responsibility.
-- Test files, generated files, and vendored files can be longer than the file limit.
-- Line: 80 characters or less, or 100 when it reads better.
-- Explicit return types.
-- No bare catch or except. Handle each error for its context.
-- An error message for a user says what to do next. It does not contain secret data or internal detail.
-- No secret in source code. Read each secret from the environment or a secret manager.
-- No magic numbers. A named constant carries its domain and units.
-- Guard clauses instead of deep nesting. More than 3 levels: extract a function.
-- A function computes or mutates, not both.
-- No code for a future need. No new dependency without explicit approval.
-- No second language in a string longer than one line. Give it its own file, so that its linter sees it.
+- Function <=40 LoC. File <=600 LoC, one cohesive responsibility.
+- Test, generated, and vendored files may exceed the ceiling when their size is justified by their role.
+- Line <=80 chars (<=100 when readability win).
+- Explicit return types. Function contracts stated.
+- No bare catch/except. Handle errors explicit, per surrounding context.
+- Provide user-friendly error messages in UI-facing code.
+- NEVER hardcode secrets in source code. ALWAYS use environment variables or a secret manager.
+- No magic numbers. Named constants carry domain + units.
+- Guard clauses over deep nesting. Nesting >3 -> extract function.
+- Compute or mutate, never both in same function.
+- YAGNI. No dependency added without explicit approval.
+- No second language in a string past one line (Python heredoc in shell, SQL
+  in a string, shell in YAML). It escape every linter; give it its own file.
 
 ## Types and boundaries
 
-- Make illegal states unrepresentable: a sum type, not a bag of optional fields.
-- Brand semantic primitives. `UserId` and `OrderId` are not interchangeable.
-- Parse external data at the boundary into a typed model. Inside, trust the types and propagate errors. A nil check deep in a call chain is noise.
-- Do not lie to the type checker with a cast or a not-null assertion.
-- Make matching exhaustive. Derive types from the authoritative schema.
-- Business logic is pure functions with no framework dependencies. Do not expose transport, storage, or framework types.
+Type checker is proof assistant; defining errors out of existence beats adding
+handlers.
 
-Read `principle-type-system-discipline` or `principle-boundary-discipline` when the task is mainly about types or validation.
+- Illegal states unrepresentable: sum type over bag of optionals. Comment
+  needed to say which field combo valid -> type too loose.
+- Types are constructions, not restrictions: build shape that cannot hold bad
+  value. Non-empty list = head + rest. Time range = start + duration.
+- Brand semantic primitives: `UserId` vs `OrderId` not interchangeable.
+  Validate once at creation, trust downstream.
+- External data untyped until parsed (RPC, JSON, IPC, CLI args, config, env, DB
+  rows): parse function per boundary -> typed model.
+- Never lie to type checker. Cast, coercion, assert-not-null = deferred crash;
+  trace each to its boundary, validate there.
+- Exhaustive matching is compiler's job: new variant must break build. Derive
+  types from authoritative schema (protobuf, OpenAPI, GraphQL, migration);
+  hand-rolled parallel type drift.
+- Strengthen type only where partiality appear, then stop. Prefer total
+  functions; extra precision cost reuse, buy no safety.
+- Validate and narrow AT boundary (CLI args, config, external API, network,
+  storage); inside, trust types, propagate errors, no re-validation. Nil-check
+  deep in call chain = noise, delete.
+- Expose domain concepts across boundary, never transport/storage/framework
+  types. Business logic = pure functions, no framework deps; shell thin.
 
-## Structure
+## Model the domain
 
-- Encode the domain in a structure, not in scattered conditionals. See `principle-model-the-domain`.
-- A module owns one body of domain knowledge, not one step of a sequence.
-- Prefer much behavior behind a small interface. Add an interface seam only where two implementations exist.
+- Encode domain in structure, not scattered conditionals: state machine over
+  loose booleans, typed object over loose params, map/registry/discriminated
+  union over branching spread across files, reducer or event model over ad-hoc
+  mutation, queue/cache/index/tree when access pattern ask it.
+- Module own one body of domain knowledge. Execution order is not ownership:
+  load/validate/transform/save modules repeat same rules per step.
+- Tell you skipped it: new feature grow if/else chain by one branch, or second
+  boolean must stay in sync with first.
+- Aim for a deep module: much behaviour behind a small interface. Put the seam
+  (where behaviour can change without editing there) only where two adapters
+  actually exist.
 
 ## Reader load
 
-- Count the layers to trace and the state to remember. Collapse a wrapper with one caller, an adapter with no second implementation, and a pass-through.
+- Guard two axes: layers to trace, state held in reader's head. Collapse layer
+  not earning keep: one-caller wrapper, adapter with no second implementation,
+  pass-through repeating same methods and args. Adjacent layers must change
+  abstraction; broad interface hiding little complexity teach reader nothing.
+- Shrink state scope: pure function > local > field > module state > global.
+  Derive instead of sync. Name invariant once at boundary, not per consumer.
 - Before adding a layer or a piece of state, ask: does this reduce reader load somewhere else by at least as much?
-- Shrink the scope of state: pure function, then local, field, module state, global. Derive a value instead of keeping two in sync.
-- A new reader can answer "where does X come from?" and "what can change X?" in less than 30 seconds.
-- Put a file where a person who never saw this codebase would look for it.
+- Test: new reader answer "where X come from?" and "what can change X?" in
+  under 30 seconds. No -> cut layers or cut state.
+- Structure files for a stranger. Assume the next reader never saw this
+  codebase and cannot ask. She find what her task touches by guessing where it
+  ought to live. Guess miss -> the layout is wrong, not the reader.
 
-## Comments
+**Comments.** Default is delete. A comment survives only on this list:
 
-The default is no comment. Keep a comment only for one of these:
-
-- A license or legal header.
-- The contract of a public API.
-- A link to the issue or RFC of a constraint that code cannot express.
-- Behavior that an external dependency, platform, or protocol forces. Read the named symbol before you judge it, never the claim of the comment.
-- A suppression that is only about style.
+- License or legal header.
+- Doc comment defining a public API contract.
+- Issue or RFC link for a constraint code cannot express.
+- Behaviour forced by an external dependency, platform, vendor, or protocol
+  we cannot reshape, verified on a live path today (read the named
+  symbol before judging, never from the comment's own claim).
+- Style-only suppression (`prettier-ignore`, a pedantic lint rule).
 - A `shortcut:` comment that names a limit.
 
-If our own code surprises the reader, rename, extract, or restructure it until the comment is not necessary. Turn a "do not remove" comment into a type, a runtime check, a test, or a lint. Do not suppress a correctness or safety lint. Correct the code.
+Everything else goes: narration, banners, commented-out code, restated code,
+change history, workaround apologies. Surprise in OUR code is not a keep:
+rename, extract, type, or restructure the symbol until the prose is
+unneeded, then delete it. Constraint comment ("do not remove", "ask X first",
+"too risky", "fine for now") is an unenforced rule: encode as type, runtime
+check, test, or lint, then delete. Correctness or safety suppression
+(`eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `noqa`) dies and the
+guilty symbol gets fixed, never silenced. Long justification is a confession,
+not a keep; never shorten it into a tidier alibi. Unsure which clause
+applies -> delete.
 
 ## Subtract first
 
-- Remove before you construct. Leave the design simpler than you found it.
-- Design for observed usage. Add no speculative validator, parser, or guard.
-- New internal API: list the callers, migrate them, and delete the old API in the same change. Keep no compatibility layer for internal callers. Move the tests to the new contract. This applies only when no external users depend on backward compatibility.
+- Remove before construct, cut before polish. Leave design simpler behind same
+  or smaller surface than found.
+- Design for observed usage. No speculative validator, parser, guard beyond
+  spec; out-of-spec feature drag guards behind it.
+- New internal API: inventory callers, migrate, delete old API same wave. No
+  compatibility layer for internal callers, temporary adapter time-boxed. Move
+  tests to new contract, delete tests pinning old impl detail. When this
+  applies: No external users depend on backward compatibility.
 
-## Shared state
+## Shared state and repeatability
 
-- Concurrent writers: remove the sharing first. Each actor owns its file, key, or branch, and a reader merges them. "We need a lock" is a design smell to check, not the default answer.
-- If the sharing is a real invariant, serialize it in the structure: a lockfile, a sequential phase, a single writer, or an atomic compare-and-swap. A convention is not concurrency control.
-- An operation that changes state must converge when it runs again. See `principle-make-operations-idempotent`.
-- A value that is copied from an ephemeral source needs one source of truth that is applied again on every run. Better, derive it. Drift must fail loudly.
+- Concurrent writers: eliminate sharing first, each actor own its file, key,
+  branch, dir, merged at read boundary. Sharing truly invariant -> serialize
+  structurally (lockfile, sequential phase, single-writer owner, atomic
+  compare-and-swap). Convention is not concurrency control. Treat "we need a
+  lock" as a design smell to check, not as the default answer.
+- State-mutating op must converge: same end state run twice, or after crash at
+  any point. Scan state, clean stale artifact, adopt live session, PID-based
+  stale lock. "Depends what was left behind" -> add reconciliation step.
+- Unowned value: load-bearing value seeded from an ephemeral source (self-
+  populated default, first-boot snapshot, mirrored copy, hand-enumerated
+  file list) that nothing re-asserts. Declare one source of truth and
+  re-assert it every run, or derive instead of copy: sweep the directory,
+  do not maintain the list. The defect is the silent drift, not the stale
+  string; drift must fail loudly.
 
-## Code smells
+**Debugging.** Loop lives in `workflow-fix-defect`. Two rules it does not
+carry: fix pattern not instance (grep the shape, fix all of them), and "broke
+after restart" -> suspect stale persistent state first, code not change between
+runs, state do.
 
-Each one is a hint, not a violation.
+## Sequencing work
 
-- **Duplicated code:** the same logic in two places. Extract it and call it from both.
-- **Feature envy:** a method uses the data of a different object more than its own. Move it to that data.
-- **Shotgun surgery:** one logical change forces scattered edits. Gather what changes together.
-- **Message chain:** a long `a.b().c().d()`. Hide the walk behind one method.
-- **Refused bequest:** a subclass ignores most of what it inherits. Use composition.
-- **Query in a loop:** one query for each item. Use one batched query. A list query with no limit needs a limit.
+- Smallest units each ending in checkable state, verified before next, never
+  batched then verified once. Rebase onto clean trunk first.
+- Order commits so sequence prove itself: failing test then fix, subtraction
+  then reshape, scaffold then feature. Each unit land on its own.
+- Non-trivial repeated work -> `principle-build-the-lever`, not hand edits.
 
-## Names
+## Smell baseline (Fowler, _Refactoring_ ch.3)
 
-`principle-naming` has the general rules. In code, also:
+Labelled heuristic, never hard violation. Rest of catalogue covered above:
 
-- Use a plain domain word (projectile, hitbox, cooldown), not invented jargon.
-- Constants and fields carry domain and units: `REVIVE_TIME_SEC`, not `TIME_EPSILON`.
-- Rename everywhere in the same change.
+- **Duplicated Code**: same logic shape in two places -> extract, call both.
+- **Feature Envy**: method reach another object's data more than own -> move
+  method onto data it envy.
+- **Shotgun Surgery**: one logical change force scattered edits -> gather what
+  changes together.
+- **Message Chains**: long `a.b().c().d()` -> hide walk behind one method.
+- **Refused Bequest**: subclass ignore most of inheritance -> composition.
+- **N+1 queries** — Fetching related data in a loop instead of a join/batch
+- **Unbounded queries** — Queries without LIMIT/pagination on user-facing endpoints
 
-## Scope
+## Code naming (engineering artifacts, all languages)
 
-- Change only what the task names. Architecture, patterns, and interfaces stay, unless the task says otherwise.
-- You may simplify the code that the task touches. Say what changed and why.
-- If the root cause is out of scope, make the smallest correction in scope and report the rest as open.
-- If the task is ambiguous or implies an architecture change, stop and report BLOCKED with the ambiguity.
+Name must reveal purpose to reader with no other context.
 
-Debugging: see `principle-fix-root-causes`. Order of work: see `principle-sequence-verifiable-units`.
+File, directory, and document names live in `principle-naming`. Load it
+alongside this skill.
+
+- Name the thing and its effect, not the mechanism or metaphor. `projectile`
+  not `controller entity`. `change_owner` not `grant_control`.
+- No scheduling word as identity: Deferred, Pending, Delayed, Async, Lazy say
+  WHEN code run, never what thing IS.
+- No structure filler as identity: Manager, Controller, Handler, Helper, Util,
+  Service, Data, Info, Object, Item. (Service only under an established
+  subsystem convention, and the prefix must still carry meaning.)
+- Plain domain word (projectile, hitbox, cooldown) over invented jargon.
+- Constants and fields carry domain + units: `REVIVE_TIME_SEC` not
+  `TIME_EPSILON`. `cooldown_remaining` not `timer`.
+- Applies everywhere a human read: code, tests, diagrams, spec text, commit
+  messages, tickets. Rename everywhere in the same change.
+
+## Scope discipline
+
+Change only what the task names. Architecture, patterns, interfaces stay put
+unless the task say otherwise. Simplification removing LoC welcome, but flag
+WHAT changed and WHY. Root cause out of scope -> land smallest in-scope fix,
+report rest open. Task ambiguous or implying architecture change -> stop,
+report BLOCKED naming the ambiguity.

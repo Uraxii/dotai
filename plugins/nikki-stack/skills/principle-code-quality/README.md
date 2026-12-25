@@ -2,7 +2,7 @@
 
 # principle-code-quality
 
-Load before writing or changing code in any language, and before reviewing a diff, designing types or interfaces, or refactoring. Covers size limits, types and boundaries, reader load, comments, shared state, code smells, and scope.
+Load before writing or changing code in any language, and before reviewing a diff, designing types or interfaces, refactoring, or debugging. Covers cross-language limits, naming, code smells, type and boundary discipline, domain modelling, reader load, deletion-first sequencing, and scope rules.
 
 Ships in the [`nikki-stack`](../../README.md) plugin of [Uraxii/dotai](https://github.com/Uraxii/dotai). The agent reads [SKILL.md](SKILL.md); this file is for people.
 

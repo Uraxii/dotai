@@ -2,7 +2,7 @@
 
 # principle-redesign-from-first-principles
 
-Apply at the Design stage, when a new requirement goes into an existing design. Redesign as if the requirement had been there from the start, instead of bolting it on.
+Apply when integrating a new requirement into an existing design. Redesign as if the requirement had been a foundational assumption from day one, instead of bolting it on.
 
 Ships in the [`nikki-stack`](../../README.md) plugin of [Uraxii/dotai](https://github.com/Uraxii/dotai). The agent reads [SKILL.md](SKILL.md); this file is for people.
 

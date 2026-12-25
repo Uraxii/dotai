@@ -1,6 +1,6 @@
 ---
 name: principle-sequence-verifiable-units
-description: "Apply when you split work into tasks, do multi-step work (sweeps, migrations, runs of similar edits), or order commits. Break work into small units that each end in a verifiable state, and check each before the next."
+description: "Apply to multi-step work (sweeps, migrations, runs of similar edits) and to how you stack commits and PRs. Break work into small units that each end in a verifiable state, check each before the next, and order delivery so the sequence proves itself to a reviewer."
 user-invocable: false
 license: MIT
 metadata:
@@ -12,14 +12,12 @@ metadata:
 
 # Sequence work into verifiable units
 
-Order work as small units, each ending in a state you can check. Do not advance until the current one is green.
+Order work as a sequence of small units, each ending in a state you can check, and don't advance until the current one is green.
 
-**Why:** A break is cheap to find at the unit that caused it. After a batch it is buried, and more work already stands on it.
+**Why:** A break caught at the unit that caused it is cheap to localize. A break caught after a batch is buried, and you have already built further on a broken base. Sequencing those same units into a delivery a reviewer can replay turns "trust me" into "watch it go red, then green."
 
-**Execution.** Each unit is a bracket: known-good state, one change, run the check. Start from a clean base branch, so that every check measures against the real baseline. When a script does the edits, still run the check for each unit.
+**Execution.** In a sweep, migration, or any run of similar edits, verify each change before starting the next. Each unit is a before/after bracket: known-good state, one change, run the check, then proceed. Rebase onto clean trunk first so every check measures against the real baseline. When a lever does the edits, the per-unit check is nearly free. Run it anyway.
 
-**Tasks.** Each task gets its text, its check, a way back, and the tasks that block it. A feature task is a thin complete path, not one layer.
+**Delivery.** Stack commits and PRs in the order that proves the work. The canonical shape is the failing test first, then the fix on top. Other story orders are a subtraction before the reshape, a baseline capture before the treatment, the scaffold before the feature. Each commit lands on its own and the sequence reads as an argument. No commit occurs before the user confirms at Gate 2.
 
-**Delivery.** Order commits so that the sequence proves the work: the failing test and then the fix, the subtraction and then the reshape, the baseline and then the treatment, the scaffold and then the feature. Each commit stands on its own. No commit occurs before the user confirms at Gate 2.
-
-`principle-prove-it-works` keeps each check real.
+The sequencing complement to the **prove-it-works** principle skill, which keeps each check real, and the **build-the-lever** principle skill, which makes the per-unit check cheap.
