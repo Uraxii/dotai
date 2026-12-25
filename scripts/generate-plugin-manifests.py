@@ -87,6 +87,14 @@ AGENT_PATHS = {
     "devin": "agents/{}.md",
     "codex": "agents/codex/{}.toml",
 }
+# Fills `{skills_directory}` in a role file. Only Claude Code is known to
+# replace a variable in the text of an agent file.
+AGENT_SKILLS_DIRECTORY = {
+    "claude": "`${CLAUDE_PLUGIN_ROOT}/skills`",
+    "copilot": "the path that your brief gives",
+    "devin": "the path that your brief gives",
+    "codex": "the path that your brief gives",
+}
 
 
 def pstack_entry() -> dict[str, object]:
@@ -640,7 +648,7 @@ def agent_file(harness: str, role_text: str, role_path: Path) -> str:
     """Render one role file as the agent file of one harness."""
     _, frontmatter, body = role_text.split("---\n", 2)
     role = dict(line.split(": ", 1) for line in frontmatter.splitlines())
-    body = body.strip()
+    body = body.strip().replace("{skills_directory}", AGENT_SKILLS_DIRECTORY[harness])
     note = f"# Generated from {role_path} by scripts/generate-plugin-manifests.py."
     model = AGENT_MODELS[harness][role["tier"]]
     if harness == "codex":

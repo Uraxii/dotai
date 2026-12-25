@@ -108,18 +108,8 @@ A security trigger does not raise the tier. It adds the `security-reviewer` to R
 - Size each brief to the change, and give the size: "about 4 lines in 2 files". For a small change, ask Diagnose for one reproduction and the evidence for one cause. Ask Verify for one check for each criterion, or for each thing that the task must achieve, and one run of the tests. Ask for more only when a result leaves a doubt, and name the doubt.
 - When the plan adds a stage from a different workflow, the brief has what the playbook of that workflow says about the stage.
 - A decided point stays decided. Tell the later agents, so that they do not raise it again without a new concrete case.
-- Name the principles that the agent must read, with the path of each file: `../<principle>/SKILL.md` from the directory of this skill.
-
-| Agent | Principles |
-|---|---|
-| `explorer` | none |
-| `critic` | `principle-pushback-criteria`, `principle-finding-needs-a-case`, `principle-smallest-complete-change` |
-| `architect` | `principle-foundational-thinking`, `principle-model-the-domain`, `principle-redesign-from-first-principles`, `principle-naming` |
-| `builder` | `principle-smallest-complete-change`, `principle-code-quality`, `principle-test-first`, `principle-test-behavior-not-implementation`, `principle-prove-it-works`, `principle-naming`. For a defect, also `principle-fix-root-causes`. |
-| `reviewer` | `principle-finding-needs-a-case`, `principle-code-quality`, `principle-test-behavior-not-implementation` |
-| `security-reviewer` | `principle-finding-needs-a-case` |
-
-Add a different principle when the task needs it, such as `principle-explain-the-number` for a measurement. Name only those that the stage uses.
+- The agent file names the skills that the agent reads. Name one more skill in the brief only when the task needs one that the agent file cannot know, such as `principle-explain-the-number` for a measurement. Give its path: `../<skill>/SKILL.md` from the directory of this skill.
+- In Devin, Copilot, and Codex, also give the skills directory in each brief: the full path of `..` from the directory of this skill.
 
 ### Stage lines
 
