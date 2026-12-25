@@ -1,10 +1,11 @@
 {
   "name": "nikki-stack",
   "version": "0.1.0",
-  "description": "One unified development harness. This version has the guard hooks, not the workflows or agents.",
+  "description": "One unified development harness. This version has the guard hooks, the stage agents, and the principle skills. The workflow playbooks do not exist yet.",
   "author": {
     "name": "Uraxii",
     "url": "https://github.com/Uraxii"
   },
+  "agents": "./agents/copilot/",
   "hooks": "./hooks/copilot-hooks.json"
 }

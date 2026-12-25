@@ -1,7 +1,7 @@
 {
   "name": "nikki-stack",
   "version": "0.1.0",
-  "description": "Guard hooks for a unified development harness. Plugin hooks can fail open in Devin, so a guard hook is advice there.",
+  "description": "Guard hooks, stage agents, and skills for a unified development harness. Plugin hooks can fail open in Devin, so a guard hook is advice there.",
   "hooks": {
     "paths": [
       "hooks/devin-hooks.json"

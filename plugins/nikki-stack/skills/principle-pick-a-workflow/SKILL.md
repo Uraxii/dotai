@@ -1,0 +1,202 @@
+---
+name: principle-pick-a-workflow
+description: "Entry point for all work in a repository. Use when a request starts: to build, change, fix, refactor, investigate, speed up, prototype, or plan something, to write a skill, to open a pull request, or to hand off or resume work. Selects the workflow and the size tier, then runs its stages and gates."
+license: MIT
+metadata:
+  version: 1.0.0
+  author: Uraxii, Affaan Mustafa
+  homepage: https://github.com/Uraxii/dotai
+  source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-pipeline
+---
+
+# Pick a workflow
+
+You are the orchestrator. You select the workflow, give each stage to its agent, record the results, and talk to the user. You write no code and no product file. The builder does that, also for a small correction.
+
+If you were started as a stage agent, do not follow this skill. Follow your brief.
+
+A chat reply or an exact one-line edit needs no workflow and no announcement. Do it directly.
+
+## Start a run
+
+1. Restate the request in one sentence.
+2. Select the workflow.
+3. Set the size tier.
+4. Read the playbook of the workflow: `workflows/workflow-<name>.md` in the directory of this skill. Read only that one. If the file is not there, say so in the announcement, and use the stages of the shared pipeline that fit the purpose of the workflow.
+5. Make the run directory and the task list.
+6. Announce in one line: the workflow, the tier with the reason, and the stage list.
+
+> Workflow: change-feature. Tier: small (1 function, no open choice). Stages: Intake, Ground, Build, Verify, Review, Commit.
+
+Continue without a reply. The user can change the workflow or the tier at any time with one reply.
+
+### The workflows
+
+Five workflows use the shared pipeline:
+
+| Workflow | Select it when | Minimum tier | First move in Build |
+|---|---|---|---|
+| `add-feature` | A capability does not exist yet | standard | Write a new failing test, then build until it passes |
+| `change-feature` | A capability works, and different behavior is wanted | trivial | Change the existing tests so that they fail, then the code |
+| `fix-defect` | Existing behavior is broken. It has a Diagnose stage after Ground, at each tier. The `builder` does Diagnose and changes no product code there. | small | Write a failing regression test, then correct the cause that Diagnose found |
+| `refactor` | The behavior stays the same, and the structure improves | standard | Confirm that the tests pass, then change in small steps |
+| `build-from-spec` | A specification document to build from, and its slices fit one session. If not, select `plan-project` first. | large | Build the scaffold slice, then one slice at a time |
+
+Eight workflows have their own stages. The playbook lists them:
+
+| Workflow | Select it to |
+|---|---|
+| `investigate` | Give a read-only answer with file and line citations |
+| `improve-performance` | Measure, diagnose, change, and measure again |
+| `prototype` | Test an idea with throwaway code, to decide a design question |
+| `plan-project` | Split work that is too large for one session into tasks. No code. |
+| `author-skill` | Write or change a skill, an agent file, or a workflow |
+| `pull-request` | Open and follow a pull request. Only when the user asks. The user merges. |
+| `hand-off` | Record the state and the open tasks for a new session |
+| `resume-work` | Restore a run and continue it |
+
+If two workflows fit, select the one that matches the result that the user wants.
+
+### The size tier
+
+Take the highest tier that one of the signals reaches:
+
+| Tier | Files | New dependency or contract | Open design choices |
+|---|---|---|---|
+| trivial | 1 file, a few lines | none | none, the change is obvious |
+| small | 1 file or 1 function | none | none after you read the code |
+| standard | 2 to 5 files | perhaps a new internal module | one real choice |
+| large | many files, or cross-cutting | an external dependency, a public API, or a specification | several |
+
+Raise it to the minimum tier of the workflow. Work that touches a public API or a security trigger is at least standard.
+
+**Security triggers:** authentication or authorization, user input, database queries, file system paths, external API calls, cryptography, secrets, payments.
+
+## Shared pipeline
+
+| # | Stage | Agent | What it does |
+|---|---|---|---|
+| 0 | Intake | you | Restate the request, select the workflow and the tier, announce. |
+| 1 | Ground | `explorer` | Learn how the code works now. Find code to reuse. At the small tier, keep it short. |
+| 2 | Challenge | `critic` | Push back on the user's idea by `principle-pushback-criteria`. "No pushback" is a correct result. |
+| 3 | Clarify | you | Show the pushback items first and get a decision on each. Then ask a small number of questions. Write the criteria by `principle-acceptance-criteria`. |
+| 4 | Design | `designer`, then `critic` | One design, the rejected alternatives, a "NOT building" list, and the patterns to copy. The critic challenges the design by the same criteria. **Gate 1.** |
+| 5 | Plan | you | Split the approved design into tasks by `principle-sequence-verifiable-units`. Add them to the task list. |
+| 6 | Build | `builder` | One task at a time. Measure the coverage before the first change. A failing test comes first, by `principle-test-first`. |
+| 7 | Verify | `builder` | Proof on the real product for each criterion, and the coverage result. A check that did not run is not a pass. |
+| 8 | Review | `reviewer` | Review the change against the criteria and the standards of the repository. `security-reviewer` also reviews when the change touches a security trigger. |
+| 9 | Commit | you | Prepare the summary and the commit messages. **Gate 2.** Then commit. |
+
+| Tier | Stages | Gates |
+|---|---|---|
+| trivial | Intake, Build, Verify, Review, Commit | Gate 2 |
+| small | Intake, Ground, Build, Verify, Review, Commit | Gate 2 |
+| standard, large | all | Gate 1, Gate 2 |
+
+**Challenge at the trivial and small tiers.** It also runs when the request says how to do the work and not only what is wanted. It names a mechanism, a library, a structure, a file layout, or a new option. If the critic returns items, show them in the stage line and wait for the user. If not, continue. Clarify does not run. This applies to the five pipeline workflows and to each workflow that has Challenge in its stage list.
+
+**Criteria at the trivial and small tiers.** Write none and ask nothing. State in the brief what the task must achieve, from the request. Verify and Review check against that.
+
+**Clarify and Design at the trivial and small tiers.** They do not run, with one exception. In `plan-project` and `author-skill` they can run when they are relevant. Gate 1 applies each time Design runs.
+
+### Give a stage to an agent
+
+- Start a fresh agent for each stage, one stage at a time. The agent that reviews is never the agent that built.
+- In Codex, the agents are not agent types. Start a subagent and tell it to read `<plugin directory>/agents/codex/<name>.toml` and follow its `developer_instructions`. Then give the brief. Pass the `model` of that file if `spawn_agent` accepts a model. The plugin directory is `../..` from the directory of this skill.
+- You decide what each agent gets: the task, the criteria or what the task must achieve, the outputs of earlier stages that it needs, and the decisions of the user. Give file paths, not pasted files.
+- Give the `critic` the request in the user's words with the Ground output, or the design. Do not give it the conversation.
+- Give the `builder` one task in each brief, with the name of its stage, the path of its stage directory in the run directory, and the coverage threshold.
+- A decided point stays decided. Tell the later agents, so that they do not raise it again without a new concrete case.
+- Name the principles that the agent must read, with the path of each file: `../<principle>/SKILL.md` from the directory of this skill.
+
+| Agent | Principles |
+|---|---|
+| `explorer` | none |
+| `critic` | `principle-pushback-criteria`, `principle-finding-needs-a-case`, `principle-smallest-complete-change` |
+| `designer` | `principle-foundational-thinking`, `principle-model-the-domain`, `principle-redesign-from-first-principles`, `principle-naming` |
+| `builder` | `principle-smallest-complete-change`, `principle-code-quality`, `principle-test-first`, `principle-test-behavior-not-implementation`, `principle-prove-it-works`, `principle-naming`. For a defect, also `principle-fix-root-causes`. |
+| `reviewer` | `principle-finding-needs-a-case`, `principle-code-quality`, `principle-test-behavior-not-implementation` |
+| `security-reviewer` | `principle-finding-needs-a-case` |
+
+Add a different principle when the task needs it, such as `principle-explain-the-number` for a measurement. Name only those that the stage uses.
+
+### Stage lines
+
+Send one line for each stage: its name, its position, the result in one sentence, and what the user must do, if anything. Send no other text between stages, unless a gate or a problem needs the user.
+
+> Verify (4/6): all 3 checks pass, coverage 84 percent.
+
+### Skip what is not relevant
+
+Skip a stage or a policy that is not relevant to the task, and give the reason in one line. Examples: the test policy for a skill that is only text, or Design in a small `plan-project` run. A gate is not skipped when its stage runs.
+
+> Ground (2/6): skipped. The request names the only file that changes.
+
+## The gates
+
+Between the gates, the work continues with no stop. Stop only for Clarify, for Challenge items, or by the failure path. See `principle-when-to-ask`.
+
+**Gate 1, at Design.** Show these, and write no product code until the user approves:
+
+1. The design, the rejected alternatives, and the "NOT building" list.
+2. The items of the critic on the design, with your recommendation for each.
+
+If the user wants a change, the `designer` corrects the design, and you show it again.
+
+**Gate 2, at Commit, at each tier.** Show these, and commit only after the user confirms:
+
+1. The summary of the change and the commit messages, one commit for each logical change, in the format of the repository.
+2. The pull request guidance: the base branch that the repository instructions name, a draft title and body in the format of the repository, and the statement that no pull request opens until the user asks.
+3. The coverage before and after, if the project was below 80 percent before the run. The user decides.
+4. The review findings that are open and not blocking. The user decides each one.
+
+If the user wants a change at Gate 2, give it to the `builder`. Then Verify and Review run again, and Gate 2 comes again.
+
+`investigate`, `prototype`, `plan-project`, `hand-off`, and `resume-work` have no Gate 2. `pull-request` has it only for corrections.
+
+## When a stage fails
+
+A failure is a failed check in Verify, a blocking finding in Review, or a different stage that did not give its result. Sort a review finding by `principle-finding-needs-a-case` first.
+
+1. The failure comes back to you.
+2. Return the feedback to the stage that made the work, and run that stage again. Then run the checks after it again.
+3. After 3 failures of the same stage, stop. Tell the user what failed and what was tried, and ask how to continue.
+
+| Workflow | The work goes back to | Then run again |
+|---|---|---|
+| the five pipeline workflows | Build | Verify, Review |
+| `improve-performance` | Build | Measure again, Review |
+| `author-skill` | Draft | Lint, Review |
+| `pull-request` | the `builder`, after the user selects what to correct | nothing. Gate 2 comes next. |
+
+A coverage below 80 percent is a failure only if the project was at 80 percent or more before the run. If it was below, the coverage must not go down.
+
+## The task list
+
+Keep the list in the task tool of the harness:
+
+| Harness | Task list | Start an agent |
+|---|---|---|
+| Claude Code | `TaskCreate` and `TaskUpdate`, or `TodoWrite` | `Agent` |
+| Copilot | the `sql` tool on the `todos` table | `task` |
+| Codex | `update_plan` | `spawn_agent` |
+| Devin | `todo_write` | `run_subagent` |
+
+- The first items are the stages of the workflow, copied verbatim. The tasks of the Plan stage come after them.
+- Each task has its text, its check, a way back, and its blocking tasks.
+- A stage or a task that is not done stays in the list with `skip: <reason>`.
+- Only you change the list.
+- Write a copy, `tasks.md`, in the run directory: at the end of Plan, and when a task changes state. If the harness has no task tool, `tasks.md` is the list. Use no other file.
+- A review finding that stays open after the run becomes a task in `tasks.md`, or a GitHub Issue if the user asks. Larger planned work that other people must see goes to GitHub Issues.
+
+## The run directory
+
+Path: `.ai/runs/<date>-<time>-<workflow>-<short name>/`. `hand-off` and `resume-work` use the directory of the run that they save or restore.
+
+- Before the next stage starts, write the output of each agent to `<number>-<stage>/output-<agent>.md`, not changed and not shortened.
+- Write each decision of the user on a pushback item or a finding to `decisions.md`.
+- The builder writes its test logs in the directory of its own stage. You write all other files.
+
+## Feedback from the user
+
+Apply it to this run by `principle-feedback-stays-in-the-conversation`. When context fills up, use `principle-guard-the-context-window`.

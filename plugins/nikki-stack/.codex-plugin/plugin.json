@@ -1,7 +1,7 @@
 {
   "name": "nikki-stack",
   "version": "0.1.0",
-  "description": "One unified development harness. This version has the guard hooks, not the workflows or agents.",
+  "description": "One unified development harness. This version has the guard hooks, the stage agents, and the principle skills. The workflow playbooks do not exist yet.",
   "author": {
     "name": "Uraxii",
     "url": "https://github.com/Uraxii"
@@ -10,18 +10,21 @@
   "repository": "https://github.com/Uraxii/dotai",
   "keywords": [
     "codex",
+    "skills",
     "harness",
     "hooks",
     "workflow"
   ],
+  "skills": "./skills/",
   "hooks": "./hooks/codex-hooks.json",
   "interface": {
     "displayName": "nikki-stack",
-    "shortDescription": "Guard hooks for a unified development harness.",
-    "longDescription": "The base of a unified development harness for Claude Code, Codex, Copilot CLI, and Devin. This version has eight hooks. They stop destructive commands, skipped Git hooks, and weaker lint settings, give guidance before a Markdown write, apply your own hookify rule files, and warn about loops, wide changes, and a large context. It has no workflows or agents yet. To turn a hook off, put its ID in NIKKI_STACK_DISABLED_HOOKS. Hooks need Node on PATH. Plugin hooks can fail open in Devin, so a guard hook is advice there, not a guarantee.",
+    "shortDescription": "Guard hooks, stage agents, and skills for one development harness.",
+    "longDescription": "The base of a unified development harness for Claude Code, Codex, Copilot CLI, and Devin. This version has a hook runner and eight guard hooks. They stop destructive commands, skipped Git hooks, and weaker lint settings, give guidance before a Markdown write, apply your own hookify rule files, and warn about loops, wide changes, and a large context. It has six agents: explorer, designer, critic, builder, reviewer, and security-reviewer. It has the entry skill principle-pick-a-workflow and 23 principle skills. The 13 workflow playbooks do not exist yet. To turn a hook off, put its ID in NIKKI_STACK_DISABLED_HOOKS. Hooks need Node on PATH. Plugin hooks can fail open in Devin, so a guard hook is advice there, not a guarantee.",
     "developerName": "Uraxii",
     "category": "Developer Tools",
     "capabilities": [
+      "Skills",
       "Hooks"
     ],
     "defaultPrompt": [

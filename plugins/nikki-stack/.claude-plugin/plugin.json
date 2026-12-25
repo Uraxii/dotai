@@ -1,10 +1,18 @@
 {
   "name": "nikki-stack",
   "version": "0.1.0",
-  "description": "One unified development harness. This version has the guard hooks, not the workflows or agents.",
+  "description": "One unified development harness. This version has the guard hooks, the stage agents, and the principle skills. The workflow playbooks do not exist yet.",
   "author": {
     "name": "Uraxii",
     "url": "https://github.com/Uraxii"
   },
-  "hooks": "./hooks/claude-hooks.json"
+  "hooks": "./hooks/claude-hooks.json",
+  "agents": [
+    "./agents/claude/builder.md",
+    "./agents/claude/critic.md",
+    "./agents/claude/designer.md",
+    "./agents/claude/explorer.md",
+    "./agents/claude/reviewer.md",
+    "./agents/claude/security-reviewer.md"
+  ]
 }
