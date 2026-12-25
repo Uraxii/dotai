@@ -6,12 +6,13 @@ This plugin contains work that is ported from MIT-licensed sources.
 | --- | --- | --- | --- |
 | `hooks/shell-commands.mjs`, `hooks/context-size.mjs`, and in `hooks/logic/`: `any-user-rules.mjs`, `bash-destructive-command.mjs`, `bash-skip-git-hooks.mjs`, `edit-compact-suggestion.mjs`, `edit-config-protection.mjs`, `tool-loop-and-scope.mjs` | [affaan-m/everything-claude-code @ 88e768f](https://github.com/affaan-m/everything-claude-code/tree/88e768f/scripts/hooks) | (c) 2026 Affaan Mustafa | [MIT](LICENSE-ecc) |
 | In `agent-roles/`, and in the files made from them in `agents/`: `explorer.md`, `designer.md`, `builder.md`, `reviewer.md`, `security-reviewer.md` | [affaan-m/everything-claude-code @ 88e768f](https://github.com/affaan-m/everything-claude-code/tree/88e768f/agents) | (c) 2026 Affaan Mustafa | [MIT](LICENSE-ecc) |
+| `skills/explore-code`, `skills/design-a-change`, `skills/review-a-change`, `skills/review-security` | [affaan-m/everything-claude-code @ 88e768f](https://github.com/affaan-m/everything-claude-code/tree/88e768f/agents) | (c) 2026 Affaan Mustafa | [MIT](LICENSE-ecc) |
 | `skills/principle-pick-a-workflow`, `skills/principle-acceptance-criteria`, `skills/principle-test-first`, `skills/workflow-add-feature`, `skills/workflow-build-from-spec`, `skills/workflow-change-feature`, `skills/workflow-fix-defect`, `skills/workflow-refactor`, and single rules in `skills/principle-prove-it-works`, `skills/principle-guard-the-context-window`, and `skills/principle-code-quality` | [affaan-m/everything-claude-code @ 88e768f](https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills) | (c) 2026 Affaan Mustafa | [MIT](LICENSE-ecc) |
-| The skills in `skills/` whose frontmatter `metadata.source` names pstack, `skills/principle-when-to-ask`, `skills/principle-smallest-complete-change`, and parts of `skills/principle-code-quality` | [michael-denyer/pstack-claude @ 1bfdab4](https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills) | (c) 2026 Lauren Tan, (c) 2026 Michael Denyer | [MIT](LICENSE-pstack) |
+| The skills in `skills/` whose frontmatter `metadata.source` names pstack, `skills/principle-when-to-ask`, `skills/principle-smallest-complete-change`, parts of `skills/principle-code-quality`, and two sections of `skills/review-a-change` | [michael-denyer/pstack-claude @ 1bfdab4](https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills) | (c) 2026 Lauren Tan, (c) 2026 Michael Denyer | [MIT](LICENSE-pstack) |
 | `hooks/logic/edit-code-quality.mjs`, `hooks/code-quality/`, and `skills/principle-code-quality/guidelines/` | the `principle-code-quality` skill in [Uraxii/dotai `plugins/pstack` @ 4e60012](https://github.com/Uraxii/dotai/tree/4e60012/plugins/pstack/skills/principle-code-quality), a fork of [michael-denyer/pstack-claude @ 1bfdab4](https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack) | (c) 2026 Lauren Tan, (c) 2026 Michael Denyer | [MIT](LICENSE-pstack) |
 | `skills/principle-smallest-complete-change`, `skills/principle-finding-needs-a-case`, `skills/principle-pushback-criteria` | [DietrichGebert/ponytail 5.4.0](https://github.com/DietrichGebert/ponytail) | (c) 2026 DietrichGebert | [MIT](LICENSE-ponytail) |
 
-The files are written again and are much smaller than the source, with these exceptions and those of the next section. In `hooks/code-quality/`, `eslint-loaded.cjs` and `python/` are copies with small changes. The files in `skills/principle-code-quality/guidelines/` are copies with no change.
+The files are written again and are much smaller than the source, with these exceptions and those of the next two sections. In `hooks/code-quality/`, `eslint-loaded.cjs` and `python/` are copies with small changes. The files in `skills/principle-code-quality/guidelines/` are copies with no change.
 
 ## Text from pstack
 
@@ -23,5 +24,19 @@ The body of these 16 skills is the text of the skill with the same name in [`plu
 - `principle-guard-the-context-window`: two lines on the compact and handoff notices are added, and the rule on the last 20% of the context window from ECC `rules/common/performance.md`.
 - `principle-prove-it-works`: the rule on a required check that did not run is added from ECC `skills/verification-loop/SKILL.md`.
 - `principle-sequence-verifiable-units`: one sentence on Gate 2 is added.
+
+## Text from the ECC agents
+
+Four skills are the text of ECC agent files. Each frontmatter, "Prompt Defense Baseline", output format, and sentence on the role of the agent is cut. The headings `Tests` and `Silent Failures` are new. The other changes are:
+
+- `explore-code`, from `agents/code-explorer.md`: the "Analysis Process". The last line, on a path for each fact, is added.
+- `design-a-change`, from `agents/code-architect.md`: the "Process". Cut: "Build Sequence", because it puts the tests after the code.
+- `review-a-change`:
+  - From `agents/code-reviewer.md`: "Review Process", "Confidence-Based Filtering", "Common False Positives", and "Review Checklist". Cut sections: "React/Next.js Patterns", "Node.js/Backend Patterns", "Best Practices (LOW)", "Approval Criteria", "Project-Specific Guidelines", and "AI-Generated Code Review Addendum". Cut lines: the size and nesting limits, because `principle-code-quality` has stricter ones; React re-renders; the pointer to the output format; and the paragraph on manufactured findings.
+  - From `agents/pr-test-analyzer.md`: the "Analysis Process". Cut section: "Coverage Gaps".
+  - From `agents/silent-failure-hunter.md`: the "Hunt Targets".
+  - From pstack `skills/interrogate/references/lead-judgment.md`: "Nitpick Gravity" and "Hypothetical vs. Actual". They replace the paragraph on manufactured findings.
+  - "Do not nit-pick" is new text.
+- `review-security`, from `agents/security-reviewer.md`: "OWASP Top 10 (2025) Check", "Code Pattern Review", "Key Principles", and "Common False Positives". Cut sections: "Core Responsibilities", "Analysis Commands", "Initial Scan", "Emergency Response", "When to Run", "Success Metrics", and "Reference" with the "Remember" line.
 
 The file extensions in `hooks/code-quality/languages.json` come from [`languages.yml` of GitHub Linguist @ 17441c4](https://github.com/github-linguist/linguist/blob/17441c4584414d7f72ceec15c17126247fd25daf/lib/linguist/languages.yml).
