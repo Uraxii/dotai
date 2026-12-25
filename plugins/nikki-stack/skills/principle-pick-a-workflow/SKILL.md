@@ -22,7 +22,7 @@ A chat reply or an exact one-line edit needs no workflow and no announcement. Do
 1. Restate the request in one sentence.
 2. Select the workflow.
 3. Set the size tier.
-4. Read the playbook of the workflow: `workflows/workflow-<name>.md` in the directory of this skill. Read only that one. If the file is not there, say so in the announcement, and use the stages of the shared pipeline that fit the purpose of the workflow.
+4. Read the playbook of the workflow: `../workflow-<name>/SKILL.md` from the directory of this skill. Read only that one.
 5. Make the run directory and the task list. See "The run directory".
 6. Announce in one line: the workflow, the tier with the reason, and the stage list.
 
@@ -104,7 +104,7 @@ Raise it to the minimum tier of the workflow. Work that touches a public API or 
 - Start a fresh agent for each stage, one stage at a time. The agent that reviews is never the agent that built.
 - In Codex, the agents are not agent types. Start a subagent and tell it to read `<plugin directory>/agents/codex/<name>.toml` and follow its `developer_instructions`. Then give the brief. Pass the `model` of that file if `spawn_agent` accepts a model. The plugin directory is `../..` from the directory of this skill.
 - You decide what each agent gets: the task, the criteria or what the task must achieve, the outputs of earlier stages that it needs, and the decisions of the user. Give file paths, not pasted files.
-- Give the `critic` the request in the user's words with the Ground output, or the design. Do not give it the conversation.
+- Give the `critic` the request in the user's words with the Ground output, or the design, and what the playbook adds. Do not give it the conversation.
 - Give the `builder` one task in each brief, with the name of its stage, the path of its stage directory in the run directory, and the coverage threshold.
 - A decided point stays decided. Tell the later agents, so that they do not raise it again without a new concrete case.
 - Name the principles that the agent must read, with the path of each file: `../<principle>/SKILL.md` from the directory of this skill.
@@ -128,13 +128,17 @@ Send one line for each stage: its name, its position, the result in one sentence
 
 ### Skip what is not relevant
 
-Skip a stage or a policy that is not relevant to the task, and give the reason in one line. Examples: the test policy for a skill that is only text, or Design in a small `plan-project` run. A gate is not skipped when its stage runs.
+Skip a stage or a policy that is not relevant to the task, and give the reason in one line. Examples: the test policy for a skill that is only text, or Design in a small `plan-project` run. A gate is not skipped when its stage runs. The regression test in `fix-defect` is never skipped.
 
 > Ground (2/6): skipped. The request names the only file that changes.
 
 ## The gates
 
-Between the gates, the work continues with no stop. Stop only for Clarify, for Challenge items, or by the failure path. See `principle-when-to-ask`.
+Between the gates, the work continues with no stop. Stop only for Clarify, for Challenge items, or by the failure path. See `principle-when-to-ask`. Three workflows have one more stop:
+
+- `prototype`, at Show the result: the user decides to discard or keep.
+- `plan-project`, at Split: the user approves the split.
+- `pull-request`, at Follow checks and comments: the user selects what to correct.
 
 **Gate 1, at Design.** Show these, and write no product code until the user approves:
 
@@ -169,6 +173,8 @@ A failure is a failed check in Verify, a blocking finding in Review, or a differ
 | `author-skill` | Draft | Lint, Review |
 | `pull-request` | the `builder`, after the user selects what to correct | nothing. Gate 2 comes next. |
 
+In `fix-defect`, if Build reports that the code has no correct place for the regression test, that is not a failure. The tier goes up to standard, and the run goes back to Challenge. See "The regression test" in the playbook.
+
 A coverage below 80 percent is a failure only if the project was at 80 percent or more before the run. If it was below, the coverage must not go down.
 
 ## The task list
@@ -182,7 +188,7 @@ Keep the list in the task tool of the harness:
 | Codex | `update_plan` | `spawn_agent` |
 | Devin | `todo_write` | `run_subagent` |
 
-- The first items are the stages of the workflow, copied verbatim. The tasks of the Plan stage come after them.
+- The first items are the stages of the workflow, copied verbatim. The tasks of the Plan stage come after them. In `hand-off` and `resume-work`, the stages go only to the task tool, not to `tasks.md` or `run.json`. Those files hold the work that the workflow saves or restores.
 - Each task has its text, its check, a way back, and its blocking tasks.
 - A stage or a task that is not done stays in the list with `skip: <reason>`.
 - Only you change the list.
@@ -209,7 +215,7 @@ The builder writes in the directory of its own stage, and in `prototype/` in a `
 
 - `request.md`: the request in the user's words.
 - `run.json`: the state of the run. Take the session id from the text that you got at session start, or write `null`.
-- `tasks.md`: the stages of the workflow.
+- `tasks.md`: the stages of the workflow, but not those of `hand-off` or `resume-work`.
 - `.ai/runs/active`: the name of the run directory and nothing else. The hooks find the run with this file.
 
 ```json
@@ -237,7 +243,12 @@ The state of a stage is `pending`, `running`, `done`, `failed`, or `skipped`.
 - Update `run.json`, and add the stage line with the time to `stages.log`. Then start the next stage.
 - When the user decides on a pushback item or a finding, add the item and the decision to `decisions.md`.
 
-**At the end of the run,** delete `.ai/runs/active`.
+**In two workflows,** you also write one more file in the run directory:
+
+- `uncommitted.patch`, in `hand-off`: the changes that are not committed.
+- `pull-request-body.txt`, in `pull-request`: the text of the pull request.
+
+**At the end of the run,** delete `.ai/runs/active`. `hand-off` keeps it, because the run is not complete. `resume-work` writes it again after the restore.
 
 ### Save and restore a run
 

@@ -477,8 +477,8 @@ PLUGINS: list[dict[str, object]] = [
         },
         "description": (
             "One unified development harness. This version has the guard "
-            "hooks, the stage agents, and the principle skills. The workflow "
-            "playbooks do not exist yet."
+            "hooks, the stage agents, the principle skills, the 13 workflows, "
+            "and a skill linter. The code-quality hook does not exist yet."
         ),
         "short": "Guard hooks, stage agents, and skills for one development harness.",
         "long": (
@@ -492,8 +492,10 @@ PLUGINS: list[dict[str, object]] = [
             "session start. It has six agents: explorer, "
             "designer, critic, builder, reviewer, and security-reviewer. It has "
             "the entry skill principle-pick-a-workflow and 23 principle skills. "
-            "The 13 workflow playbooks do not exist yet. To turn a hook off, "
-            "put its ID in NIKKI_STACK_DISABLED_HOOKS. Hooks need Node on PATH. "
+            "It has 13 workflows, each with its own playbook, and a skill "
+            "linter. The code-quality hook edit:code-quality does not exist "
+            "yet. To turn a hook off, put its ID in "
+            "NIKKI_STACK_DISABLED_HOOKS. Hooks need Node on PATH. "
             "Plugin hooks can fail open in Devin, so a guard hook is advice "
             "there, not a guarantee."
         ),

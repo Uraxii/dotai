@@ -94,7 +94,7 @@
     {
       "name": "nikki-stack",
       "source": "./plugins/nikki-stack",
-      "description": "One unified development harness. This version has the guard hooks, the stage agents, and the principle skills. The workflow playbooks do not exist yet."
+      "description": "One unified development harness. This version has the guard hooks, the stage agents, the principle skills, the 13 workflows, and a skill linter. The code-quality hook does not exist yet."
     },
     {
       "name": "shunt",
