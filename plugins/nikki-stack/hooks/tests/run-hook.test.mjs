@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { outcome, PLUGIN_ROOT, runHook, runLogic, startLogic, TEST_PROFILE } from './hook-process.mjs';
+import { outcome, PASS, PLUGIN_ROOT, runHook, runLogic, startLogic, TEST_PROFILE } from './hook-process.mjs';
 
 const shellCallInputs = {
   claude: (command) => ({
@@ -56,18 +56,19 @@ const denyOutputs = {
 };
 
 const DENIED_COMMAND = 'echo nikki-stack-test-deny-marker';
+const HARD_RESET_REASON = 'Blocked: \\"git reset --hard\\" can delete work permanently or rewrite history. Use a command that keeps the data. If this command is necessary, ask the user to run it.';
 
 function wiredHooks(harness) {
   const wiring = JSON.parse(readFileSync(`${PLUGIN_ROOT}/hooks/${harness}-hooks.json`, 'utf8'));
   return harness === 'devin' ? wiring : wiring.hooks;
 }
 
-function wiredCommands(harness) {
-  if (harness === 'copilot') return wiredHooks(harness).preToolUse.map((hook) => hook.bash);
-  return wiredHooks(harness).PreToolUse.flatMap((group) => group.hooks.map((hook) => hook.command));
+function wiredCommands(harness, hookId) {
+  return Object.values(wiredHooks(harness)).flat()
+    .flatMap((group) => group.hooks ?? [group])
+    .map((hook) => hook.command ?? hook.bash)
+    .filter((command) => command.includes(` ${hookId}`));
 }
-
-const PASS = { stdout: '', stderr: '', exitCode: 0 };
 
 for (const harness of ['claude', 'codex', 'copilot', 'devin']) {
   const denied = { stdout: denyOutputs[harness], stderr: '', exitCode: 0 };
@@ -97,14 +98,14 @@ for (const harness of ['claude', 'codex', 'copilot', 'devin']) {
     }
   });
 
-  test(`${harness}: the wired command denies`, { skip: process.platform === 'win32' && 'needs a POSIX shell' }, () => {
+  test(`${harness}: the wired command of bash:destructive-command denies`, { skip: process.platform === 'win32' && 'needs a POSIX shell' }, () => {
     const rootVariable = harness === 'claude' ? 'CLAUDE_PLUGIN_ROOT' : 'PLUGIN_ROOT';
-    const outcomes = wiredCommands(harness).map((command) => outcome(spawnSync('sh', ['-c', command], {
-      input: JSON.stringify(deniedInput),
+    const outcomes = wiredCommands(harness, 'bash:destructive-command').map((command) => outcome(spawnSync('sh', ['-c', command], {
+      input: JSON.stringify(shellCallInputs[harness]('git reset --hard')),
       encoding: 'utf8',
-      env: { PATH: process.env.PATH, [rootVariable]: PLUGIN_ROOT, ...TEST_PROFILE },
+      env: { PATH: process.env.PATH, [rootVariable]: PLUGIN_ROOT },
     })));
-    assert.deepEqual(outcomes, [denied]);
+    assert.deepEqual(outcomes, [{ ...denied, stdout: denyOutputs[harness].replace(REASON, HARD_RESET_REASON) }]);
   });
 }
 
@@ -114,7 +115,7 @@ test('copilot: reads toolArgs that are a JSON string', () => {
 });
 
 test('copilot: a computer with no Node does not deny the tool call', { skip: process.platform === 'win32' }, () => {
-  const [command] = wiredCommands('copilot');
+  const [command] = wiredCommands('copilot', 'bash:destructive-command');
   assert.equal(spawnSync('/bin/sh', ['-c', command], { env: { PATH: '/nonexistent' } }).status, 0);
 });
 
@@ -132,21 +133,36 @@ test('a deny after the tool ran is an error, not an output', () => {
   });
 });
 
-test('each wiring file selects the shell tools of its harness', () => {
-  const matchers = ['claude', 'codex', 'copilot', 'devin'].map((harness) => Object.entries(wiredHooks(harness))
-    .map(([event, groups]) => [event, groups.map((group) => group.matcher)]));
-  assert.deepEqual(matchers, [
-    [['PreToolUse', ['Bash|PowerShell']]],
-    [['PreToolUse', ['^Bash$']]],
-    [['preToolUse', ['bash|powershell']]],
-    [['PreToolUse', ['^(exec|shell_command)$']]],
-  ]);
-});
+const SHELL_HOOKS = ['bash:destructive-command', 'bash:skip-git-hooks', 'any:user-rules'];
+const EDIT_HOOKS = ['edit:config-protection', 'edit:markdown-guidance', 'edit:compact-suggestion', 'any:user-rules'];
+const AFTER_TOOL = [['post-tool', '', 'tool:loop-and-scope'], ['post-tool', '', 'prompt:handoff-flag']];
+const transcriptEvents = [AFTER_TOOL[0], ['prompt', '', 'any:user-rules'], ['prompt', '', 'prompt:handoff-flag']];
+const countEvents = [...AFTER_TOOL, ['prompt', '', 'any:user-rules']];
+const wiredHookTable = {
+  claude: ['Bash|PowerShell', 'Write|Edit|MultiEdit|NotebookEdit', transcriptEvents],
+  codex: ['^Bash$', '^apply_patch$', transcriptEvents],
+  copilot: ['bash|powershell', 'create|edit|str_replace_editor|apply_patch', countEvents],
+  devin: ['^(exec|shell_command)$', '^(write|edit|notebook_edit|apply_patch)$', countEvents],
+};
+for (const [harness, [shellTools, editTools, otherEvents]] of Object.entries(wiredHookTable)) {
+  test(`${harness}: each hook is wired to its event and its tools`, () => {
+    const wired = Object.values(wiredHooks(harness)).flat().flatMap((group) => (group.hooks ?? [group]).map((hook) => {
+      const [, event, hookId] = / (\S+) (\w+:[\w-]+)/.exec(hook.command ?? hook.bash);
+      return [event, group.matcher ?? '', hookId];
+    }));
+    assert.deepEqual(wired, [
+      ...SHELL_HOOKS.map((hookId) => ['pre-tool', shellTools, hookId]),
+      ...EDIT_HOOKS.map((hookId) => ['pre-tool', editTools, hookId]),
+      ...otherEvents,
+    ]);
+  });
+}
 
-test('copilot: a failed runner does not deny the tool call on Windows', () => {
-  assert.deepEqual(wiredHooks('copilot').preToolUse.map((hook) => hook.powershell), [
-    '& node "$env:PLUGIN_ROOT\\hooks\\run-hook.mjs" copilot pre-tool test:deny-marker; exit 0',
-  ]);
+test('copilot: the Windows command starts the same hook, and a failed runner does not deny the tool call', () => {
+  for (const { bash, powershell } of Object.values(wiredHooks('copilot')).flat()) {
+    const [, hookArguments] = /run-hook\.mjs" (.+) \|\| exit 0$/.exec(bash);
+    assert.equal(powershell, `& node "$env:PLUGIN_ROOT\\hooks\\run-hook.mjs" ${hookArguments}; exit 0`);
+  }
 });
 
 const NO_RESULT_TEXT = 'its result has no text in "deny" or "context"';

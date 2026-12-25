@@ -100,7 +100,7 @@ for (const [harness, input, tool, stderr = ''] of toolCases) {
   const args = input.tool_input ?? input.toolArgs;
   test(`${harness}: ${name} (${args.command?.split('\n')[0] ?? Object.keys(args)}) becomes the normal event`, posixPaths, () => {
     assert.deepEqual(normalEventOf(harness, input), {
-      event: { harness, type: 'pre-tool', sessionId: 's1', cwd: '/work', tool: { ...tool, name } },
+      event: { harness, type: 'pre-tool', sessionId: 's1', cwd: '/work', prompt: null, transcriptPath: null, tool: { ...tool, name }, toolInput: args },
       stderr,
       exitCode: 0,
     });
@@ -127,12 +127,15 @@ for (const [harness, input, field] of missingFields) {
 }
 
 test('a prompt event has no tool', posixPaths, () => {
-  assert.deepEqual(normalEventOf('claude', { session_id: 's1', cwd: '/work', prompt: 'hi' }, { event: 'prompt' }).event, {
+  assert.deepEqual(normalEventOf('claude', { session_id: 's1', transcript_path: '/t.jsonl', cwd: '/work', prompt: 'hi' }, { event: 'prompt' }).event, {
     harness: 'claude',
     type: 'prompt',
     sessionId: 's1',
     cwd: '/work',
+    prompt: 'hi',
+    transcriptPath: '/t.jsonl',
     tool: null,
+    toolInput: null,
   });
 });
 

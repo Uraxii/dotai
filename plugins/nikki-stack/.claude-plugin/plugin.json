@@ -1,7 +1,7 @@
 {
   "name": "nikki-stack",
   "version": "0.1.0",
-  "description": "One unified development harness. This version has only the hook runner, not the workflows, agents, or guard hooks.",
+  "description": "One unified development harness. This version has the guard hooks, not the workflows or agents.",
   "author": {
     "name": "Uraxii",
     "url": "https://github.com/Uraxii"

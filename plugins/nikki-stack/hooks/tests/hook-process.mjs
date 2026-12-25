@@ -61,3 +61,23 @@ export async function startLogic(runFunction, harness, input, { closedOutputs = 
     rmSync(root, { recursive: true, force: true });
   }
 }
+
+/** A temporary directory that the test removes at its end. */
+export function temporaryDirectory(t) {
+  const directory = mkdtempSync(join(tmpdir(), 'nikki-stack-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  return directory;
+}
+
+export const claudeCall = (toolName, toolInput) => ({ session_id: 's1', cwd: '/work', tool_name: toolName, tool_input: toolInput });
+export const claudeDeny = (reason) => `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } })}\n`;
+export const claudeContext = (eventName, text) => `${JSON.stringify({ hookSpecificOutput: { hookEventName: eventName, additionalContext: text } })}\n`;
+
+/** Gives a function that starts one real hook. Its state is in `directory`, so a new directory is a new session. */
+export const hookRunner = (hookId, directory, event = 'pre-tool') => (input, harness = 'claude') => runHook(harness, input, {
+  hookId,
+  event,
+  env: { TMPDIR: directory, TEMP: directory, TMP: directory },
+});
+
+export const PASS = { stdout: '', stderr: '', exitCode: 0 };

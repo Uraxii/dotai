@@ -77,7 +77,7 @@ function readTool(tools, name, args, cwd) {
   return { ...tool, name };
 }
 
-function normalEvent({ harness, type, sessionId, cwd: inputCwd, tools, toolName, toolArgs }) {
+function normalEvent({ harness, type, sessionId, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs }) {
   if (!Object.hasOwn(NATIVE_EVENT_NAMES, type)) throw new Error(`unknown event ${type}`);
   const cwd = resolve(inputCwd ?? '');
   const hasTool = type === 'pre-tool' || type === 'post-tool';
@@ -86,7 +86,10 @@ function normalEvent({ harness, type, sessionId, cwd: inputCwd, tools, toolName,
     type,
     sessionId: sessionId ?? null,
     cwd,
+    prompt: prompt ?? null,
+    transcriptPath: transcriptPath ?? null,
     tool: hasTool ? readTool(tools, requiredString(toolName, 'tool name'), toolArgs ?? {}, cwd) : null,
+    toolInput: toolArgs ?? null,
   };
 }
 
@@ -95,6 +98,8 @@ const snakeCaseEventReader = (harness, tools, cwdOf) => (type, input) => normalE
   type,
   sessionId: input.session_id,
   cwd: cwdOf(input),
+  prompt: input.prompt,
+  transcriptPath: input.transcript_path,
   tools,
   toolName: input.tool_name,
   toolArgs: input.tool_input,
@@ -138,6 +143,7 @@ export const adapters = {
       type,
       sessionId: input.sessionId,
       cwd: input.cwd,
+      prompt: input.prompt,
       tools: copilotTools,
       toolName: input.toolName,
       toolArgs: copilotToolArgs(input),

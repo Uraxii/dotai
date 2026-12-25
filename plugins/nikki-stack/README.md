@@ -2,7 +2,7 @@
 
 # nikki-stack
 
-The base of a unified development harness for Claude Code, Codex, Copilot CLI, and Devin. This version has the hook runner and one test hook that is off by default. It has no workflows, agents, or guard hooks yet, so it does not change how an agent works. Hooks need Node on PATH. Plugin hooks can fail open in Devin, so a guard hook is advice there, not a guarantee.
+The base of a unified development harness for Claude Code, Codex, Copilot CLI, and Devin. This version has eight hooks. They stop destructive commands, skipped Git hooks, and weaker lint settings, give guidance before a Markdown write, apply your own hookify rule files, and warn about loops, wide changes, and a large context. It has no workflows or agents yet. To turn a hook off, put its ID in NIKKI_STACK_DISABLED_HOOKS. Hooks need Node on PATH. Plugin hooks can fail open in Devin, so a guard hook is advice there, not a guarantee.
 
 ## Hooks
 

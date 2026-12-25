@@ -31,7 +31,7 @@ agent files. The other twenty-one each cover one tool or one job. Only
 | `gaming` | Install ANR FG frame generation into PC games through OptiScaler, with GPU spoofing and per-game recipes. |
 | `nexus-mods` | Manage Nexus Mods with Vortex on Windows. |
 | `steer` | Harness hooks that steer agent behaviour, independent of any skill. |
-| `nikki-stack` | One unified development harness. This version has only the hook runner, not the workflows, agents, or guard hooks. |
+| `nikki-stack` | One unified development harness. This version has the guard hooks, not the workflows or agents. |
 | `shunt` | Delegate large reads to subagents to save main-agent context. |
 | `personal-instructions` | Inject a hand-edited instructions.md at session start and, where the harness has a subagent-start hook, subagent start. |
 | `mise` | Set up and change mise in a repository: tools, environment values, tasks, the lockfile, test runs, and CI. |

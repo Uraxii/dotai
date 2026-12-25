@@ -94,7 +94,7 @@
     {
       "name": "nikki-stack",
       "source": "./plugins/nikki-stack",
-      "description": "One unified development harness. This version has only the hook runner, not the workflows, agents, or guard hooks."
+      "description": "One unified development harness. This version has the guard hooks, not the workflows or agents."
     },
     {
       "name": "shunt",

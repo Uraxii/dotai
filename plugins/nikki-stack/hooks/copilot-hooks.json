@@ -5,8 +5,72 @@
       {
         "type": "command",
         "matcher": "bash|powershell",
-        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool test:deny-marker || exit 0",
-        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool test:deny-marker; exit 0",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool bash:destructive-command || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool bash:destructive-command; exit 0",
+        "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "matcher": "bash|powershell",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool bash:skip-git-hooks || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool bash:skip-git-hooks; exit 0",
+        "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "matcher": "bash|powershell",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool any:user-rules || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool any:user-rules; exit 0",
+        "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "matcher": "create|edit|str_replace_editor|apply_patch",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool edit:config-protection || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool edit:config-protection; exit 0",
+        "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "matcher": "create|edit|str_replace_editor|apply_patch",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool edit:markdown-guidance || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool edit:markdown-guidance; exit 0",
+        "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "matcher": "create|edit|str_replace_editor|apply_patch",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool edit:compact-suggestion || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool edit:compact-suggestion; exit 0",
+        "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "matcher": "create|edit|str_replace_editor|apply_patch",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool any:user-rules || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool any:user-rules; exit 0",
+        "timeoutSec": 10
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot post-tool tool:loop-and-scope || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot post-tool tool:loop-and-scope; exit 0",
+        "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot post-tool prompt:handoff-flag || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot post-tool prompt:handoff-flag; exit 0",
+        "timeoutSec": 10
+      }
+    ],
+    "userPromptSubmitted": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot prompt any:user-rules || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot prompt any:user-rules; exit 0",
         "timeoutSec": 10
       }
     ]
