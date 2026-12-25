@@ -17,12 +17,12 @@ const notice = (message) => process.stderr.write(`nikki-stack: hook ${hookId} ${
 const reportFailure = (error) => notice(format('failed: %s', error?.message ?? error));
 
 function checkResult(result) {
-  const field = Object.hasOwn(result, 'deny') ? 'deny' : 'context';
+  const field = ['deny', 'confirm'].find((name) => Object.hasOwn(result, name)) ?? 'context';
   if (typeof result[field] !== 'string' || !result[field].trim()) {
-    throw new Error('its result has no text in "deny" or "context"');
+    throw new Error('its result has no text in "deny", "confirm", or "context"');
   }
-  if (field === 'deny' && eventType !== 'pre-tool') {
-    throw new Error(`a ${eventType} hook cannot deny`);
+  if (field !== 'context' && eventType !== 'pre-tool') {
+    throw new Error(`a ${eventType} hook cannot ${field}`);
   }
 }
 

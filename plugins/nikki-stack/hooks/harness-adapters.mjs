@@ -133,16 +133,21 @@ const claudeContext = (type, text) => ({
   hookSpecificOutput: { hookEventName: NATIVE_EVENT_NAMES[type], additionalContext: text },
 });
 
-function formatClaudeResult(type, result) {
-  if (!result.deny) return claudeContext(type, result.context);
-  return {
-    hookSpecificOutput: {
-      hookEventName: NATIVE_EVENT_NAMES[type],
-      permissionDecision: 'deny',
-      permissionDecisionReason: result.deny,
-    },
-  };
+function permission({ deny, confirm }) {
+  if (deny) return { permissionDecision: 'deny', permissionDecisionReason: deny };
+  return confirm ? { permissionDecision: 'ask', permissionDecisionReason: confirm } : null;
 }
+
+function formatClaudeResult(type, result) {
+  const decision = permission(result);
+  if (!decision) return claudeContext(type, result.context);
+  return { hookSpecificOutput: { hookEventName: NATIVE_EVENT_NAMES[type], ...decision } };
+}
+
+// Codex runs the tool after an "ask", and Devin documents no form to ask the user.
+const confirmAsDeny = (result) => (result.confirm
+  ? { deny: `Blocked: ${result.confirm} Use a command that keeps the data. If this command is necessary, ask the user to run it.` }
+  : result);
 
 export const adapters = {
   claude: {
@@ -151,7 +156,7 @@ export const adapters = {
   },
   codex: {
     readEvent: snakeCaseEventReader('codex', codexTools, (input) => input.cwd),
-    formatResult: formatClaudeResult,
+    formatResult: (type, result) => formatClaudeResult(type, confirmAsDeny(result)),
   },
   copilot: {
     readEvent: (type, input) => normalEvent({
@@ -166,14 +171,13 @@ export const adapters = {
       toolArgs: copilotToolArgs(input),
     }),
     // Copilot ignores the Claude Code form with no message, and the tool runs.
-    formatResult: (type, result) => (result.deny
-      ? { permissionDecision: 'deny', permissionDecisionReason: result.deny }
-      : { additionalContext: result.context }),
+    formatResult: (type, result) => permission(result) ?? { additionalContext: result.context },
   },
   devin: {
     readEvent: (type, input) => readDevinEvent(devinEventType(type, input), input),
-    formatResult: (type, result) => (result.deny
-      ? { decision: 'block', reason: result.deny }
-      : claudeContext(type, result.context)),
+    formatResult: (type, result) => {
+      const { deny, context } = confirmAsDeny(result);
+      return deny ? { decision: 'block', reason: deny } : claudeContext(type, context);
+    },
   },
 };

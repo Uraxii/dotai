@@ -484,8 +484,9 @@ PLUGINS: list[dict[str, object]] = [
         "long": (
             "The base of a unified development harness for Claude Code, "
             "Codex, Copilot CLI, and Devin. This version has a hook runner and "
-            "eight guard hooks. They stop destructive commands, skipped Git "
-            "hooks, and weaker lint settings, give guidance before a Markdown "
+            "eight guard hooks. They ask you to confirm a destructive command, "
+            "or block it where the harness cannot ask. They stop skipped Git "
+            "hooks and weaker lint settings, give guidance before a Markdown "
             "write, apply your own hookify rule files, and warn about loops, "
             "wide changes, and a large context. Two more hooks record the tool "
             "calls of a workflow run in .ai/runs/ and show an open run at "

@@ -56,7 +56,14 @@ const denyOutputs = {
 };
 
 const DENIED_COMMAND = 'echo nikki-stack-test-deny-marker';
-const HARD_RESET_REASON = 'Blocked: \\"git reset --hard\\" can delete work permanently or rewrite history. Use a command that keeps the data. If this command is necessary, ask the user to run it.';
+const HARD_RESET = '\\"git reset --hard\\" can discard changes that are not committed and remove commits from the branch.';
+const HARD_RESET_DENY = `Blocked: ${HARD_RESET} Use a command that keeps the data. If this command is necessary, ask the user to run it.`;
+const hardResetOutputs = {
+  claude: `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"${HARD_RESET}"}}\n`,
+  codex: `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"${HARD_RESET_DENY}"}}\n`,
+  copilot: `{"permissionDecision":"ask","permissionDecisionReason":"${HARD_RESET}"}\n`,
+  devin: `{"decision":"block","reason":"${HARD_RESET_DENY}"}\n`,
+};
 
 function wiredHooks(harness) {
   const wiring = JSON.parse(readFileSync(`${PLUGIN_ROOT}/hooks/${harness}-hooks.json`, 'utf8'));
@@ -98,14 +105,14 @@ for (const harness of ['claude', 'codex', 'copilot', 'devin']) {
     }
   });
 
-  test(`${harness}: the wired command of bash:destructive-command denies`, { skip: process.platform === 'win32' && 'needs a POSIX shell' }, () => {
+  test(`${harness}: the wired command of bash:destructive-command asks the user, or denies where a hook cannot ask`, { skip: process.platform === 'win32' && 'needs a POSIX shell' }, () => {
     const rootVariable = harness === 'claude' ? 'CLAUDE_PLUGIN_ROOT' : 'PLUGIN_ROOT';
     const outcomes = wiredCommands(harness, 'bash:destructive-command').map((command) => outcome(spawnSync('sh', ['-c', command], {
       input: JSON.stringify(shellCallInputs[harness]('git reset --hard')),
       encoding: 'utf8',
       env: { PATH: process.env.PATH, [rootVariable]: PLUGIN_ROOT },
     })));
-    assert.deepEqual(outcomes, [{ ...denied, stdout: denyOutputs[harness].replace(REASON, HARD_RESET_REASON) }]);
+    assert.deepEqual(outcomes, [{ ...PASS, stdout: hardResetOutputs[harness] }]);
   });
 }
 
@@ -129,6 +136,14 @@ test('a deny after the tool ran is an error, not an output', () => {
   assert.deepEqual(runHook('claude', shellCallInputs.claude(DENIED_COMMAND), { event: 'post-tool' }), {
     stdout: '',
     stderr: 'nikki-stack: hook test:deny-marker failed: a post-tool hook cannot deny\n',
+    exitCode: 0,
+  });
+});
+
+test('a confirm request after the tool ran is an error, not an output', () => {
+  assert.deepEqual(runLogic("() => ({ confirm: 'R' })", 'claude', shellCallInputs.claude('ls'), { event: 'post-tool' }), {
+    stdout: '',
+    stderr: 'nikki-stack: hook test:logic failed: a post-tool hook cannot confirm\n',
     exitCode: 0,
   });
 });
@@ -173,13 +188,14 @@ test('copilot: the Windows command starts the same hook, and a failed runner doe
   }
 });
 
-const NO_RESULT_TEXT = 'its result has no text in "deny" or "context"';
+const NO_RESULT_TEXT = 'its result has no text in "deny", "confirm", or "context"';
 const failedLogic = [
   ["() => ({ deny: '' })", NO_RESULT_TEXT],
   ["() => ({ deny: ' ' })", NO_RESULT_TEXT],
   ['() => ({ deny: undefined })', NO_RESULT_TEXT],
   ["() => ({ deny: undefined, context: 'T' })", NO_RESULT_TEXT],
   ['() => ({ deny: true })', NO_RESULT_TEXT],
+  ["() => ({ confirm: '' })", NO_RESULT_TEXT],
   ["() => ({ denied: 'R' })", NO_RESULT_TEXT],
   ["() => ({ context: '' })", NO_RESULT_TEXT],
   ['() => false', NO_RESULT_TEXT],

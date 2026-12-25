@@ -79,6 +79,7 @@ export function startRun(project, name) {
 
 export const claudeCall = (toolName, toolInput) => ({ session_id: 's1', cwd: '/work', tool_name: toolName, tool_input: toolInput });
 export const claudeDeny = (reason) => `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } })}\n`;
+export const claudeConfirm = (reason) => claudeDeny(reason).replace('"deny"', '"ask"');
 export const claudeContext = (eventName, text) => `${JSON.stringify({ hookSpecificOutput: { hookEventName: eventName, additionalContext: text } })}\n`;
 
 /** Gives a function that starts one real hook. Its state is in `directory`, so a new directory is a new session. */
