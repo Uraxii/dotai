@@ -15,6 +15,7 @@ The user decides what is built. You decide the routine steps.
 
 **Stop and ask:**
 
+- Before a run, to confirm its plan.
 - At Clarify, for each open decision that changes the result: a product choice, a preference, a business rule. The code shows how the system works now, not what the business needs.
 - At Gate 1, for approval of the design.
 - At Gate 2, before a commit.

@@ -40,12 +40,12 @@ What is different:
 
 ## Diagnose
 
-The `builder` does this stage at each tier. It changes no product code. Put these steps in its brief:
+The `builder` does this stage at each tier. It changes no product code. Put these steps in its brief, with the size of the change that you expect:
 
 1. Reproduce the defect in the way that the user saw it. Get one command, or a short list of steps, that fails with the symptom of the user. Run it before you look for a cause.
 2. Make the reproduction as small as possible.
 3. If the reproduction does not already show the cause, write 3 to 5 possible causes. For each one, say what you will see if it is the cause. Test one at a time and rule it out with evidence.
-4. Stop when one cause is left, and the running code confirms it.
+4. Stop when one cause is left, and the running code confirms it. For a small defect, the reproduction and the lines that cause it are enough.
 
 The stage is done when the output says "cause found", with the evidence. "Cause not found" is a failure of Diagnose. Run it again with the causes that are already ruled out. Build does not start from a guess.
 
@@ -56,8 +56,8 @@ The test is mandatory. You cannot skip it as not relevant. It must go through th
 If the code has no correct place for the test, the `builder` reports that. The work to make the place becomes part of the correction:
 
 1. Raise the tier to standard in `run.json`, and tell the user in the stage line.
-2. Add the stages that the small tier did not have to `run.json` and the task list.
-3. Continue at Challenge, and go through Gate 1 to Commit. If the report came from Build, go back to Challenge. This is not a failure of Build.
+2. In `run.json`, add Challenge, Clarify, Design, and Plan after the running stage, each with the state `pending`. If the report came from Build, also add Build after Plan. Add the new stages to the task list.
+3. Close the running stage with `next`. It opens Challenge. Go through Gate 1 to Commit. This is not a failure of Build, so do not use `--redo`.
 
 Ground and Diagnose do not run again. Their outputs stay valid. If the tier is already standard or large when Diagnose reports this, the design includes the work.
 

@@ -1,6 +1,7 @@
 ---
 name: principle-pick-a-workflow
-description: "Entry point for all work in a repository. Use when a request starts: to build, change, fix, refactor, investigate, speed up, prototype, or plan something, to write a skill, to open a pull request, or to hand off or resume work. Selects the workflow and the size tier, then runs its stages and gates."
+description: "Selection of the workflow and the size tier, and the rules for its stages, gates, and run record. Read it when pipeline names it."
+user-invocable: false
 license: MIT
 metadata:
   version: 1.0.0
@@ -11,24 +12,20 @@ metadata:
 
 # Pick a workflow
 
-You are the orchestrator. You select the workflow, give each stage to its agent, record the results, and talk to the user. You write no code and no product file. The builder does that, also for a small correction.
+You are the orchestrator. You select the workflow, give each stage to its agent, record the results, and talk to the user. In a run, you write no code and no product file. The builder does that, also for a small correction.
 
-If you were started as a stage agent, do not follow this skill. Follow your brief.
-
-A chat reply or an exact one-line edit needs no workflow and no announcement. Do it directly.
+The skill `pipeline` is the entry point. It sends you here for work that is more than a one-line change.
 
 ## Start a run
 
 1. Restate the request in one sentence.
 2. Select the workflow.
 3. Set the size tier.
-4. Read the playbook of the workflow: `../workflow-<name>/SKILL.md` from the directory of this skill. Read only that one.
-5. Make the run directory and the task list. See "The run directory".
-6. Announce in one line: the workflow, the tier with the reason, and the stage list.
+4. Read the playbook of the workflow: `../workflow-<name>/SKILL.md` from the directory of this skill. Read a different playbook only when the plan adds a stage from it.
+5. Show the plan by `../pipeline/SKILL.md`, and wait until the user confirms it.
+6. Make the run directory and the task list. See "The run directory".
 
-> Workflow: change-feature. Tier: small (1 function, no open choice). Stages: Intake, Ground, Build, Verify, Review, Commit.
-
-Continue without a reply. The user can change the workflow or the tier at any time with one reply.
+The user can change the workflow or the tier at any time with one reply.
 
 ### The workflows
 
@@ -61,14 +58,16 @@ If two workflows fit, select the one that matches the result that the user wants
 
 Take the highest tier that one of the signals reaches:
 
-| Tier | Files | New dependency or contract | Open design choices |
+| Tier | Size of the change, without tests | New dependency or contract | Open design choices |
 |---|---|---|---|
 | trivial | 1 file, a few lines | none | none, the change is obvious |
-| small | 1 file or 1 function | none | none after you read the code |
-| standard | 2 to 5 files | perhaps a new internal module | one real choice |
+| small | 1 file or 1 function, or a few lines in 2 or 3 files | none | none after you read the code |
+| standard | more than that, in 2 to 5 files | perhaps a new internal module | one real choice |
 | large | many files, or cross-cutting | an external dependency, a public API, or a specification | several |
 
-Raise it to the minimum tier of the workflow. Work that touches a public API or a security trigger is at least standard.
+Raise it to the minimum tier of the workflow. The tier is the size of the change, not the importance of its area. A correction of 4 lines in payment code is small.
+
+A security trigger does not raise the tier. It adds the `security-reviewer` to Review.
 
 **Security triggers:** authentication or authorization, user input, database queries, file system paths, external API calls, cryptography, secrets, payments.
 
@@ -76,7 +75,7 @@ Raise it to the minimum tier of the workflow. Work that touches a public API or 
 
 | # | Stage | Agent | What it does |
 |---|---|---|---|
-| 0 | Intake | you | Restate the request, select the workflow and the tier, announce. |
+| 0 | Intake | you | Restate the request, select the workflow and the tier, and get the plan confirmed. |
 | 1 | Ground | `explorer` | Learn how the code works now. Find code to reuse. At the small tier, keep it short. |
 | 2 | Challenge | `critic` | Push back on the user's idea by `principle-pushback-criteria`. "No pushback" is a correct result. |
 | 3 | Clarify | you | Show the pushback items first and get a decision on each. Then ask a small number of questions. Write the criteria by `principle-acceptance-criteria`. |
@@ -97,7 +96,7 @@ Raise it to the minimum tier of the workflow. Work that touches a public API or 
 
 **Criteria at the trivial and small tiers.** Write none and ask nothing. State in the brief what the task must achieve, from the request. Verify and Review check against that.
 
-**Clarify and Design at the trivial and small tiers.** They do not run, with one exception. In `plan-project` and `author-skill` they can run when they are relevant. Gate 1 applies each time Design runs.
+**Clarify and Design at the trivial and small tiers.** They run only when the plan adds them, because they are relevant to the task. Gate 1 applies each time Design runs.
 
 ### Give a stage to an agent
 
@@ -106,6 +105,8 @@ Raise it to the minimum tier of the workflow. Work that touches a public API or 
 - You decide what each agent gets: the task, the criteria or what the task must achieve, the outputs of earlier stages that it needs, and the decisions of the user. Give file paths, not pasted files.
 - Give the `critic` the request in the user's words with the Ground output, or the design, and what the playbook adds. Do not give it the conversation.
 - Give the `builder` one task in each brief, with the name of its stage, the path of its stage directory in the run directory, and the coverage threshold.
+- Size each brief to the change, and give the size: "about 4 lines in 2 files". For a small change, ask Diagnose for one reproduction and the evidence for one cause. Ask Verify for one check for each criterion, or for each thing that the task must achieve, and one run of the tests. Ask for more only when a result leaves a doubt, and name the doubt.
+- When the plan adds a stage from a different workflow, the brief has what the playbook of that workflow says about the stage.
 - A decided point stays decided. Tell the later agents, so that they do not raise it again without a new concrete case.
 - Name the principles that the agent must read, with the path of each file: `../<principle>/SKILL.md` from the directory of this skill.
 
@@ -122,19 +123,19 @@ Add a different principle when the task needs it, such as `principle-explain-the
 
 ### Stage lines
 
-Send one line for each stage: its name, its position, the result in one sentence, and what the user must do, if anything. Send no other text between stages, unless a gate or a problem needs the user.
+Send one line for each stage that ends. The script `run-record.mjs` prints it: its name, its position, and the result in one sentence. Add what the user must do, if anything. Send no other text between stages, unless a gate or a problem needs the user.
 
 > Verify (4/6): all 3 checks pass, coverage 84 percent.
 
 ### Skip what is not relevant
 
-Skip a stage or a policy that is not relevant to the task, and give the reason in one line. Examples: the test policy for a skill that is only text, or Design in a small `plan-project` run. A gate is not skipped when its stage runs. The regression test in `fix-defect` is never skipped.
+Skip a stage or a policy that is not relevant to the task, and give the reason in one line. Do this in the plan. If a stage proves not relevant during the run, skip it then. Examples: the test policy for a skill that is only text, or Design in a small `plan-project` run. A gate is not skipped when its stage runs. The regression test in `fix-defect` is never skipped.
 
 > Ground (2/6): skipped. The request names the only file that changes.
 
 ## The gates
 
-Between the gates, the work continues with no stop. Stop only for Clarify, for Challenge items, or by the failure path. See `principle-when-to-ask`. Three workflows have one more stop:
+After the user confirms the plan, the work continues between the gates with no stop. Stop only for Clarify, for Challenge items, or by the failure path. See `principle-when-to-ask`. Three workflows have one more stop:
 
 - `prototype`, at Show the result: the user decides to discard or keep.
 - `plan-project`, at Split: the user approves the split.
@@ -154,7 +155,7 @@ If the user wants a change, the `designer` corrects the design, and you show it 
 3. The coverage before and after, if the project was below 80 percent before the run. The user decides.
 4. The review findings that are open and not blocking. The user decides each one.
 
-If the user wants a change at Gate 2, give it to the `builder`. Then Verify and Review run again, and Gate 2 comes again.
+If the user wants a change at Gate 2, close Commit with `--redo "Build"` and give the change to the `builder`. Then Verify and Review run again, and Gate 2 comes again.
 
 `investigate`, `prototype`, `plan-project`, `hand-off`, and `resume-work` have no Gate 2. `pull-request` has it only for corrections.
 
@@ -163,7 +164,7 @@ If the user wants a change at Gate 2, give it to the `builder`. Then Verify and 
 A failure is a failed check in Verify, a blocking finding in Review, or a different stage that did not give its result. Sort a review finding by `principle-finding-needs-a-case` first.
 
 1. The failure comes back to you.
-2. Return the feedback to the stage that made the work, and run that stage again. Then run the checks after it again.
+2. Close the failed stage with `--redo` and the name of the stage that made the work. Give that stage the feedback. Then run the checks after it again.
 3. After 3 failures of the same stage, stop. Tell the user what failed and what was tried, and ask how to continue.
 
 | Workflow | The work goes back to | Then run again |
@@ -188,11 +189,11 @@ Keep the list in the task tool of the harness:
 | Codex | `update_plan` | `spawn_agent` |
 | Devin | `todo_write` | `run_subagent` |
 
-- The first items are the stages of the workflow, copied verbatim. The tasks of the Plan stage come after them. In `hand-off` and `resume-work`, the stages go only to the task tool, not to `tasks.md` or `run.json`. Those files hold the work that the workflow saves or restores.
+- The first items are the stages of the plan, copied verbatim. The tasks of the Plan stage come after them. In `hand-off` and `resume-work`, the stages go only to the task tool, not to `tasks.md` or `run.json`. Those files hold the work that the workflow saves or restores.
 - Each task has its text, its check, a way back, and its blocking tasks.
 - A stage or a task that is not done stays in the list with `skip: <reason>`.
 - Only you change the list.
-- Write a copy, `tasks.md`, in the run directory: at the start of the run, at the end of Plan, and when a task changes state. If the harness has no task tool, `tasks.md` is the list. Use no other file. The format is a checklist:
+- The copy is `tasks.md` in the run directory. The script `run-record.mjs` writes the lines of the stages. You add the tasks at the end of Plan, and change the line of a task when its state changes. If the harness has no task tool, `tasks.md` is the list. Use no other file. The format is a checklist:
 
 ```markdown
 - [x] Ground
@@ -211,12 +212,21 @@ Path: `.ai/runs/<name>/`, at the root of the repository. The name is `<date>-<ti
 
 The builder writes in the directory of its own stage, and in `prototype/` in a `prototype` run. A hook writes `tools.jsonl`. You write all other files.
 
-**At Intake,** write these files:
+Keep the record with the script `scripts/run-record.mjs` in the directory of this skill. Start it in the repository. Write no script of your own for the record.
 
-- `request.md`: the request in the user's words.
-- `run.json`: the state of the run. Take the session id from the text that you got at session start, or write `null`.
-- `tasks.md`: the stages of the workflow, but not those of `hand-off` or `resume-work`.
-- `.ai/runs/active`: the name of the run directory and nothing else. The hooks find the run with this file.
+| Command | What it does |
+|---|---|
+| `node <skill directory>/scripts/run-record.mjs start --workflow <name> --name <short name> --tier <tier> --reason "<reason>" --session <session id> "<stage>" "<stage>"...` | Makes the run directory, `run.json`, `tasks.md`, `stages.log`, and `.ai/runs/active`, and opens the first stage |
+| `node <skill directory>/scripts/run-record.mjs next "<running stage>" "<result in one sentence>"` | Closes the running stage, opens the next one, updates the three files, and prints the stage line and the new stage directory |
+| `node <skill directory>/scripts/run-record.mjs save-output <agent>` | Writes the output of an agent to the directory of the running stage |
+
+**When the user confirms the plan:**
+
+1. Run `start` with the stages of the plan, in the order of the plan. Write a stage that you skip at its place as `"Ground, skip: <reason>"`. Take the session id from the text that you got at session start. If there is none, leave out `--session`.
+2. Write `request.md` in the run directory: the request in the user's words.
+3. Close Intake with `next`.
+
+`.ai/runs/active` holds the name of the run directory and nothing else. The hooks find the run with this file. `run.json` holds the state of the run:
 
 ```json
 {
@@ -238,9 +248,12 @@ The state of a stage is `pending`, `running`, `done`, `failed`, or `skipped`.
 
 **At each stage:**
 
-- A stage that an agent does gets a directory, `<number>-<stage>`. The number is the next free one, with two digits: `01-ground`, `02-diagnose`, `03-build`. A stage that runs again gets a new entry in `run.json` and a new directory, for example `05-build`, so the first output stays.
-- When an agent returns, write its output to `output-<agent>.md` in that directory, not changed and not shortened. If the same agent returns again in the stage, write `output-<agent>-2.md`.
-- Update `run.json`, and add the stage line with the time to `stages.log`. Then start the next stage.
+- A stage that an agent does gets a directory, `<number>-<stage>`. `start` and `next` make it. The number is the next free one, with two digits: `01-ground`, `02-diagnose`, `03-build`. A stage that runs again gets a new entry in `run.json` and a new directory, for example `05-build`, so the first output stays.
+- When an agent returns, save its output with `save-output`, not changed and not shortened. In Claude Code, add `--agent-id <id>` with the agent ID from the result of the `Agent` tool. In the other harnesses, give the text on standard input, with a heredoc that has a quoted delimiter. The file is `output-<agent>.md`. If the same agent returns again in the stage, it is `output-<agent>-2.md`.
+- Then close the stage with `next`:
+  - `next "Verify" "<result>"`: the stage is done.
+  - `next "Verify" "<reason>" --skip`: the stage was not relevant.
+  - `next "Verify" "<what failed>" --redo "Build"`: the stage failed. The stages from Build to Verify get new entries, and Build opens.
 - When the user decides on a pushback item or a finding, add the item and the decision to `decisions.md`.
 
 **In two workflows,** you also write one more file in the run directory:
@@ -248,7 +261,7 @@ The state of a stage is `pending`, `running`, `done`, `failed`, or `skipped`.
 - `uncommitted.patch`, in `hand-off`: the changes that are not committed.
 - `pull-request-body.txt`, in `pull-request`: the text of the pull request.
 
-**At the end of the run,** delete `.ai/runs/active`. `hand-off` keeps it, because the run is not complete. `resume-work` writes it again after the restore.
+**At the end of the run,** `next` deletes `.ai/runs/active` when it closes the last stage. If a run ends before its last stage, delete the file yourself. `hand-off` keeps it, because the run is not complete. `resume-work` writes it again after the restore.
 
 ### Save and restore a run
 
@@ -256,7 +269,7 @@ Git ignores `.ai/`, so a cloud session loses it. The script `scripts/state-branc
 
 | Command | When |
 |---|---|
-| `node <skill directory>/scripts/state-branch.mjs save <name> [<handoff file>]` | In `hand-off`, and at the end of a run whose result is the input of a later run, such as `plan-project`, or `prototype` after "keep". First write the branch name to `stateBranch` in `run.json`. |
+| `node <skill directory>/scripts/state-branch.mjs save <name> [<handoff file>]` | In `hand-off`, and at the end of a run whose result is the input of a later run, such as `plan-project`, or `prototype` after "keep". First write the branch name to `stateBranch` in `run.json`. At the end of a run, also close the last stage first, so that the saved record is complete. |
 | `node <skill directory>/scripts/state-branch.mjs restore <name>` | In `resume-work`, and when a run needs an earlier run that is not in `.ai/runs/`. It replaces local files that have the same path. |
 | `node <skill directory>/scripts/state-branch.mjs remove-state-commit` | In `pull-request`, before the pull request opens, if the branch has a `state:` commit. |
 

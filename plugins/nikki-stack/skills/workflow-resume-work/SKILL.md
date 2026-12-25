@@ -66,7 +66,7 @@ Send one line, and continue with no wait:
 
 > Resumed: fix-defect, small. Continue at Verify (5/7). 1 task opened again: the check of the token test fails.
 
-Read the playbook of that workflow, and continue at the first stage that is not done. If the workflow in `run.json` is `hand-off`, the tasks have no workflow yet. Select one for them and start its run. If the restored run is a completed `plan-project` run, start a new run for the next group of tasks, with the workflow that the group names.
+Read the playbook of that workflow, and continue at the first stage that is not done. If the workflow in `run.json` is `hand-off`, the tasks have no workflow yet. Show the plan for them by `pipeline`. If the restored run is a completed `plan-project` run, show the plan for the next group of tasks by `pipeline`, with the workflow that the group names.
 
 ## Gates
 

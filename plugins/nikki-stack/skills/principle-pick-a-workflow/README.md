@@ -2,7 +2,7 @@
 
 # principle-pick-a-workflow
 
-Entry point for all work in a repository. Use when a request starts: to build, change, fix, refactor, investigate, speed up, prototype, or plan something, to write a skill, to open a pull request, or to hand off or resume work. Selects the workflow and the size tier, then runs its stages and gates.
+Selection of the workflow and the size tier, and the rules for its stages, gates, and run record. Read it when pipeline names it.
 
 Ships in the [`nikki-stack`](../../README.md) plugin of [Uraxii/dotai](https://github.com/Uraxii/dotai). The agent reads [SKILL.md](SKILL.md); this file is for people.
 

@@ -42,7 +42,7 @@ Copy the stage names to the task list.
 
 What is different:
 
-- **Intake:** read the document. List the scope, the decisions that are fixed, and the features. From the size of the document and the number of features, estimate if the slices fit one session. If they do not, select `plan-project`. Give the estimate in the announcement.
+- **Intake:** read the document. List the scope, the decisions that are fixed, and the features. From the size of the document and the number of features, estimate if the slices fit one session. If they do not, select `plan-project`. Give the estimate in the plan of the run.
 - **Challenge:** the idea is the document. Give its path to the `critic`.
 - **Clarify:** the document answers most questions. Ask only about what it leaves open or contradicts. Take the criteria from it.
 - **Design:** the `designer` also orders the slices, with the scaffold slice first. Tell it to group "Changes" by slice, in that order. At Gate 1, the user also approves the slice order.
@@ -56,7 +56,7 @@ If Design shows this, say so at Gate 1 and propose a change to `plan-project`. I
 
 1. Change the workflow in `run.json`. Read the playbook of `plan-project`.
 2. Mark the stages from Plan to Commit as skipped, with the reason. Add the stages of `plan-project` from Split.
-3. Continue the same run at Split. The outputs of Intake to Design stay valid, so those stages do not run again.
+3. Close Design with `next`. It opens Split. Continue the same run there. The outputs of Intake to Design stay valid, so those stages do not run again.
 
 ## Result
 
