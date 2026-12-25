@@ -40,9 +40,13 @@ for (const command of allowed) {
 }
 
 const stateCommands = [
+  'git add --force --all -- .ai/runs/r1 .ai/.handoffs/handoff_1.md',
+  'git update-ref refs/heads/nikki-stack-state/r1 abc1234',
+  'git push --quiet origin refs/heads/nikki-stack-state/r1',
+  'git commit --quiet -m "state: save r1" -- .ai/runs/r1 .ai/.handoffs/handoff_1.md',
   'git fetch origin nikki-stack-state/r1',
   'git archive FETCH_HEAD .ai | tar -x',
-  'git ls-files -z .ai | xargs -0 git rm --cached',
+  'git ls-files -z .ai/runs .ai/.handoffs | xargs -0 git rm --cached',
 ];
 for (const command of stateCommands) {
   test(`passes the state command: ${command}`, () => assert.deepEqual(runCommand(command), PASS));

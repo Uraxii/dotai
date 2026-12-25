@@ -6,6 +6,7 @@ const NATIVE_EVENT_NAMES = {
   prompt: 'UserPromptSubmit',
   'pre-tool': 'PreToolUse',
   'post-tool': 'PostToolUse',
+  'post-tool-failure': 'PostToolUseFailure',
 };
 
 function requiredString(value, field) {
@@ -80,7 +81,7 @@ function readTool(tools, name, args, cwd) {
 function normalEvent({ harness, type, sessionId, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs }) {
   if (!Object.hasOwn(NATIVE_EVENT_NAMES, type)) throw new Error(`unknown event ${type}`);
   const cwd = resolve(inputCwd ?? '');
-  const hasTool = type === 'pre-tool' || type === 'post-tool';
+  const hasTool = type !== 'session-start' && type !== 'prompt';
   return {
     harness,
     type,
@@ -108,6 +109,10 @@ const snakeCaseEventReader = (harness, tools, cwdOf) => (type, input) => normalE
 function devinCwd(input) {
   return resolve(input.cwd || process.env.DEVIN_PROJECT_DIR || '', input.tool_input?.workdir ?? '');
 }
+
+// Devin has one event for all calls. The other harnesses have their own event for a failure, or do not tell.
+const readDevinEvent = snakeCaseEventReader('devin', devinTools, devinCwd);
+const devinEventType = (type, input) => (type === 'post-tool' && input.tool_response?.success === false ? 'post-tool-failure' : type);
 
 function copilotToolArgs({ toolName, toolArgs }) {
   return typeof toolArgs === 'string' && toolName !== 'apply_patch' ? JSON.parse(toolArgs) : toolArgs;
@@ -154,7 +159,7 @@ export const adapters = {
       : { additionalContext: result.context }),
   },
   devin: {
-    readEvent: snakeCaseEventReader('devin', devinTools, devinCwd),
+    readEvent: (type, input) => readDevinEvent(devinEventType(type, input), input),
     formatResult: (type, result) => (result.deny
       ? { decision: 'block', reason: result.deny }
       : claudeContext(type, result.context)),

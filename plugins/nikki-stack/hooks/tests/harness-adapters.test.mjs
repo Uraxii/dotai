@@ -163,6 +163,7 @@ const nativeEventNames = {
   prompt: 'UserPromptSubmit',
   'pre-tool': 'PreToolUse',
   'post-tool': 'PostToolUse',
+  'post-tool-failure': 'PostToolUseFailure',
 };
 for (const [event, nativeName] of Object.entries(nativeEventNames)) {
   test(`added context for ${event} has the form of each harness`, () => {

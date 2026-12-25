@@ -19,8 +19,11 @@ test('passes a file that is not Markdown and the files that a workflow writes', 
   const run = hookRunner('edit:markdown-guidance', temporaryDirectory(t));
   for (const path of [
     '/work/a.txt',
+    '/work/.ai/runs/r1/request.md',
+    '/work/.ai/runs/r1/decisions.md',
     '/work/.ai/runs/r1/tasks.md',
-    '/work/.ai/runs/r1/02-plan/output-planner.md',
+    '/work/.ai/runs/r1/01-ground/output-explorer.md',
+    '/work/.ai/runs/r1/05-build/output-builder-2.md',
     '/work/.ai/.handoffs/handoff_1.md',
   ]) assert.deepEqual(run(write(path)), PASS);
 });

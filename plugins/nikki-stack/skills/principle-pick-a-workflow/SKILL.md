@@ -23,7 +23,7 @@ A chat reply or an exact one-line edit needs no workflow and no announcement. Do
 2. Select the workflow.
 3. Set the size tier.
 4. Read the playbook of the workflow: `workflows/workflow-<name>.md` in the directory of this skill. Read only that one. If the file is not there, say so in the announcement, and use the stages of the shared pipeline that fit the purpose of the workflow.
-5. Make the run directory and the task list.
+5. Make the run directory and the task list. See "The run directory".
 6. Announce in one line: the workflow, the tier with the reason, and the stage list.
 
 > Workflow: change-feature. Tier: small (1 function, no open choice). Stages: Intake, Ground, Build, Verify, Review, Commit.
@@ -186,16 +186,72 @@ Keep the list in the task tool of the harness:
 - Each task has its text, its check, a way back, and its blocking tasks.
 - A stage or a task that is not done stays in the list with `skip: <reason>`.
 - Only you change the list.
-- Write a copy, `tasks.md`, in the run directory: at the end of Plan, and when a task changes state. If the harness has no task tool, `tasks.md` is the list. Use no other file.
+- Write a copy, `tasks.md`, in the run directory: at the start of the run, at the end of Plan, and when a task changes state. If the harness has no task tool, `tasks.md` is the list. Use no other file. The format is a checklist:
+
+```markdown
+- [x] Ground
+- [ ] Design, `skip: the user gave the design`
+- [ ] Correct the token check
+  - Check: `npm test` passes
+  - Way back: revert `src/token.js`
+  - Blocked by: none
+```
+
 - A review finding that stays open after the run becomes a task in `tasks.md`, or a GitHub Issue if the user asks. Larger planned work that other people must see goes to GitHub Issues.
 
 ## The run directory
 
-Path: `.ai/runs/<date>-<time>-<workflow>-<short name>/`. `hand-off` and `resume-work` use the directory of the run that they save or restore.
+Path: `.ai/runs/<name>/`, at the root of the repository. The name is `<date>-<time>-<workflow>-<short name>`, for example `2026-12-25-1405-fix-defect-login-timeout`. `hand-off` and `resume-work` use the directory of the run that they save or restore.
 
-- Before the next stage starts, write the output of each agent to `<number>-<stage>/output-<agent>.md`, not changed and not shortened.
-- Write each decision of the user on a pushback item or a finding to `decisions.md`.
-- The builder writes its test logs in the directory of its own stage. You write all other files.
+The builder writes in the directory of its own stage, and in `prototype/` in a `prototype` run. A hook writes `tools.jsonl`. You write all other files.
+
+**At Intake,** write these files:
+
+- `request.md`: the request in the user's words.
+- `run.json`: the state of the run. Take the session id from the text that you got at session start, or write `null`.
+- `tasks.md`: the stages of the workflow.
+- `.ai/runs/active`: the name of the run directory and nothing else. The hooks find the run with this file.
+
+```json
+{
+  "workflow": "fix-defect",
+  "tier": "small",
+  "tierReason": "1 function, no open choice",
+  "sessionId": "e4d860fe-8c2c-4f9b-8788-b66b81261f93",
+  "branch": "fix/login-timeout",
+  "stateBranch": null,
+  "stages": [
+    { "name": "Intake", "state": "done" },
+    { "name": "Ground", "state": "running", "directory": "01-ground" },
+    { "name": "Diagnose", "state": "pending" }
+  ]
+}
+```
+
+The state of a stage is `pending`, `running`, `done`, `failed`, or `skipped`.
+
+**At each stage:**
+
+- A stage that an agent does gets a directory, `<number>-<stage>`. The number is the next free one, with two digits: `01-ground`, `02-diagnose`, `03-build`. A stage that runs again gets a new entry in `run.json` and a new directory, for example `05-build`, so the first output stays.
+- When an agent returns, write its output to `output-<agent>.md` in that directory, not changed and not shortened. If the same agent returns again in the stage, write `output-<agent>-2.md`.
+- Update `run.json`, and add the stage line with the time to `stages.log`. Then start the next stage.
+- When the user decides on a pushback item or a finding, add the item and the decision to `decisions.md`.
+
+**At the end of the run,** delete `.ai/runs/active`.
+
+### Save and restore a run
+
+Git ignores `.ai/`, so a cloud session loses it. The script `scripts/state-branch.mjs` in the directory of this skill keeps a run on its own branch, `nikki-stack-state/<name>`. Start it in the repository:
+
+| Command | When |
+|---|---|
+| `node <skill directory>/scripts/state-branch.mjs save <name> [<handoff file>]` | In `hand-off`, and at the end of a run whose result is the input of a later run, such as `plan-project`, or `prototype` after "keep". First write the branch name to `stateBranch` in `run.json`. |
+| `node <skill directory>/scripts/state-branch.mjs restore <name>` | In `resume-work`, and when a run needs an earlier run that is not in `.ai/runs/`. It replaces local files that have the same path. |
+| `node <skill directory>/scripts/state-branch.mjs remove-state-commit` | In `pull-request`, before the pull request opens, if the branch has a `state:` commit. |
+
+If the push of the state branch fails, `save` makes one `state:` commit on the current branch and tells you. Gate 2 does not apply to that commit or to its removal. In a cloud session, the container is lost at the end, so the current branch must be pushed. If the `state:` commit is the only commit that is not on the remote, push the branch. If other commits are not on the remote, name them and ask the user before the push.
+
+State branches stay. Do not delete them.
 
 ## Feedback from the user
 

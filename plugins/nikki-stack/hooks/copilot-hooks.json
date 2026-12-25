@@ -64,6 +64,12 @@
         "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot post-tool prompt:handoff-flag || exit 0",
         "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot post-tool prompt:handoff-flag; exit 0",
         "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot post-tool tool:run-journal || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot post-tool tool:run-journal; exit 0",
+        "timeoutSec": 10
       }
     ],
     "userPromptSubmitted": [
@@ -71,6 +77,22 @@
         "type": "command",
         "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot prompt any:user-rules || exit 0",
         "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot prompt any:user-rules; exit 0",
+        "timeoutSec": 10
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot post-tool-failure tool:run-journal || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot post-tool-failure tool:run-journal; exit 0",
+        "timeoutSec": 10
+      }
+    ],
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot session-start session:run-context || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot session-start session:run-context; exit 0",
         "timeoutSec": 10
       }
     ]

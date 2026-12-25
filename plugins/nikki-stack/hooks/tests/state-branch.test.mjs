@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { claudeCall, hookRunner, PASS, PLUGIN_ROOT, startRun, temporaryDirectory } from './hook-process.mjs';
+
+const SCRIPT = join(PLUGIN_ROOT, 'skills', 'principle-pick-a-workflow', 'scripts', 'state-branch.mjs');
+const RUN = '2026-12-25-1405-fix-defect-login-timeout';
+const RUN_JSON = `.ai/runs/${RUN}/run.json`;
+const OUTPUT = `.ai/runs/${RUN}/01-ground/output-explorer.md`;
+const HANDOFF = '.ai/.handoffs/handoff_1_login_timeout.md';
+const files = { [RUN_JSON]: '{"workflow":"fix-defect"}\n', [OUTPUT]: '# Ground\n', [HANDOFF]: '# Handoff\n' };
+
+const identity = Object.fromEntries(['AUTHOR', 'COMMITTER'].flatMap((role) => [[`GIT_${role}_NAME`, 'T'], [`GIT_${role}_EMAIL`, 't@example.com']]));
+const env = { ...process.env, ...identity, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+
+function command(cwd, program, args) {
+  const { status, stdout, stderr } = spawnSync(program, args, { cwd, env, encoding: 'utf8' });
+  assert.equal(status, 0, stderr);
+  return stdout.trim();
+}
+const git = (cwd, ...args) => command(cwd, 'git', args);
+const state = (cwd, ...args) => command(cwd, process.execPath, [SCRIPT, ...args]);
+const readFiles = (cwd) => Object.fromEntries(Object.keys(files).map((path) => [path, readFileSync(join(cwd, path), 'utf8')]));
+
+/** A clone with one commit, a run directory that Git ignores, and a bare repository as its remote. */
+function projectWithRun(t) {
+  const root = temporaryDirectory(t);
+  const remote = join(root, 'remote.git');
+  const project = join(root, 'project');
+  git(root, 'init', '--quiet', '--bare', '--initial-branch=develop', remote);
+  git(root, 'clone', '--quiet', remote, project);
+  git(project, 'switch', '--quiet', '-c', 'develop');
+  writeFileSync(join(project, '.gitignore'), '.ai/\n');
+  writeFileSync(join(project, 'app.js'), 'one\n');
+  git(project, 'add', '.');
+  git(project, 'commit', '--quiet', '-m', 'feat: start');
+  git(project, 'push', '--quiet', 'origin', 'develop');
+
+  startRun(project, RUN);
+  mkdirSync(join(project, '.ai/.handoffs'));
+  mkdirSync(join(project, `.ai/runs/${RUN}/01-ground`));
+  for (const [path, text] of Object.entries(files)) writeFileSync(join(project, path), text);
+  return { root, remote, project };
+}
+
+test('saves to the state branch, and a second clone restores the same files', (t) => {
+  const { root, remote, project } = projectWithRun(t);
+  writeFileSync(join(project, 'app.js'), 'staged\n');
+  git(project, 'add', 'app.js');
+  const before = [git(project, 'rev-parse', 'HEAD'), git(project, 'status', '--porcelain')];
+
+  state(project, 'save', RUN, HANDOFF);
+  assert.deepEqual([git(project, 'rev-parse', 'HEAD'), git(project, 'status', '--porcelain')], before);
+  assert.deepEqual(git(remote, 'ls-tree', '-r', '--name-only', `nikki-stack-state/${RUN}`).split('\n').sort(), Object.keys(files).sort());
+
+  const second = join(root, 'second');
+  git(root, 'clone', '--quiet', remote, second);
+  state(second, 'restore', RUN);
+  assert.deepEqual(readFiles(second), files);
+
+  writeFileSync(join(second, RUN_JSON), '{"workflow":"changed"}\n');
+  state(second, 'save', RUN);
+  state(project, 'restore', RUN);
+  assert.deepEqual(readFiles(project), { ...files, [RUN_JSON]: '{"workflow":"changed"}\n' });
+});
+
+test('a failed push gives a state: commit, which can be removed and restored', (t) => {
+  const { root, project } = projectWithRun(t);
+  git(project, 'remote', 'set-url', 'origin', join(root, 'missing.git'));
+  writeFileSync(join(project, 'app.js'), 'staged\n');
+  git(project, 'add', 'app.js');
+  const committedFiles = () => git(project, 'ls-tree', '-r', '--name-only', 'HEAD', '.ai').split('\n').filter(Boolean).sort();
+
+  assert.match(state(project, 'save', RUN, HANDOFF), /^The push of nikki-stack-state\/\S+ failed\. Saved as the commit \w+ on the current branch\. It is not pushed\.$/);
+  assert.equal(git(project, 'log', '-1', '--format=%s'), `state: save ${RUN}`);
+  assert.deepEqual(committedFiles(), Object.keys(files).sort());
+  assert.equal(git(project, 'diff', '--cached', '--name-only'), 'app.js');
+
+  git(project, 'commit', '--quiet', '-m', 'feat: change');
+  state(project, 'remove-state-commit');
+  assert.deepEqual(committedFiles(), []);
+  assert.deepEqual(readFiles(project), files);
+
+  const second = join(root, 'second');
+  git(root, 'clone', '--quiet', project, second);
+  git(second, 'remote', 'set-url', 'origin', join(root, 'missing.git'));
+  state(second, 'restore', RUN);
+  assert.deepEqual(readFiles(second), files);
+});
+
+test('the commands that start the script pass bash:destructive-command', () => {
+  for (const args of [`save ${RUN} ${HANDOFF}`, `restore ${RUN}`, 'remove-state-commit']) {
+    assert.deepEqual(hookRunner('bash:destructive-command')(claudeCall('Bash', { command: `node "${SCRIPT}" ${args}` })), PASS);
+  }
+});

@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,6 +67,14 @@ export function temporaryDirectory(t) {
   const directory = mkdtempSync(join(tmpdir(), 'nikki-stack-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   return directory;
+}
+
+/** Makes a run directory in `project`, with the pointer that makes the run active. */
+export function startRun(project, name) {
+  const runDirectory = join(project, '.ai', 'runs', name);
+  mkdirSync(runDirectory, { recursive: true });
+  writeFileSync(join(project, '.ai', 'runs', 'active'), `${name}\n`);
+  return runDirectory;
 }
 
 export const claudeCall = (toolName, toolInput) => ({ session_id: 's1', cwd: '/work', tool_name: toolName, tool_input: toolInput });

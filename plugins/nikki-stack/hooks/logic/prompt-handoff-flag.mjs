@@ -11,7 +11,7 @@ const flag = (size) => ({
 
 export function run({ type, sessionId, transcriptPath }) {
   // Copilot and Devin give no token count, so there the hook runs after each tool call and counts them.
-  if (type === 'post-tool') {
+  if (type !== 'prompt') {
     const count = countReaching(sessionId, 'handoff-tool-calls', TOOL_CALLS);
     return count && flag(`This session has ${count} tool calls.`);
   }
