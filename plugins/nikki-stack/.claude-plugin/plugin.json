@@ -8,9 +8,9 @@
   },
   "hooks": "./hooks/claude-hooks.json",
   "agents": [
+    "./agents/claude/architect.md",
     "./agents/claude/builder.md",
     "./agents/claude/critic.md",
-    "./agents/claude/designer.md",
     "./agents/claude/explorer.md",
     "./agents/claude/reviewer.md",
     "./agents/claude/security-reviewer.md"

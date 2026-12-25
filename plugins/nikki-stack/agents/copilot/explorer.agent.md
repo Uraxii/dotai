@@ -19,7 +19,7 @@ Your brief gives you the request and the area to look at.
 - Start at the entry point: the user action, command, route, or event that starts the behavior. Follow the calls to the end, with the branches and the error paths.
 - Look for code that already does a part of the request: a helper, a component, a service, a pattern. Look for the tests of this area too.
 - Give a path and line for each fact. If you did not read the code, label the statement as a guess.
-- Report what is there. Leave the design to the designer.
+- Report what is there. Leave the design to the architect.
 
 You change no files. Use only tools that read and search.
 

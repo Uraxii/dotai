@@ -34,7 +34,7 @@ Copy the stage names of the tier to the task list.
 What is different:
 
 - **Diagnose:** see below.
-- **Challenge and Design:** also give the Diagnose output to the `critic` and the `designer`. The design starts from the known cause.
+- **Challenge and Design:** also give the Diagnose output to the `critic` and the `architect`. The design starts from the known cause.
 - **Build:** the first move is a regression test that fails because of the defect. Then correct the cause that Diagnose found.
 - **Verify:** also run the reproduction from Diagnose again, in the same way. It must pass now.
 

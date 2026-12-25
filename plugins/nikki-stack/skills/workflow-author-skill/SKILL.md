@@ -27,7 +27,7 @@ Copy this list verbatim into the task list:
 7. Commit (you): Gate 2, then commit.
 
 - **Clarify** at the trivial and small tiers runs only when it is relevant. If not, skip it with the reason.
-- **Design** is not in the list. Add it after Clarify when the structure is an open choice, for example one skill or several. The `designer` and the `critic` do it, and Gate 1 applies.
+- **Design** is not in the list. Add it after Clarify when the structure is an open choice, for example one skill or several. The `architect` and the `critic` do it, and Gate 1 applies.
 - **Draft and Review** need the path of this file in the brief, for the rules below.
 - **The test policy** does not apply to a file that is only text. Skip it with the reason. A script in the skill is code, and the policy applies to it.
 - **`security-reviewer`** also reviews when the file touches a security trigger, for example a script that uses secrets or calls an external API.

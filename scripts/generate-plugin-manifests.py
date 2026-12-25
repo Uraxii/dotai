@@ -491,7 +491,7 @@ PLUGINS: list[dict[str, object]] = [
             "wide changes, and a large context. Two more hooks record the tool "
             "calls of a workflow run in .ai/runs/ and show an open run at "
             "session start. It has six agents: explorer, "
-            "designer, critic, builder, reviewer, and security-reviewer. It has "
+            "architect, critic, builder, reviewer, and security-reviewer. It has "
             "the entry skill pipeline, which shows a plan and waits for you to "
             "confirm it, 24 principle skills, and four skills for exploring, "
             "designing, reviewing, and security review. "

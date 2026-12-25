@@ -79,7 +79,7 @@ A security trigger does not raise the tier. It adds the `security-reviewer` to R
 | 1 | Ground | `explorer` | Learn how the code works now. Find code to reuse. At the small tier, keep it short. |
 | 2 | Challenge | `critic` | Push back on the user's idea by `principle-pushback-criteria`. "No pushback" is a correct result. |
 | 3 | Clarify | you | Show the pushback items first and get a decision on each. Then ask a small number of questions. Write the criteria by `principle-acceptance-criteria`. |
-| 4 | Design | `designer`, then `critic` | One design, the rejected alternatives, a "NOT building" list, and the patterns to copy. The critic challenges the design by the same criteria. **Gate 1.** |
+| 4 | Design | `architect`, then `critic` | One design, the rejected alternatives, a "NOT building" list, and the patterns to copy. The critic challenges the design by the same criteria. **Gate 1.** |
 | 5 | Plan | you | Split the approved design into tasks by `principle-sequence-verifiable-units`. Add them to the task list. |
 | 6 | Build | `builder` | One task at a time. Measure the coverage before the first change. A failing test comes first, by `principle-test-first`. |
 | 7 | Verify | `builder` | Proof on the real product for each criterion, and the coverage result. A check that did not run is not a pass. |
@@ -114,7 +114,7 @@ A security trigger does not raise the tier. It adds the `security-reviewer` to R
 |---|---|
 | `explorer` | none |
 | `critic` | `principle-pushback-criteria`, `principle-finding-needs-a-case`, `principle-smallest-complete-change` |
-| `designer` | `principle-foundational-thinking`, `principle-model-the-domain`, `principle-redesign-from-first-principles`, `principle-naming` |
+| `architect` | `principle-foundational-thinking`, `principle-model-the-domain`, `principle-redesign-from-first-principles`, `principle-naming` |
 | `builder` | `principle-smallest-complete-change`, `principle-code-quality`, `principle-test-first`, `principle-test-behavior-not-implementation`, `principle-prove-it-works`, `principle-naming`. For a defect, also `principle-fix-root-causes`. |
 | `reviewer` | `principle-finding-needs-a-case`, `principle-code-quality`, `principle-test-behavior-not-implementation` |
 | `security-reviewer` | `principle-finding-needs-a-case` |
@@ -146,7 +146,7 @@ After the user confirms the plan, the work continues between the gates with no s
 1. The design, the rejected alternatives, and the "NOT building" list.
 2. The items of the critic on the design, with your recommendation for each.
 
-If the user wants a change, the `designer` corrects the design, and you show it again.
+If the user wants a change, the `architect` corrects the design, and you show it again.
 
 **Gate 2, at Commit, at each tier.** Show these, and commit only after the user confirms:
 

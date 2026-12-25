@@ -35,7 +35,7 @@ What is different from the shared pipeline:
 - **Clarify:** the user agrees the metric, the direction, and the stop condition, for example "p95 of the search request, lower, stop below 200 ms". At the trivial and small tiers you select them, and the stage line of Measure the baseline states the metric and the target. Continue without a reply.
 - **Measure the baseline** (`builder`): one command that gives the metric on a realistic case. The builder changes no product code, and keeps the command, its script, and its output in its stage directory. If the baseline already meets the target, tell the user. The run ends there, unless the user gives a new target.
 - **Diagnose** (`builder`): profile the slow case and find what limits the number. The builder changes no product code.
-- **Design:** the `designer` starts from the Diagnose output.
+- **Design:** the `architect` starts from the Diagnose output.
 - **Build** (`builder`): make one change at a time, the cheapest one first, and measure after each. Keep a change only if it helps. Stop when the target is met. Then run all tests and report the coverage, because there is no Verify stage. If the change adds no new behavior, skip the failing test, and say so in the brief.
 - **Measure again** (`builder`): run the baseline command again, not changed, on the same machine with the same data. Give the agent the path of the baseline directory.
 - **Review:** give the `reviewer` the two measurements also.

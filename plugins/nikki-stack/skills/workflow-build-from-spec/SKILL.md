@@ -45,7 +45,7 @@ What is different:
 - **Intake:** read the document. List the scope, the decisions that are fixed, and the features. From the size of the document and the number of features, estimate if the slices fit one session. If they do not, select `plan-project`. Give the estimate in the plan of the run.
 - **Challenge:** the idea is the document. Give its path to the `critic`.
 - **Clarify:** the document answers most questions. Ask only about what it leaves open or contradicts. Take the criteria from it.
-- **Design:** the `designer` also orders the slices, with the scaffold slice first. Tell it to group "Changes" by slice, in that order. At Gate 1, the user also approves the slice order.
+- **Design:** the `architect` also orders the slices, with the scaffold slice first. Tell it to group "Changes" by slice, in that order. At Gate 1, the user also approves the slice order.
 - **Plan:** each slice is one task. The scaffold slice blocks all others.
 - **Build:** the first move is the scaffold slice. Then build one slice at a time, with a fresh `builder` for each. Give it the path of the document and the part that applies. The check of a slice must pass before the next slice starts.
 - **Verify and Review:** one time, after the last slice, for the full product.
