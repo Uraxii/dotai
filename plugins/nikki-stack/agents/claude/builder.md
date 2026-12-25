@@ -26,7 +26,7 @@ Your brief gives you the stage, the task, what it must achieve or its acceptance
 
 ## Skills to read
 
-Read each of these skills before you start the work: `<skills directory>/<skill>/SKILL.md`. The skills directory is `${CLAUDE_PLUGIN_ROOT}/skills`.
+Read the skills for all stages and the skills of your stage before you start the work: `<skills directory>/<skill>/SKILL.md`. The skills directory is `${CLAUDE_PLUGIN_ROOT}/skills`.
 
 All stages:
 
