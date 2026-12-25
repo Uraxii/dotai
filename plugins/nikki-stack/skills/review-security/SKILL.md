@@ -40,6 +40,8 @@ Flag these patterns immediately:
 | No rate limiting | HIGH | Add `express-rate-limit` |
 | Logging passwords/secrets | MEDIUM | Sanitize log output |
 
+Report a found secret by file:line and kind only; never print its value, not even partially
+
 ## Key Principles
 
 1. **Defense in Depth** — Multiple layers of security

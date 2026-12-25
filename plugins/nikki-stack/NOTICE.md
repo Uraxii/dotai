@@ -37,6 +37,6 @@ Four skills are the text of ECC agent files. Each frontmatter, "Prompt Defense B
   - From `agents/silent-failure-hunter.md`: the "Hunt Targets".
   - From pstack `skills/interrogate/references/lead-judgment.md`: "Nitpick Gravity" and "Hypothetical vs. Actual". They replace the paragraph on manufactured findings.
   - "Do not nit-pick" is new text.
-- `review-security`, from `agents/security-reviewer.md`: "OWASP Top 10 (2025) Check", "Code Pattern Review", "Key Principles", and "Common False Positives". Cut sections: "Core Responsibilities", "Analysis Commands", "Initial Scan", "Emergency Response", "When to Run", "Success Metrics", and "Reference" with the "Remember" line.
+- `review-security`, from `agents/security-reviewer.md`: "OWASP Top 10 (2025) Check", "Code Pattern Review", "Key Principles", and "Common False Positives". Cut sections: "Core Responsibilities", "Analysis Commands", "Initial Scan", "Emergency Response", "When to Run", "Success Metrics", and "Reference" with the "Remember" line. One sentence of "Initial Scan" stays, below the "Code Pattern Review" table: a found secret is reported by place and kind, never by value.
 
 The file extensions in `hooks/code-quality/languages.json` come from [`languages.yml` of GitHub Linguist @ 17441c4](https://github.com/github-linguist/linguist/blob/17441c4584414d7f72ceec15c17126247fd25daf/lib/linguist/languages.yml).
