@@ -1,0 +1,156 @@
+import { resolve } from 'node:path';
+import { fileChangesInPatch } from './patch-file-changes.mjs';
+
+const NATIVE_EVENT_NAMES = {
+  'session-start': 'SessionStart',
+  prompt: 'UserPromptSubmit',
+  'pre-tool': 'PreToolUse',
+  'post-tool': 'PostToolUse',
+};
+
+function requiredString(value, field) {
+  if (typeof value !== 'string') throw new Error(`the hook input has no ${field}`);
+  return value;
+}
+
+const shell = (args) => ({ kind: 'shell', command: requiredString(args.command, 'command') });
+const read = (path) => ({ kind: 'read', path: requiredString(path, 'file path') });
+const edit = (fileChanges) => ({ kind: 'edit', fileChanges });
+const change = (action, path, newText) => ({
+  action,
+  path: requiredString(path, 'file path'),
+  newText: typeof newText === 'string' ? newText : null,
+});
+
+const notebookEdit = (path, args) => edit([
+  change('edit', path, args.edit_mode === 'delete' ? '' : args.new_source),
+]);
+
+const claudeTools = {
+  Bash: shell,
+  PowerShell: shell,
+  Read: (args) => read(args.file_path),
+  Write: (args) => edit([change('write', args.file_path, args.content)]),
+  Edit: (args) => edit([change('edit', args.file_path, args.new_string)]),
+  MultiEdit: (args) => edit(args.edits.map(({ new_string }) => change('edit', args.file_path, new_string))),
+  NotebookEdit: (args) => notebookEdit(args.notebook_path, args),
+};
+
+const codexTools = {
+  Bash: shell,
+  apply_patch: (args) => edit(fileChangesInPatch(requiredString(args.command, 'patch'))),
+};
+
+const copilotTools = {
+  bash: shell,
+  powershell: shell,
+  view: (args) => read(args.path),
+  create: (args) => edit([change('write', args.path, args.file_text)]),
+  edit: (args) => edit([change('edit', args.path, args.new_str)]),
+  str_replace_editor: (args) => copilotTools[['view', 'create'].includes(args.command) ? args.command : 'edit'](args),
+  apply_patch: (patch) => edit(fileChangesInPatch(requiredString(patch, 'patch'))),
+};
+
+// Devin documents its tool names but not the fields of its file tools.
+const devinPath = (args) => args.file_path ?? args.path;
+const devinTools = {
+  exec: shell,
+  shell_command: shell,
+  read: (args) => read(devinPath(args)),
+  write: (args) => edit([change('write', devinPath(args), args.content)]),
+  edit: (args) => edit([typeof args.content === 'string'
+    ? change('write', devinPath(args), args.content)
+    : change('edit', devinPath(args), args.new_string)]),
+  notebook_edit: (args) => notebookEdit(args.notebook_path ?? devinPath(args), args),
+  apply_patch: (args) => {
+    const patch = Object.values(args).find((value) => String(value).includes('*** Begin Patch'));
+    return edit(fileChangesInPatch(requiredString(patch, 'patch')));
+  },
+};
+
+function readTool(tools, name, args, cwd) {
+  const tool = Object.hasOwn(tools, name) ? tools[name](args) : { kind: 'other' };
+  if (tool.kind === 'read') tool.path = resolve(cwd, tool.path);
+  if (tool.kind === 'edit') {
+    for (const fileChange of tool.fileChanges) fileChange.path = resolve(cwd, fileChange.path);
+  }
+  return { ...tool, name };
+}
+
+function normalEvent({ harness, type, sessionId, cwd: inputCwd, tools, toolName, toolArgs }) {
+  if (!Object.hasOwn(NATIVE_EVENT_NAMES, type)) throw new Error(`unknown event ${type}`);
+  const cwd = resolve(inputCwd ?? '');
+  const hasTool = type === 'pre-tool' || type === 'post-tool';
+  return {
+    harness,
+    type,
+    sessionId: sessionId ?? null,
+    cwd,
+    tool: hasTool ? readTool(tools, requiredString(toolName, 'tool name'), toolArgs ?? {}, cwd) : null,
+  };
+}
+
+const snakeCaseEventReader = (harness, tools, cwdOf) => (type, input) => normalEvent({
+  harness,
+  type,
+  sessionId: input.session_id,
+  cwd: cwdOf(input),
+  tools,
+  toolName: input.tool_name,
+  toolArgs: input.tool_input,
+});
+
+function devinCwd(input) {
+  return resolve(input.cwd || process.env.DEVIN_PROJECT_DIR || '', input.tool_input?.workdir ?? '');
+}
+
+function copilotToolArgs({ toolName, toolArgs }) {
+  return typeof toolArgs === 'string' && toolName !== 'apply_patch' ? JSON.parse(toolArgs) : toolArgs;
+}
+
+const claudeContext = (type, text) => ({
+  hookSpecificOutput: { hookEventName: NATIVE_EVENT_NAMES[type], additionalContext: text },
+});
+
+function formatClaudeResult(type, result) {
+  if (!result.deny) return claudeContext(type, result.context);
+  return {
+    hookSpecificOutput: {
+      hookEventName: NATIVE_EVENT_NAMES[type],
+      permissionDecision: 'deny',
+      permissionDecisionReason: result.deny,
+    },
+  };
+}
+
+export const adapters = {
+  claude: {
+    readEvent: snakeCaseEventReader('claude', claudeTools, (input) => input.cwd),
+    formatResult: formatClaudeResult,
+  },
+  codex: {
+    readEvent: snakeCaseEventReader('codex', codexTools, (input) => input.cwd),
+    formatResult: formatClaudeResult,
+  },
+  copilot: {
+    readEvent: (type, input) => normalEvent({
+      harness: 'copilot',
+      type,
+      sessionId: input.sessionId,
+      cwd: input.cwd,
+      tools: copilotTools,
+      toolName: input.toolName,
+      toolArgs: copilotToolArgs(input),
+    }),
+    // Copilot ignores the Claude Code form with no message, and the tool runs.
+    formatResult: (type, result) => (result.deny
+      ? { permissionDecision: 'deny', permissionDecisionReason: result.deny }
+      : { additionalContext: result.context }),
+  },
+  devin: {
+    readEvent: snakeCaseEventReader('devin', devinTools, devinCwd),
+    formatResult: (type, result) => (result.deny
+      ? { decision: 'block', reason: result.deny }
+      : claudeContext(type, result.context)),
+  },
+};

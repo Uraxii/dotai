@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "matcher": "bash|powershell",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool test:deny-marker || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool test:deny-marker; exit 0",
+        "timeoutSec": 10
+      }
+    ]
+  }
+}

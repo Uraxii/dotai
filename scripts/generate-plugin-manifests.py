@@ -421,6 +421,37 @@ PLUGINS: list[dict[str, object]] = [
         ],
     },
     {
+        "name": "nikki-stack",
+        "version": "0.1.0",
+        "hooks": ["claude", "codex", "copilot", "devin"],
+        "copilot_hook_path": "hooks/copilot-hooks.json",
+        "devin_hook_path": "hooks/devin-hooks.json",
+        "devin_manifest": {
+            "description": (
+                "Hook runner for a unified development harness. Plugin hooks "
+                "can fail open in Devin, so a guard hook is advice there."
+            ),
+        },
+        "skills": False,
+        "description": (
+            "One unified development harness. This version has only the hook "
+            "runner, not the workflows, agents, or guard hooks."
+        ),
+        "short": "Hook runner for a unified development harness.",
+        "long": (
+            "The base of a unified development harness for Claude Code, "
+            "Codex, Copilot CLI, and Devin. This version has the hook runner "
+            "and one test hook that is off by default. It has no workflows, "
+            "agents, or guard hooks yet, so it does not change how an agent "
+            "works. Hooks need Node on PATH. Plugin hooks can fail open in "
+            "Devin, so a guard hook is advice there, not a guarantee."
+        ),
+        "keywords": ["harness", "hooks", "workflow"],
+        "prompts": [
+            "Install the nikki-stack hooks.",
+        ],
+    },
+    {
         "name": "shunt",
         "version": "1.0.1",
         "marketplace_version": True,
@@ -552,7 +583,7 @@ def hook_wiring_paths(plugin: dict[str, object]) -> dict[str, Path]:
         if "copilot" in plugin.get("hooks", []):
             raise ValueError(f"{plugin['name']}: copilot and devin hooks both use hooks.json")
         del paths["copilot"]
-    paths["devin"] = Path("hooks.json")
+    paths["devin"] = Path(str(plugin.get("devin_hook_path", "hooks.json")))
     return paths
 
 
@@ -957,11 +988,14 @@ def wanted_files(root: Path) -> dict[Path, str]:
                 codex_manifest(plugin)
             )
         if "devin_manifest" in plugin:
-            files[plugin_root / ".devin-plugin/plugin.json"] = render({
+            devin = {
                 "name": plugin["name"],
                 "version": version_of(plugin),
                 **plugin["devin_manifest"],
-            })
+            }
+            if devin_path := plugin.get("devin_hook_path"):
+                devin["hooks"] = {"paths": [devin_path], "exclusive": True}
+            files[plugin_root / ".devin-plugin/plugin.json"] = render(devin)
         if sources := plugin.get("devin_rule_sources"):
             sections = []
             for source in sources:

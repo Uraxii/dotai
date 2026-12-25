@@ -1,10 +1,10 @@
 # dotai
 
 Skills and agents for Claude Code, Codex, GitHub Copilot CLI, Devin, opencode,
-and Hermes, written in the open Agent Skills format. Twenty-one plugins live under
+and Hermes, written in the open Agent Skills format. Twenty-two plugins live under
 `plugins/`, and each one installs on its own. `pstack` carries the shared
 machinery: the poteto-mode workflow, the principles, the playbooks, and the
-agent files. The other twenty each cover one tool or one job. Only
+agent files. The other twenty-one each cover one tool or one job. Only
 `codex-worker` refers to `pstack` skills and agents, so install it next to
 `pstack`.
 
@@ -31,6 +31,7 @@ agent files. The other twenty each cover one tool or one job. Only
 | `gaming` | Install ANR FG frame generation into PC games through OptiScaler, with GPU spoofing and per-game recipes. |
 | `nexus-mods` | Manage Nexus Mods with Vortex on Windows. |
 | `steer` | Harness hooks that steer agent behaviour, independent of any skill. |
+| `nikki-stack` | One unified development harness. This version has only the hook runner, not the workflows, agents, or guard hooks. |
 | `shunt` | Delegate large reads to subagents to save main-agent context. |
 | `personal-instructions` | Inject a hand-edited instructions.md at session start and, where the harness has a subagent-start hook, subagent start. |
 | `mise` | Set up and change mise in a repository: tools, environment values, tasks, the lockfile, test runs, and CI. |
