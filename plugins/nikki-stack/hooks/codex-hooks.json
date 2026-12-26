@@ -59,11 +59,6 @@
             "type": "command",
             "command": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" codex post-tool tool:loop-and-scope",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" codex post-tool tool:run-journal",
-            "timeout": 10
           }
         ]
       },

@@ -74,12 +74,6 @@
       },
       {
         "type": "command",
-        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot post-tool tool:run-journal || exit 0",
-        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot post-tool tool:run-journal; exit 0",
-        "timeoutSec": 10
-      },
-      {
-        "type": "command",
         "matcher": "view|create|edit|str_replace_editor|apply_patch",
         "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot post-tool edit:code-quality || exit 0",
         "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot post-tool edit:code-quality; exit 0",
@@ -97,14 +91,6 @@
         "type": "command",
         "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot prompt edit:code-quality || exit 0",
         "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot prompt edit:code-quality; exit 0",
-        "timeoutSec": 10
-      }
-    ],
-    "postToolUseFailure": [
-      {
-        "type": "command",
-        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot post-tool-failure tool:run-journal || exit 0",
-        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot post-tool-failure tool:run-journal; exit 0",
         "timeoutSec": 10
       }
     ],

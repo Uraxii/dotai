@@ -6,7 +6,6 @@ const NATIVE_EVENT_NAMES = {
   prompt: 'UserPromptSubmit',
   'pre-tool': 'PreToolUse',
   'post-tool': 'PostToolUse',
-  'post-tool-failure': 'PostToolUseFailure',
 };
 
 function requiredString(value, field) {
@@ -85,12 +84,11 @@ function readTool(tools, name, args, cwd) {
   return { ...tool, name };
 }
 
-function normalEvent({ harness, type, sessionId, agentId, source, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs }) {
+function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs }) {
   if (!Object.hasOwn(NATIVE_EVENT_NAMES, type)) throw new Error(`unknown event ${type}`);
   const cwd = resolve(inputCwd ?? '');
   const hasTool = type !== 'session-start' && type !== 'prompt';
   return {
-    harness,
     type,
     sessionId: sessionId ?? null,
     agentId: agentId ?? null,
@@ -103,8 +101,7 @@ function normalEvent({ harness, type, sessionId, agentId, source, cwd: inputCwd,
   };
 }
 
-const snakeCaseEventReader = (harness, tools, cwdOf) => (type, input) => normalEvent({
-  harness,
+const snakeCaseEventReader = (tools, cwdOf) => (type, input) => normalEvent({
   type,
   sessionId: input.session_id,
   agentId: input.agent_id,
@@ -120,10 +117,6 @@ const snakeCaseEventReader = (harness, tools, cwdOf) => (type, input) => normalE
 function devinCwd(input) {
   return resolve(input.cwd || process.env.DEVIN_PROJECT_DIR || '', input.tool_input?.workdir ?? '');
 }
-
-// Devin has one event for all calls. The other harnesses have their own event for a failure, or do not tell.
-const readDevinEvent = snakeCaseEventReader('devin', devinTools, devinCwd);
-const devinEventType = (type, input) => (type === 'post-tool' && input.tool_response?.success === false ? 'post-tool-failure' : type);
 
 function copilotToolArgs({ toolName, toolArgs }) {
   return typeof toolArgs === 'string' && toolName !== 'apply_patch' ? JSON.parse(toolArgs) : toolArgs;
@@ -151,16 +144,15 @@ const confirmAsDeny = (result) => (result.confirm
 
 export const adapters = {
   claude: {
-    readEvent: snakeCaseEventReader('claude', claudeTools, (input) => input.cwd),
+    readEvent: snakeCaseEventReader(claudeTools, (input) => input.cwd),
     formatResult: formatClaudeResult,
   },
   codex: {
-    readEvent: snakeCaseEventReader('codex', codexTools, (input) => input.cwd),
+    readEvent: snakeCaseEventReader(codexTools, (input) => input.cwd),
     formatResult: (type, result) => formatClaudeResult(type, confirmAsDeny(result)),
   },
   copilot: {
     readEvent: (type, input) => normalEvent({
-      harness: 'copilot',
       type,
       sessionId: input.sessionId,
       source: input.source,
@@ -174,7 +166,7 @@ export const adapters = {
     formatResult: (type, result) => permission(result) ?? { additionalContext: result.context },
   },
   devin: {
-    readEvent: (type, input) => readDevinEvent(devinEventType(type, input), input),
+    readEvent: snakeCaseEventReader(devinTools, devinCwd),
     formatResult: (type, result) => {
       const { deny, context } = confirmAsDeny(result);
       return deny ? { decision: 'block', reason: deny } : claudeContext(type, context);

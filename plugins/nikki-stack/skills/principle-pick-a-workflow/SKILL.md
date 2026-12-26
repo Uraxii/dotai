@@ -200,7 +200,7 @@ Keep the list in the task tool of the harness:
 
 Path: `.ai/runs/<name>/`, at the root of the repository. The name is `<date>-<time>-<workflow>-<short name>`, for example `2026-12-25-1405-fix-defect-login-timeout`. `hand-off` and `resume-work` use the directory of the run that they save or restore.
 
-The builder writes in the directory of its own stage, and in `prototype/` in a `prototype` run. A hook writes `tools.jsonl`. You write all other files.
+The builder writes in the directory of its own stage, and in `prototype/` in a `prototype` run. You write all other files.
 
 Keep the record with the script `scripts/run-record.mjs` in the directory of this skill. Start it in the repository. Write no script of your own for the record.
 
