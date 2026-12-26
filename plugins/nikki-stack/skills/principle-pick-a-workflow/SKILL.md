@@ -264,7 +264,7 @@ Git ignores `.ai/`, so a cloud session loses it. Save the run on its own branch,
   if git fetch --quiet origin "$branch"; then git read-tree FETCH_HEAD && set -- -p FETCH_HEAD; else set --; fi &&
   git add --force --all -- ".ai/runs/$run" "$handoff" &&
   commit=$(git commit-tree "$(git write-tree)" "$@" -m "state: save $run") &&
-  git push --quiet origin "$commit:refs/heads/$branch" && echo "Saved $commit" )
+  git push --quiet origin "${commit}:refs/heads/$branch" && echo "Saved $commit" )
 ```
 
 If the save has no handoff, leave out `handoff=<handoff file> &&` and `"$handoff"`. The first save prints "couldn't find remote ref", which is correct. The save is complete when the last line is `Saved <commit>`.

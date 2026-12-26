@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { claudeCall, claudeConfirm, hookRunner, PASS, PLUGIN_ROOT } from './hook-process.mjs';
+import { claudeCall, claudeConfirm, hookRunner, PASS, PLUGIN_ROOT, temporaryDirectory } from './hook-process.mjs';
 
 const runCommand = (command) => hookRunner('bash:destructive-command')(claudeCall('Bash', { command }));
 
@@ -41,10 +42,27 @@ for (const command of allowed) {
   test(`passes: ${command}`, () => assert.deepEqual(runCommand(command), PASS));
 }
 
+const skill = readFileSync(`${PLUGIN_ROOT}/skills/principle-pick-a-workflow/SKILL.md`, 'utf8');
+const stateCommands = [...skill.matchAll(/^```bash\n(.*?)^```$/gms)]
+  .map(([, command]) => command.replaceAll('<name>', 'r1').replace('<handoff file>', '.ai/.handoffs/handoff_1.md'));
+
 test('passes the commands that save and restore a run, as the skill gives them', () => {
-  const skill = readFileSync(`${PLUGIN_ROOT}/skills/principle-pick-a-workflow/SKILL.md`, 'utf8');
-  const commands = [...skill.matchAll(/^```bash\n(.*?)^```$/gms)]
-    .map(([, command]) => command.replaceAll('<name>', 'r1').replace('<handoff file>', '.ai/.handoffs/handoff_1.md'));
-  assert.deepEqual(commands.map((command) => /git (push|archive)/.exec(command)?.[1]), ['push', 'archive']);
-  for (const command of commands) assert.deepEqual(runCommand(command), PASS);
+  assert.deepEqual(stateCommands.map((command) => /git (push|archive)/.exec(command)?.[1]), ['push', 'archive']);
+  for (const command of stateCommands) assert.deepEqual(runCommand(command), PASS);
+});
+
+const zsh = { skip: spawnSync('zsh', ['--version']).status !== 0 && 'zsh not installed' };
+test('the command that saves a run pushes the state branch in zsh', zsh, (t) => {
+  const cwd = temporaryDirectory(t);
+  const user = { GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@b', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@b' };
+  const run = (program, ...args) => spawnSync(program, args, { cwd, encoding: 'utf8', env: { ...process.env, ...user } });
+  run('git', 'init', '--quiet');
+  run('git', 'init', '--quiet', '--bare', 'origin.git');
+  run('git', 'remote', 'add', 'origin', './origin.git');
+  for (const path of ['.ai/runs/r1', '.ai/.handoffs']) mkdirSync(`${cwd}/${path}`, { recursive: true });
+  writeFileSync(`${cwd}/.ai/runs/r1/run.json`, '{}');
+  writeFileSync(`${cwd}/.ai/.handoffs/handoff_1.md`, 'handoff');
+  const { stdout, stderr } = run('zsh', '-f', '-c', stateCommands[0]);
+  assert.match(stdout, /^Saved [0-9a-f]{40}\n$/, stderr);
+  assert.equal(run('git', '-C', 'origin.git', 'ls-tree', '-r', '--name-only', 'nikki-stack-state/r1').stdout, '.ai/.handoffs/handoff_1.md\n.ai/runs/r1/run.json\n');
 });
