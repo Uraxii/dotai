@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { claudeCall, hookRunner, PASS, PLUGIN_ROOT, startRun, temporaryDirectory } from './hook-process.mjs';
@@ -88,6 +88,25 @@ test('a failed push gives a state: commit, which can be removed and restored', (
   git(second, 'remote', 'set-url', 'origin', join(root, 'missing.git'));
   state(second, 'restore', RUN);
   assert.deepEqual(readFiles(second), files);
+});
+
+test('a restore from a state: commit does not change the files of another run', (t) => {
+  const { root, project } = projectWithRun(t);
+  git(project, 'remote', 'set-url', 'origin', join(root, 'missing.git'));
+  const otherHandoff = '.ai/.handoffs/handoff_2_other.md';
+  const otherFiles = ['.ai/runs/other/run.json', otherHandoff];
+  mkdirSync(join(project, '.ai/runs/other'));
+  for (const path of otherFiles) writeFileSync(join(project, path), 'old\n');
+  state(project, 'save', 'other', otherHandoff);
+  state(project, 'save', RUN, HANDOFF);
+  writeFileSync(join(project, OUTPUT), '# Ground 2\n');
+  state(project, 'save', RUN);
+
+  for (const path of otherFiles) writeFileSync(join(project, path), 'new\n');
+  for (const path of Object.keys(files)) rmSync(join(project, path));
+  state(project, 'restore', RUN);
+  assert.deepEqual(readFiles(project), { ...files, [OUTPUT]: '# Ground 2\n' });
+  for (const path of otherFiles) assert.equal(readFileSync(join(project, path), 'utf8'), 'new\n');
 });
 
 test('the commands that start the script pass bash:destructive-command', () => {

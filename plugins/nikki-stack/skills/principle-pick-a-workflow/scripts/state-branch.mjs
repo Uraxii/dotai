@@ -60,11 +60,18 @@ function save(run, handoffFile) {
   return `The push of ${branchOf(run)} failed. Saved as the commit ${gitLine(['rev-parse', '--short', 'HEAD'])} on the current branch. It is not pushed.`;
 }
 
+/** The run directory in `commit`, and the other files that the saves of the run put in `.ai/`. A work branch also has other runs. */
+function pathsOfRun(run, commit) {
+  const saved = git(['log', '-z', '--format=', '--name-only', '--fixed-strings', `--grep=${saveSubject(run)}`, commit, '--', '.ai', ':!.ai/runs'])
+    .split('\0').filter(Boolean);
+  return git(['ls-tree', '-z', '--name-only', commit, '--', `.ai/runs/${run}`, ...new Set(saved)]).split('\0').filter(Boolean);
+}
+
 function restore(run) {
   const commit = fetchState(run)
     ?? gitLine(['log', '-1', '--format=%H', '--fixed-strings', `--grep=${saveSubject(run)}`]);
   if (!commit) throw new Error(`No state branch and no state: commit has the run ${run}.`);
-  execFileSync('tar', ['-xf', '-'], { input: git(['archive', commit, '.ai'], { encoding: 'buffer' }) });
+  execFileSync('tar', ['-xf', '-'], { input: git(['archive', commit, '--', ...pathsOfRun(run, commit)], { encoding: 'buffer' }) });
   return `Restored .ai/runs/${run} from the commit ${commit.slice(0, 7)}.`;
 }
 
