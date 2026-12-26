@@ -137,6 +137,31 @@ test('restores the newest save, from the state branch or from a state: commit on
   assert.equal(restored('after-the-next-push'), 'third, pushed\n');
 });
 
+test('a dot in the name of a run does not match the save of another run', (t) => {
+  const { root, project } = projectWithRun(t);
+  for (const [time, run] of [['10:00:00', 'x-v1.2'], ['11:00:00', 'x-v1-2']]) {
+    mkdirSync(join(project, '.ai/runs', run));
+    writeFileSync(join(project, '.ai/runs', run, 'run.json'), `${run}\n`);
+    stateAt(time, project, 'save', run);
+    git(project, 'remote', 'set-url', '--push', 'origin', join(root, 'missing.git'));
+  }
+  rmSync(join(project, '.ai/runs'), { recursive: true });
+  writeFileSync(join(project, 'app.js'), 'not committed\n');
+  state(project, 'restore', 'x-v1.2');
+  assert.equal(readFileSync(join(project, '.ai/runs/x-v1.2/run.json'), 'utf8'), 'x-v1.2\n');
+  assert.equal(readFileSync(join(project, 'app.js'), 'utf8'), 'not committed\n');
+});
+
+test('a restore fails when the newest save does not have the run directory', (t) => {
+  const { project } = projectWithRun(t);
+  stateAt('10:00:00', project, 'save', RUN);
+  rmSync(join(project, `.ai/runs/${RUN}`), { recursive: true });
+  stateAt('11:00:00', project, 'save', RUN);
+  const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, 'restore', RUN], { cwd: project, env, encoding: 'utf8' });
+  assert.deepEqual([status, stdout], [1, '']);
+  assert.match(stderr, /pathspec '\.ai\/runs\/\S+' did not match any files/);
+});
+
 test('the commands that start the script pass bash:destructive-command', () => {
   for (const args of [`save ${RUN} ${HANDOFF}`, `restore ${RUN}`, 'remove-state-commit']) {
     assert.deepEqual(hookRunner('bash:destructive-command')(claudeCall('Bash', { command: `node "${SCRIPT}" ${args}` })), PASS);

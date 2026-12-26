@@ -10,7 +10,8 @@ import { join } from 'node:path';
 
 const branchOf = (run) => `nikki-stack-state/${run}`;
 const saveSubject = (run) => `state: save ${run}`;
-const onlySavesOf = (run) => ['--basic-regexp', `--grep=^${saveSubject(run)}$`];
+const literalPattern = (text) => text.replace(/[\\.*^$[]/g, '\\$&');
+const onlySavesOf = (run) => ['--basic-regexp', `--grep=^${literalPattern(saveSubject(run))}$`];
 
 const git = (args, options) => execFileSync('git', args, {
   encoding: 'utf8', maxBuffer: Infinity, stdio: ['ignore', 'pipe', 'inherit'], ...options,
@@ -65,7 +66,9 @@ function save(run, handoffFile) {
 function pathsOfRun(run, commit) {
   const saved = git(['log', '-z', '--format=', '--name-only', ...onlySavesOf(run), commit, '--', '.ai', ':!.ai/runs'])
     .split('\0').filter(Boolean);
-  return git(['ls-tree', '-z', '--name-only', commit, '--', `.ai/runs/${run}`, ...new Set(saved)]).split('\0').filter(Boolean);
+  const runDirectory = `.ai/runs/${run}`;
+  // The run directory is always in the list: git archive then fails if the commit does not have it, and never writes the full tree.
+  return [runDirectory, ...git(['ls-tree', '-z', '--name-only', commit, '--', runDirectory, ...new Set(saved)]).split('\0').filter(Boolean)];
 }
 
 /** The newest save of the run, on its state branch or on any branch here. A failed push leaves an older state branch on the remote. */
