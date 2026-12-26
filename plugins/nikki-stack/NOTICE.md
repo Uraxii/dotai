@@ -35,6 +35,7 @@ Two workflows are the text of their sources in [Uraxii/dotai @ 5a1d921](https://
   - Moved: "Make the work durable" is the last step, so that the commit includes the handoff. The pstack "Reply" is in "Deliver the handoff".
   - The default directory is `.ai/.handoffs/`, not `.handoffs/`.
   - New text, in the last step: commit the work that the pickup needs, with the handoff, to a throwaway branch and push it, but not the entire `.ai` folder.
+- `workflow-prototype`, step 1 of "Keep": one rule, "Capture it when done", from mpocock `skills/prototype/SKILL.md` ((c) 2026 Matt Pocock, [MIT](LICENSE-mpocock)). Cut: "Fold any validated decision into the real code, then", because the `add-feature` run does that.
 - `workflow-resume-work`, from pstack `playbooks/session-pickup.md`.
   - The first sentence names the handoff, not the checkpoint of `resume.mjs`, and "pointer" is changed to "handoff".
   - Cut: the sentence on what a checkpoint read gives, and the pointer to the rules on human rulings in the pstack `why` skill.

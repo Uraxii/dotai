@@ -53,8 +53,9 @@ The `builder` removes the marked code that is next to the real code. The files i
 
 "Keep" does not move the code to the product.
 
-1. If there is marked code next to the real code, the `builder` copies it to `prototype/` and then removes it from the real code.
-2. Show the plan of a new `add-feature` run by `pipeline`. When the user confirms it, start the run. Name the path of this run in its `request.md`. Its Ground and Design read `decisions.md` and `prototype/`. The test policy and the gates apply there.
+1. Capture the prototype itself as a **primary source**: commit it to a throwaway branch, out of main, and leave a context pointer to that branch on the implementation issue. Capture the answer too (the verdict and the question it settled) in the issue or a commit. The main branch keeps only the validated decision.
+2. If there is marked code next to the real code, the `builder` then removes it from the real code.
+3. Show the plan of a new `add-feature` run by `pipeline`. When the user confirms it, start the run. Name the throwaway branch and the path of this run in its `request.md`. Its Ground and Design read `decisions.md` and `prototype/`. The test policy and the gates apply there.
 
 ## Gates
 
@@ -62,4 +63,4 @@ No Gate 1 and no Gate 2. Throwaway code never goes into a commit of product code
 
 ## Result
 
-The answer to the question, and what showed it. After "keep", also a run directory that the `add-feature` run reads.
+The answer to the question, and what showed it. After "keep", also a throwaway branch and a run directory that the `add-feature` run reads.
