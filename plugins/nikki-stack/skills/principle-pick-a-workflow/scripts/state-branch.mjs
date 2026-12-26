@@ -10,6 +10,7 @@ import { join } from 'node:path';
 
 const branchOf = (run) => `nikki-stack-state/${run}`;
 const saveSubject = (run) => `state: save ${run}`;
+const onlySavesOf = (run) => ['--basic-regexp', `--grep=^${saveSubject(run)}$`];
 
 const git = (args, options) => execFileSync('git', args, {
   encoding: 'utf8', maxBuffer: Infinity, stdio: ['ignore', 'pipe', 'inherit'], ...options,
@@ -62,14 +63,22 @@ function save(run, handoffFile) {
 
 /** The run directory in `commit`, and the other files that the saves of the run put in `.ai/`. A work branch also has other runs. */
 function pathsOfRun(run, commit) {
-  const saved = git(['log', '-z', '--format=', '--name-only', '--fixed-strings', `--grep=${saveSubject(run)}`, commit, '--', '.ai', ':!.ai/runs'])
+  const saved = git(['log', '-z', '--format=', '--name-only', ...onlySavesOf(run), commit, '--', '.ai', ':!.ai/runs'])
     .split('\0').filter(Boolean);
   return git(['ls-tree', '-z', '--name-only', commit, '--', `.ai/runs/${run}`, ...new Set(saved)]).split('\0').filter(Boolean);
 }
 
+/** The newest save of the run, on its state branch or on any branch here. A failed push leaves an older state branch on the remote. */
+function newestSave(run) {
+  const fetched = fetchState(run);
+  // A rebase of the work branch keeps the author date. For equal dates, --topo-order puts a later save before its parent.
+  const saves = gitLine(['log', '--topo-order', '--format=%at %H', ...onlySavesOf(run), '--all', ...(fetched ? [fetched] : [])]);
+  const [newest] = saves.split('\n').sort((a, b) => Number.parseInt(b, 10) - Number.parseInt(a, 10));
+  return newest.split(' ')[1];
+}
+
 function restore(run) {
-  const commit = fetchState(run)
-    ?? gitLine(['log', '-1', '--format=%H', '--fixed-strings', `--grep=${saveSubject(run)}`]);
+  const commit = newestSave(run);
   if (!commit) throw new Error(`No state branch and no state: commit has the run ${run}.`);
   execFileSync('tar', ['-xf', '-'], { input: git(['archive', commit, '--', ...pathsOfRun(run, commit)], { encoding: 'buffer' }) });
   return `Restored .ai/runs/${run} from the commit ${commit.slice(0, 7)}.`;

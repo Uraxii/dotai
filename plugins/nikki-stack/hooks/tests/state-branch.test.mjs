@@ -15,13 +15,14 @@ const files = { [RUN_JSON]: '{"workflow":"fix-defect"}\n', [OUTPUT]: '# Ground\n
 const identity = Object.fromEntries(['AUTHOR', 'COMMITTER'].flatMap((role) => [[`GIT_${role}_NAME`, 'T'], [`GIT_${role}_EMAIL`, 't@example.com']]));
 const env = { ...process.env, ...identity, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
 
-function command(cwd, program, args) {
-  const { status, stdout, stderr } = spawnSync(program, args, { cwd, env, encoding: 'utf8' });
+function command(cwd, program, args, extraEnv = {}) {
+  const { status, stdout, stderr } = spawnSync(program, args, { cwd, env: { ...env, ...extraEnv }, encoding: 'utf8' });
   assert.equal(status, 0, stderr);
   return stdout.trim();
 }
 const git = (cwd, ...args) => command(cwd, 'git', args);
 const state = (cwd, ...args) => command(cwd, process.execPath, [SCRIPT, ...args]);
+const stateAt = (time, cwd, ...args) => command(cwd, process.execPath, [SCRIPT, ...args], { GIT_AUTHOR_DATE: `2026-12-25T${time}Z` });
 const readFiles = (cwd) => Object.fromEntries(Object.keys(files).map((path) => [path, readFileSync(join(cwd, path), 'utf8')]));
 
 /** A clone with one commit, a run directory that Git ignores, and a bare repository as its remote. */
@@ -107,6 +108,33 @@ test('a restore from a state: commit does not change the files of another run', 
   state(project, 'restore', RUN);
   assert.deepEqual(readFiles(project), { ...files, [OUTPUT]: '# Ground 2\n' });
   for (const path of otherFiles) assert.equal(readFileSync(join(project, path), 'utf8'), 'new\n');
+});
+
+test('restores the newest save, from the state branch or from a state: commit on any branch', (t) => {
+  const { root, remote, project } = projectWithRun(t);
+  const save = (time, text, run = RUN) => {
+    writeFileSync(join(project, `.ai/runs/${run}/run.json`), text);
+    stateAt(time, project, 'save', run);
+  };
+  const restored = (name) => {
+    const clone = join(root, name);
+    git(root, 'clone', '--quiet', remote, clone);
+    state(clone, 'restore', RUN);
+    return readFileSync(join(clone, RUN_JSON), 'utf8');
+  };
+  git(project, 'switch', '--quiet', '-c', 'fix/login');
+  save('10:00:00', 'first, pushed\n');
+
+  git(project, 'remote', 'set-url', '--push', 'origin', join(root, 'missing.git'));
+  save('11:00:00', 'second, not pushed\n');
+  mkdirSync(join(project, `.ai/runs/${RUN}-2`));
+  save('12:00:00', 'a run with a longer name\n', `${RUN}-2`);
+  git(project, 'remote', 'set-url', '--push', 'origin', remote);
+  git(project, 'push', '--quiet', 'origin', 'fix/login');
+  assert.equal(restored('after-the-failed-push'), 'second, not pushed\n');
+
+  save('13:00:00', 'third, pushed\n');
+  assert.equal(restored('after-the-next-push'), 'third, pushed\n');
 });
 
 test('the commands that start the script pass bash:destructive-command', () => {
