@@ -215,6 +215,20 @@
       "category": "Productivity"
     },
     {
+      "name": "nikki-stack",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/Uraxii/dotai.git",
+        "ref": "main",
+        "path": "plugins/nikki-stack"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
       "name": "shunt",
       "source": {
         "source": "url",

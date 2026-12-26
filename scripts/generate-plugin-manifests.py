@@ -5,7 +5,8 @@ Every plugin in the repository needs a `plugin.json`, a
 `.claude-plugin/plugin.json`, and a `.codex-plugin/plugin.json`, and each
 must appear in `.claude-plugin/marketplace.json`, in
 `.agents/plugins/marketplace.json`, and in the plugin table in `README.md`.
-Each plugin and each of its skills also gets a `README.md`, except a
+A plugin with an `agent-roles/` directory gets one agent file per role and
+harness. Each plugin and each of its skills also gets a `README.md`, except a
 plugin README listed in HAND_WRITTEN_READMES. The pstack skills' copies of
 the model defaults in `plugins/pstack/models.json` are restamped too.
 That is three manifests, two marketplace entries, and one table row per
@@ -47,6 +48,54 @@ HOOK_WIRING_PATHS = {
     "codex": Path("hooks/codex-hooks.json"),
     "copilot": Path("hooks.json"),
 }
+
+# A plugin with an `agent-roles/` directory writes each agent one time there.
+# The role frontmatter names tools by function and a model tier; these tables
+# give the real name in each harness.
+AGENT_TOOLS = {
+    "claude": {
+        "read": ["Read"], "search": ["Grep", "Glob"], "shell": ["Bash"],
+        "write": ["Write"], "edit": ["Edit"],
+    },
+    "copilot": {
+        "read": ["read"], "search": ["search"], "shell": ["execute"],
+        "write": ["edit"], "edit": ["edit"],
+    },
+    "devin": {
+        "read": ["read"], "search": ["grep", "glob"], "shell": ["exec"],
+        "write": ["write"], "edit": ["edit"],
+    },
+}
+AGENT_MODELS = {
+    "claude": {"largest": "opus", "middle": "sonnet", "smallest": "haiku"},
+    "copilot": {
+        "largest": "claude-opus-5.5",
+        "middle": "claude-sonnet-5.5",
+        "smallest": "claude-haiku-5.5",
+    },
+    "devin": {"largest": "opus", "middle": "sonnet", "smallest": "swe"},
+    "codex": {
+        "largest": "gpt-6.3-astra",
+        "middle": "gpt-6.2-sol",
+        "smallest": "gpt-6-luna",
+    },
+}
+# Devin has no manifest field for agents and reads only `agents/<name>.md`.
+AGENT_PATHS = {
+    "claude": "agents/claude/{}.md",
+    "copilot": "agents/copilot/{}.agent.md",
+    "devin": "agents/{}.md",
+    "codex": "agents/codex/{}.toml",
+}
+# Fills `{skills_directory}` in a role file. Only Claude Code is known to
+# replace a variable in the text of an agent file.
+AGENT_SKILLS_DIRECTORY = {
+    "claude": "`${CLAUDE_PLUGIN_ROOT}/skills`",
+    "copilot": "the path that your brief gives",
+    "devin": "the path that your brief gives",
+    "codex": "the path that your brief gives",
+}
+
 
 def pstack_entry() -> dict[str, object]:
     """pstack is the michael-denyer/pstack-claude plugin.
@@ -421,6 +470,53 @@ PLUGINS: list[dict[str, object]] = [
         ],
     },
     {
+        "name": "nikki-stack",
+        "version": "0.1.0",
+        "hooks": ["claude", "codex", "copilot", "devin"],
+        "agents": ["claude", "copilot", "devin", "codex"],
+        "copilot_hook_path": "hooks/copilot-hooks.json",
+        "devin_hook_path": "hooks/devin-hooks.json",
+        "devin_manifest": {
+            "description": (
+                "Guard hooks, stage agents, and skills for a unified development "
+                "harness. Plugin hooks can fail open in Devin, so a guard hook is "
+                "advice there."
+            ),
+        },
+        "description": (
+            "One unified development harness. This version has the guard "
+            "hooks, the stage agents, the principle skills, the 13 workflows, "
+            "a skill linter, and a code-quality hook."
+        ),
+        "short": "Guard hooks, stage agents, and skills for one development harness.",
+        "long": (
+            "The base of a unified development harness for Claude Code, "
+            "Codex, Copilot CLI, and Devin. This version has a hook runner and "
+            "eight guard hooks. They ask you to confirm a destructive command, "
+            "or block it where the harness cannot ask. They stop skipped Git "
+            "hooks and weaker lint settings, give guidance before a Markdown "
+            "write, apply your own hookify rule files, and warn about loops, "
+            "wide changes, and a large context. It has six agents: explorer, "
+            "architect, critic, builder, reviewer, and security-reviewer. It has "
+            "the entry skill pipeline, which shows a plan and waits for you to "
+            "confirm it, 24 principle skills, and four skills for exploring, "
+            "designing, reviewing, and security review. "
+            "It has 13 workflows, each with its own playbook, and a skill "
+            "linter. The code-quality hook edit:code-quality gives the rules for "
+            "the file type that the agent works on, and denies an edit that "
+            "breaks one of 5 rules. It needs Python and Ruff for the Python "
+            "rules, and ESLint with a project config for the JavaScript and "
+            "TypeScript rule. To turn a hook off, put its ID in "
+            "NIKKI_STACK_DISABLED_HOOKS. Hooks need Node on PATH. "
+            "Plugin hooks can fail open in Devin, so a guard hook is advice "
+            "there, not a guarantee."
+        ),
+        "keywords": ["harness", "hooks", "workflow"],
+        "prompts": [
+            "Install the nikki-stack hooks.",
+        ],
+    },
+    {
         "name": "shunt",
         "version": "1.0.1",
         "marketplace_version": True,
@@ -538,8 +634,61 @@ def version_of(plugin: dict[str, object]) -> str:
 
 
 def claude_agent_paths(plugin: dict[str, object], root: Path = REPOSITORY_ROOT) -> list[str]:
-    agents = root / "plugins" / str(plugin["name"]) / "agents" / "claude"
-    return [f"./agents/claude/{path.name}" for path in sorted(agents.glob("*.md"))]
+    plugin_root = root / "plugins" / str(plugin["name"])
+    # Role files come first: on the first run the generated files do not exist yet.
+    agents = sorted((plugin_root / "agent-roles").glob("*.md")) or sorted(
+        (plugin_root / "agents" / "claude").glob("*.md")
+    )
+    return [f"./agents/claude/{path.name}" for path in agents]
+
+
+def agent_file(harness: str, role_text: str, role_path: Path) -> str:
+    """Render one role file as the agent file of one harness."""
+    _, frontmatter, body = role_text.split("---\n", 2)
+    role = dict(line.split(": ", 1) for line in frontmatter.splitlines())
+    body = body.strip().replace("{skills_directory}", AGENT_SKILLS_DIRECTORY[harness])
+    note = f"# Generated from {role_path} by scripts/generate-plugin-manifests.py."
+    model = AGENT_MODELS[harness][role["tier"]]
+    if harness == "codex":
+        if "'''" in body:
+            raise ValueError(f"{role_path}: ''' ends the TOML string")
+        return (
+            f"{note}\n"
+            f"name = {json.dumps(role['name'])}\n"
+            f"description = {json.dumps(role['description'])}\n"
+            f"model = {json.dumps(model)}\n"
+            f"developer_instructions = '''\n{body}\n'''\n"
+        )
+    tools = list(dict.fromkeys(
+        name
+        for function in role["tools"].split(", ")
+        for name in AGENT_TOOLS[harness][function]
+    ))
+    tools_key = "allowed-tools" if harness == "devin" else "tools"
+    return "\n".join([
+        "---",
+        note,
+        f"name: {role['name']}",
+        f"description: {json.dumps(role['description'])}",
+        f"{tools_key}:",
+        *(f"  - {tool}" for tool in tools),
+        f"model: {model}",
+        "---",
+        "",
+        body,
+        "",
+    ])
+
+
+def agent_files(plugin: dict[str, object], root: Path) -> dict[Path, str]:
+    plugin_root = Path("plugins") / str(plugin["name"])
+    return {
+        plugin_root / AGENT_PATHS[harness].format(role.stem): agent_file(
+            harness, role.read_text(encoding="utf-8"), role.relative_to(root)
+        )
+        for role in sorted((root / plugin_root / "agent-roles").glob("*.md"))
+        for harness in plugin["agents"]
+    }
 
 
 def hook_wiring_paths(plugin: dict[str, object]) -> dict[str, Path]:
@@ -552,7 +701,7 @@ def hook_wiring_paths(plugin: dict[str, object]) -> dict[str, Path]:
         if "copilot" in plugin.get("hooks", []):
             raise ValueError(f"{plugin['name']}: copilot and devin hooks both use hooks.json")
         del paths["copilot"]
-    paths["devin"] = Path("hooks.json")
+    paths["devin"] = Path(str(plugin.get("devin_hook_path", "hooks.json")))
     return paths
 
 
@@ -936,6 +1085,7 @@ def wanted_files(root: Path) -> dict[Path, str]:
         if plugin is PSTACK:
             continue
         plugin_root = Path("plugins") / str(plugin["name"])
+        files.update(agent_files(plugin, root))
         copilot = core_manifest(plugin)
         if "copilot" in plugin.get("agents", []):
             copilot["agents"] = "./agents/copilot/"
@@ -957,11 +1107,14 @@ def wanted_files(root: Path) -> dict[Path, str]:
                 codex_manifest(plugin)
             )
         if "devin_manifest" in plugin:
-            files[plugin_root / ".devin-plugin/plugin.json"] = render({
+            devin = {
                 "name": plugin["name"],
                 "version": version_of(plugin),
                 **plugin["devin_manifest"],
-            })
+            }
+            if devin_path := plugin.get("devin_hook_path"):
+                devin["hooks"] = {"paths": [devin_path], "exclusive": True}
+            files[plugin_root / ".devin-plugin/plugin.json"] = render(devin)
         if sources := plugin.get("devin_rule_sources"):
             sections = []
             for source in sources:
@@ -1136,8 +1289,8 @@ def main(arguments: list[str] | None = None, root: Path = REPOSITORY_ROOT) -> in
             for relative in changed:
                 print(f"  {relative}")
             print(
-                "Edit PLUGINS in the generator or plugins/pstack/models.json "
-                "and rerun it, never the file itself."
+                "Edit PLUGINS in the generator, plugins/pstack/models.json, or "
+                "the plugin's agent-roles/ and rerun it, never the file itself."
             )
         if missing_wiring:
             print("These declared plugin hook wiring files are missing:")

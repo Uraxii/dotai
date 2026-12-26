@@ -1,0 +1,107 @@
+{
+  "PreToolUse": [
+    {
+      "matcher": "^(exec|shell_command)$",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin pre-tool bash:destructive-command; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        },
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin pre-tool bash:skip-git-hooks; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        },
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin pre-tool any:user-rules; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        }
+      ]
+    },
+    {
+      "matcher": "^(write|edit|notebook_edit|apply_patch)$",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin pre-tool edit:config-protection; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        },
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin pre-tool edit:markdown-guidance; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        },
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin pre-tool edit:compact-suggestion; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        },
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin pre-tool any:user-rules; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        },
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin pre-tool edit:code-quality; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        }
+      ]
+    }
+  ],
+  "PostToolUse": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin post-tool tool:loop-and-scope; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        },
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin post-tool prompt:handoff-flag; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        }
+      ]
+    },
+    {
+      "matcher": "^(read|write|edit|notebook_edit|apply_patch)$",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin post-tool edit:code-quality; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        }
+      ]
+    }
+  ],
+  "UserPromptSubmit": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin prompt any:user-rules; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        },
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin prompt edit:code-quality; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        }
+      ]
+    }
+  ],
+  "SessionStart": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin session-start edit:code-quality; fi; done; echo 'nikki-stack: plugin root not found' >&2",
+          "timeout": 10
+        }
+      ]
+    }
+  ]
+}

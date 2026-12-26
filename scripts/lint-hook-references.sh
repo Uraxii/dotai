@@ -56,7 +56,8 @@ check() {
         "git update-index --chmod=+x ${plugin#"$root"/}/hooks/$name, or run it with bash"
   fi
 
-  if [ "$field" = powershell ] && [[ "$command" != *'; exit $LASTEXITCODE' ]]; then
+  # run-hook.mjs never denies with an exit status, so its commands can hide a failure to start.
+  if [ "$field" = powershell ] && [[ "$command" != *'; exit $LASTEXITCODE' && "$command" != *run-hook.mjs*'; exit 0' ]]; then
     fail "$event" "$field" "does not end with '; exit \$LASTEXITCODE', so Copilot never sees the hook's exit status" \
       "append '; exit \$LASTEXITCODE'"
   fi
@@ -74,8 +75,8 @@ for manifest in "$root"/plugins/*/hooks.json "$root"/plugins/*/hooks/*.json; do
 
   events=.hooks
   case "${manifest#"$plugin"/}" in
-    hooks.json)
-      if jq -e 'type == "object" and (.hooks | type == "object")' "$manifest" >/dev/null; then
+    hooks.json | hooks/devin-hooks.json)
+      if [ "${manifest##*/}" = hooks.json ] && jq -e 'type == "object" and (.hooks | type == "object")' "$manifest" >/dev/null; then
         allowed=PLUGIN_ROOT
       else
         if ! jq -e 'type == "object" and all(.[]; type == "array")' "$manifest" >/dev/null; then

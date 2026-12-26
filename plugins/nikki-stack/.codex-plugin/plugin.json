@@ -1,0 +1,34 @@
+{
+  "name": "nikki-stack",
+  "version": "0.1.0",
+  "description": "One unified development harness. This version has the guard hooks, the stage agents, the principle skills, the 13 workflows, a skill linter, and a code-quality hook.",
+  "author": {
+    "name": "Uraxii",
+    "url": "https://github.com/Uraxii"
+  },
+  "homepage": "https://github.com/Uraxii/dotai",
+  "repository": "https://github.com/Uraxii/dotai",
+  "keywords": [
+    "codex",
+    "skills",
+    "harness",
+    "hooks",
+    "workflow"
+  ],
+  "skills": "./skills/",
+  "hooks": "./hooks/codex-hooks.json",
+  "interface": {
+    "displayName": "nikki-stack",
+    "shortDescription": "Guard hooks, stage agents, and skills for one development harness.",
+    "longDescription": "The base of a unified development harness for Claude Code, Codex, Copilot CLI, and Devin. This version has a hook runner and eight guard hooks. They ask you to confirm a destructive command, or block it where the harness cannot ask. They stop skipped Git hooks and weaker lint settings, give guidance before a Markdown write, apply your own hookify rule files, and warn about loops, wide changes, and a large context. It has six agents: explorer, architect, critic, builder, reviewer, and security-reviewer. It has the entry skill pipeline, which shows a plan and waits for you to confirm it, 24 principle skills, and four skills for exploring, designing, reviewing, and security review. It has 13 workflows, each with its own playbook, and a skill linter. The code-quality hook edit:code-quality gives the rules for the file type that the agent works on, and denies an edit that breaks one of 5 rules. It needs Python and Ruff for the Python rules, and ESLint with a project config for the JavaScript and TypeScript rule. To turn a hook off, put its ID in NIKKI_STACK_DISABLED_HOOKS. Hooks need Node on PATH. Plugin hooks can fail open in Devin, so a guard hook is advice there, not a guarantee.",
+    "developerName": "Uraxii",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Skills",
+      "Hooks"
+    ],
+    "defaultPrompt": [
+      "Install the nikki-stack hooks."
+    ]
+  }
+}
