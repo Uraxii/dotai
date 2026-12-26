@@ -22,7 +22,7 @@ Copy this list verbatim into the task list:
 2. Ground (`explorer`): find the files that already cover the subject, the conventions of the files next to it, and each file that names it.
 3. Clarify (you): ask what is open, and write the criteria by `principle-acceptance-criteria`.
 4. Draft (`builder`): write the file by the rules for skill authors.
-5. Lint (`builder`): run the linter, the checks of the repository for these files, and the tests of each script that changed.
+5. Lint (`builder`): check the paths and links, run the checks of the repository for these files, and run the tests of each script that changed.
 6. Review (`reviewer`): check the file against the criteria, the rules for skill authors, and the conventions of the repository.
 7. Commit (you): Gate 2, then commit.
 
@@ -34,19 +34,13 @@ Copy this list verbatim into the task list:
 
 ## Lint
 
-Give this command to the `builder`, with the directory of this skill and each file or directory that changed:
-
-```
-node <directory of this skill>/scripts/lint-skill-files.mjs <file or directory>...
-```
-
-It checks that the necessary keys are there, that each named file exists, and that each local link works. It prints one line for each problem. Exit code 0 is a pass, 1 is a failure, and 2 means that it checked nothing, which is not a pass.
+Check that each path and link in the changed files exists.
 
 A failure in Lint, or a blocking finding in Review, goes back to Draft. Then Lint and Review run again.
 
 ## Result
 
-The file, a linter run with no problem, and the review findings. Gate 2 is the only gate, unless Design ran.
+The file, a Lint stage with no problem, and the review findings. Gate 2 is the only gate, unless Design ran.
 
 ## Rules for skill authors
 
