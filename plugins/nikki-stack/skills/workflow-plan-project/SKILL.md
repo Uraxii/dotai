@@ -34,7 +34,7 @@ What is different from the shared pipeline:
 
 - **Clarify:** also agree what is out of scope, and who must see the tasks.
 - **Split:** you split the work by the rules below, and the user approves the split.
-- **Publish:** you write the approved tasks to `tasks.md`. If other people must see them, also make one GitHub Issue for each task, blocking tasks first, so that each issue can name the issues that block it. Then save the run with the `save` command.
+- **Publish:** you write the approved tasks to `tasks.md`. If other people must see them, also make one GitHub Issue for each task, blocking tasks first, so that each issue can name the issues that block it. Then save the run by "Save and restore a run" of `principle-pick-a-workflow`.
 
 A `build-from-spec` run can continue here at Split. Its earlier outputs stay valid, so do not run its stages again.
 

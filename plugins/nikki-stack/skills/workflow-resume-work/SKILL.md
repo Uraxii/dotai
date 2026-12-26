@@ -33,8 +33,8 @@ You do all stages. The `builder` applies the patch, because the patch changes co
 ### Restore the run directory
 
 1. Find the name of the run: from the user, from the handoff file, or from `.ai/runs/active`. If none gives it, run `git ls-remote --heads origin 'nikki-stack-state/*'`. If more than one run fits, ask the user which one.
-2. If `.ai/runs/<name>/` is not in this checkout, run the `restore` command of the state branch script. If it finds nothing, the run can be in a `state:` commit on the work branch. Switch to that branch and run `restore` again. Leave the `state:` commit there.
-3. If this checkout is not on the `branch` of `run.json`, switch to it: `git fetch origin <branch>:<branch>`, then `git switch <branch>`. If the fetch fails and the branch exists here, only switch. If step 2 restored the run, run `restore` again after the switch, because this branch can have a newer `state:` commit. If there are changes that are not committed, stop first and ask the user.
+2. If `.ai/runs/<name>/` is not in this checkout, restore it by "Save and restore a run" of `principle-pick-a-workflow`. If the remote does not have the state branch, tell the user that the run is only on the machine that made it, and stop.
+3. If this checkout is not on the `branch` of `run.json`, switch to it: `git fetch origin <branch>:<branch>`, then `git switch <branch>`. If the fetch fails and the branch exists here, only switch. If there are changes that are not committed, stop first and ask the user.
 4. If the handoff file names a patch, the `builder` applies it at the root of the repository:
 
    `git apply --check .ai/runs/<name>/uncommitted.patch && git apply .ai/runs/<name>/uncommitted.patch`

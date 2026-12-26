@@ -255,15 +255,28 @@ The state of a stage is `pending`, `running`, `done`, `failed`, or `skipped`.
 
 ### Save and restore a run
 
-Git ignores `.ai/`, so a cloud session loses it. The script `scripts/state-branch.mjs` in the directory of this skill keeps a run on its own branch, `nikki-stack-state/<name>`. Start it in the repository:
+Git ignores `.ai/`, so a cloud session loses it. Save the run on its own branch, `nikki-stack-state/<name>`. Run the commands at the root of the repository, each block as one command.
 
-| Command | When |
-|---|---|
-| `node <skill directory>/scripts/state-branch.mjs save <name> [<handoff file>]` | In `hand-off`, and at the end of a run whose result is the input of a later run, such as `plan-project`, or `prototype` after "keep". First write the branch name to `stateBranch` in `run.json`. At the end of a run, also close the last stage first, so that the saved record is complete. |
-| `node <skill directory>/scripts/state-branch.mjs restore <name>` | In `resume-work`, and when a run needs an earlier run that is not in `.ai/runs/`. It replaces local files that have the same path. |
-| `node <skill directory>/scripts/state-branch.mjs remove-state-commit` | In `pull-request`, before the pull request opens, if the branch has a `state:` commit. |
+**Save** in `hand-off`, and at the end of a run whose result is the input of a later run, such as `plan-project`, or `prototype` after "keep". At the end of a run, close the last stage first. The work branch, the index, and the files do not change:
 
-If the push of the state branch fails, `save` makes one `state:` commit on the current branch and tells you. Gate 2 does not apply to that commit or to its removal. In a cloud session, the container is lost at the end, so the current branch must be pushed. If the `state:` commit is the only commit that is not on the remote, push the branch. If other commits are not on the remote, name them and ask the user before the push.
+```bash
+( run=<name> && handoff=<handoff file> && branch=nikki-stack-state/$run &&
+  export GIT_INDEX_FILE="$(mktemp -d)/index" &&
+  if git fetch --quiet origin "$branch"; then git read-tree FETCH_HEAD && set -- -p FETCH_HEAD; else set --; fi &&
+  git add --force --all -- ".ai/runs/$run" "$handoff" &&
+  commit=$(git commit-tree "$(git write-tree)" "$@" -m "state: save $run") &&
+  git push --quiet origin "$commit:refs/heads/$branch" && echo "Saved $commit" )
+```
+
+If the save has no handoff, leave out `handoff=<handoff file> &&` and `"$handoff"`. The first save prints "couldn't find remote ref", which is correct. The save is complete when the last line is `Saved <commit>`.
+
+If the push fails, tell the user that the run is saved only on this machine, and show the error.
+
+**Restore** in `resume-work`, and when a run needs an earlier run that is not in `.ai/runs/`. It replaces local files that have the same path:
+
+```bash
+git fetch --quiet origin nikki-stack-state/<name> && git archive FETCH_HEAD .ai | tar -x
+```
 
 State branches stay. Do not delete them.
 

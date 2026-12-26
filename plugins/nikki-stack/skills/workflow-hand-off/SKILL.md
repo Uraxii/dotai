@@ -84,7 +84,7 @@ Write `.ai/.handoffs/handoff_<unix time>_<short_name>.md`. Refer to files by pat
 
 ### Save to the state branch
 
-Write `stateBranch` in `run.json`. Then run the `save` command of the state branch script, with the handoff file as its second argument. Keep `.ai/runs/active`, because the run is not complete.
+Save the run with the handoff file, by "Save and restore a run" of `principle-pick-a-workflow`. Keep `.ai/runs/active`, because the run is not complete.
 
 ### Tell the user
 
@@ -94,8 +94,8 @@ Give the name of the run, where it is saved, and the first action of the next se
 
 ## Gates
 
-None. If the push of the state branch fails, the `state:` commit that `save` makes needs no gate.
+None.
 
 ## Result
 
-The run directory with the patch, and the handoff file, saved on the state branch or in the `state:` commit.
+The run directory with the patch, and the handoff file, saved on the state branch.

@@ -32,9 +32,8 @@ The commands use the GitHub CLI. If it is not available, use the GitHub tool of 
 ### Prepare the branch
 
 1. Take the base branch from the repository instructions, and run `git fetch origin <base>`.
-2. Run `git log --oneline origin/<base>..HEAD`. If the list has a `state: save` commit, run the `remove-state-commit` command of the state branch script. It makes a second commit and does not change the history. It needs no gate.
-3. Read the full diff: `git diff origin/<base>...HEAD`. If it has something that does not belong to the change, stop and tell the user.
-4. Push: `git push -u origin <branch>`. If the remote rejects the push, tell the user. Do not force it.
+2. Read the full diff: `git diff origin/<base>...HEAD`. If it has something that does not belong to the change, stop and tell the user.
+3. Push: `git push -u origin <branch>`. If the remote rejects the push, tell the user. Do not force it.
 
 ### Write the body
 

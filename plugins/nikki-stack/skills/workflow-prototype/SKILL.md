@@ -54,7 +54,7 @@ The `builder` removes the marked code that is next to the real code. The files i
 "Keep" does not move the code to the product.
 
 1. If there is marked code next to the real code, the `builder` copies it to `prototype/` and then removes it from the real code.
-2. Save the run with the `save` command.
+2. Save the run by "Save and restore a run" of `principle-pick-a-workflow`.
 3. Show the plan of a new `add-feature` run by `pipeline`. When the user confirms it, start the run. Name the path of this run in its `request.md`. Its Ground and Design read `decisions.md` and `prototype/`. The test policy and the gates apply there.
 
 ## Gates

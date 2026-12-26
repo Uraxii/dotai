@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { claudeCall, claudeConfirm, hookRunner, PASS } from './hook-process.mjs';
+import { claudeCall, claudeConfirm, hookRunner, PASS, PLUGIN_ROOT } from './hook-process.mjs';
 
 const runCommand = (command) => hookRunner('bash:destructive-command')(claudeCall('Bash', { command }));
 
@@ -40,15 +41,10 @@ for (const command of allowed) {
   test(`passes: ${command}`, () => assert.deepEqual(runCommand(command), PASS));
 }
 
-const stateCommands = [
-  'git add --force --all -- .ai/runs/r1 .ai/.handoffs/handoff_1.md',
-  'git update-ref refs/heads/nikki-stack-state/r1 abc1234',
-  'git push --quiet origin refs/heads/nikki-stack-state/r1',
-  'git commit --quiet -m "state: save r1" -- .ai/runs/r1 .ai/.handoffs/handoff_1.md',
-  'git fetch origin nikki-stack-state/r1',
-  'git archive FETCH_HEAD .ai | tar -x',
-  'git ls-files -z .ai/runs .ai/.handoffs | xargs -0 git rm --cached',
-];
-for (const command of stateCommands) {
-  test(`passes the state command: ${command}`, () => assert.deepEqual(runCommand(command), PASS));
-}
+test('passes the commands that save and restore a run, as the skill gives them', () => {
+  const skill = readFileSync(`${PLUGIN_ROOT}/skills/principle-pick-a-workflow/SKILL.md`, 'utf8');
+  const commands = [...skill.matchAll(/^```bash\n(.*?)^```$/gms)]
+    .map(([, command]) => command.replaceAll('<name>', 'r1').replace('<handoff file>', '.ai/.handoffs/handoff_1.md'));
+  assert.deepEqual(commands.map((command) => /git (push|archive)/.exec(command)?.[1]), ['push', 'archive']);
+  for (const command of commands) assert.deepEqual(runCommand(command), PASS);
+});
