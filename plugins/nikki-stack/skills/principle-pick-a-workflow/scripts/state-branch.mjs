@@ -11,7 +11,7 @@ import { join } from 'node:path';
 const branchOf = (run) => `nikki-stack-state/${run}`;
 const saveSubject = (run) => `state: save ${run}`;
 const literalPattern = (text) => text.replace(/[\\.*^$[]/g, '\\$&');
-const onlySavesOf = (run) => ['--basic-regexp', `--grep=^${literalPattern(saveSubject(run))}$`];
+const onlySavesOf = (run) => ['--no-show-signature', '--basic-regexp', `--grep=^${literalPattern(saveSubject(run))}$`];
 
 const git = (args, options) => execFileSync('git', args, {
   encoding: 'utf8', maxBuffer: Infinity, stdio: ['ignore', 'pipe', 'inherit'], ...options,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { claudeCall, hookRunner, PASS, PLUGIN_ROOT, startRun, temporaryDirectory } from './hook-process.mjs';
@@ -160,6 +160,26 @@ test('a restore fails when the newest save does not have the run directory', (t)
   const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, 'restore', RUN], { cwd: project, env, encoding: 'utf8' });
   assert.deepEqual([status, stdout], [1, '']);
   assert.match(stderr, /pathspec '\.ai\/runs\/\S+' did not match any files/);
+});
+
+test('restores signed saves when log.showSignature is on', (t) => {
+  const { root, project } = projectWithRun(t);
+  const signer = join(root, 'gpg');
+  writeFileSync(signer, `#!/bin/sh
+case "$*" in
+  *--verify*) echo 'gpg: Signature made Fri Dec 25 10:00:00 2026 UTC' >&2 ;;
+  *) cat > /dev/null; echo '-----BEGIN PGP SIGNATURE-----'; echo '[GNUPG:] SIG_CREATED ' >&2 ;;
+esac
+`);
+  chmodSync(signer, 0o755);
+  for (const [name, value] of [['gpg.program', signer], ['commit.gpgSign', 'true'], ['log.showSignature', 'true']]) git(project, 'config', name, value);
+  git(project, 'remote', 'set-url', 'origin', join(root, 'missing.git'));
+  state(project, 'save', RUN, HANDOFF);
+  assert.match(git(project, 'log', '-1'), /gpg: Signature made/);
+
+  rmSync(join(project, '.ai'), { recursive: true });
+  state(project, 'restore', RUN);
+  assert.deepEqual(readFiles(project), files);
 });
 
 test('the commands that start the script pass bash:destructive-command', () => {
