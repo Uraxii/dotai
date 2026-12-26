@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { runLogic, TEST_PROFILE } from './hook-process.mjs';
+import { runLogic } from './hook-process.mjs';
 
 const posixPaths = { skip: process.platform === 'win32' && 'POSIX paths' };
 
@@ -158,7 +158,7 @@ test('a session start names its source', () => {
 
 test('cwd is always an absolute path', posixPaths, () => {
   const cwdOf = (harness, input, options) => normalEventOf(harness, input, { event: 'prompt', cwd: '/usr', ...options }).event.cwd;
-  const devinProject = { env: { ...TEST_PROFILE, DEVIN_PROJECT_DIR: '/project' } };
+  const devinProject = { env: { DEVIN_PROJECT_DIR: '/project' } };
   assert.deepEqual([
     cwdOf('claude', {}),
     cwdOf('claude', { cwd: null }),

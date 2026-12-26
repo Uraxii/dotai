@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { outcome, PASS, PLUGIN_ROOT, runHook, runLogic, startLogic, TEST_PROFILE } from './hook-process.mjs';
+import { outcome, PASS, PLUGIN_ROOT, runHook, runLogic, startLogic } from './hook-process.mjs';
 
 const shellCallInputs = {
   claude: (command) => ({
@@ -47,7 +47,7 @@ const shellCallInputs = {
   }),
 };
 
-const REASON = 'nikki-stack test hook: the command contains nikki-stack-test-deny-marker.';
+const REASON = 'Blocked: \\"git commit\\" must run the Git hooks. Remove the option that skips them, and correct the problem that a hook reports.';
 const denyOutputs = {
   claude: `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"${REASON}"}}\n`,
   codex: `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"${REASON}"}}\n`,
@@ -55,7 +55,7 @@ const denyOutputs = {
   devin: `{"decision":"block","reason":"${REASON}"}\n`,
 };
 
-const DENIED_COMMAND = 'echo nikki-stack-test-deny-marker';
+const DENIED_COMMAND = 'git commit --no-verify';
 const HARD_RESET = '\\"git reset --hard\\" can discard changes that are not committed and remove commits from the branch.';
 const HARD_RESET_DENY = `Blocked: ${HARD_RESET} Use a command that keeps the data. If this command is necessary, ask the user to run it.`;
 const hardResetOutputs = {
@@ -85,23 +85,19 @@ for (const harness of ['claude', 'codex', 'copilot', 'devin']) {
     assert.deepEqual(runHook(harness, deniedInput), denied);
   });
 
-  test(`${harness}: passes a command with no marker`, () => {
+  test(`${harness}: passes a command that is permitted`, () => {
     assert.deepEqual(runHook(harness, shellCallInputs[harness]('npm test')), PASS);
   });
 
-  test(`${harness}: is off by default, and off when its ID is disabled`, () => {
-    assert.deepEqual(runHook(harness, deniedInput, { env: {} }), PASS);
-    assert.deepEqual(
-      runHook(harness, deniedInput, { env: { ...TEST_PROFILE, NIKKI_STACK_DISABLED_HOOKS: 'bash:other, Test:Deny-Marker' } }),
-      PASS,
-    );
+  test(`${harness}: is off when its ID is disabled`, () => {
+    assert.deepEqual(runHook(harness, deniedInput, { env: { NIKKI_STACK_DISABLED_HOOKS: 'bash:other, Bash:Skip-Git-Hooks' } }), PASS);
   });
 
   test(`${harness}: passes with a notice when it cannot read the input`, () => {
     for (const input of ['', '{"tool_name":', 'null', '{}', shellCallInputs[harness](undefined)]) {
       const { stdout, stderr, exitCode } = runHook(harness, input);
       assert.deepEqual({ stdout, exitCode }, { stdout: '', exitCode: 0 });
-      assert.match(stderr, /^nikki-stack: hook test:deny-marker failed: .+\n$/);
+      assert.match(stderr, /^nikki-stack: hook bash:skip-git-hooks failed: .+\n$/);
     }
   });
 
@@ -135,7 +131,7 @@ test('an unknown hook ID passes with a notice', () => {
 test('a deny after the tool ran is an error, not an output', () => {
   assert.deepEqual(runHook('claude', shellCallInputs.claude(DENIED_COMMAND), { event: 'post-tool' }), {
     stdout: '',
-    stderr: 'nikki-stack: hook test:deny-marker failed: a post-tool hook cannot deny\n',
+    stderr: 'nikki-stack: hook bash:skip-git-hooks failed: a post-tool hook cannot deny\n',
     exitCode: 0,
   });
 });
@@ -309,7 +305,7 @@ for (const event of ['PreToolUse', 'pretool', 'constructor']) {
   test(`the unknown event name ${event} passes with a notice`, () => {
     assert.deepEqual(runHook('claude', shellCallInputs.claude(DENIED_COMMAND), { event }), {
       stdout: '',
-      stderr: `nikki-stack: hook test:deny-marker failed: unknown event ${event}\n`,
+      stderr: `nikki-stack: hook bash:skip-git-hooks failed: unknown event ${event}\n`,
       exitCode: 0,
     });
   });

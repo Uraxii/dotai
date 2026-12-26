@@ -1,4 +1,4 @@
-const PROFILES = ['minimal', 'standard', 'strict', 'test'];
+const PROFILES = ['minimal', 'standard', 'strict'];
 
 export function isHookOn(hookId, hookProfiles, env) {
   const disabledIds = (env.NIKKI_STACK_DISABLED_HOOKS ?? '').split(',').map((id) => id.trim().toLowerCase());

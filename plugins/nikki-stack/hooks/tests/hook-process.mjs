@@ -6,14 +6,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const PLUGIN_ROOT = fileURLToPath(new URL('../..', import.meta.url)).replace(/[/\\]$/, '');
-export const TEST_PROFILE = { NIKKI_STACK_HOOK_PROFILE: 'test' };
 
 export function outcome(result) {
   return { stdout: result.stdout, stderr: result.stderr, exitCode: result.status };
 }
 
 /** Starts run-hook.mjs as a harness does. */
-export function runHook(harness, input, { env = TEST_PROFILE, event = 'pre-tool', hookId = 'test:deny-marker', root = PLUGIN_ROOT, cwd, timeout } = {}) {
+export function runHook(harness, input, { env, event = 'pre-tool', hookId = 'bash:skip-git-hooks', root = PLUGIN_ROOT, cwd, timeout } = {}) {
   return outcome(spawnSync(process.execPath, [`${root}/hooks/run-hook.mjs`, harness, event, hookId], {
     input: typeof input === 'string' ? input : JSON.stringify(input),
     encoding: 'utf8',
@@ -23,7 +22,7 @@ export function runHook(harness, input, { env = TEST_PROFILE, event = 'pre-tool'
   }));
 }
 
-function copyWithLogic(runFunction, profiles = ['test']) {
+function copyWithLogic(runFunction, profiles = ['standard']) {
   const root = mkdtempSync(join(tmpdir(), 'nikki-stack-'));
   cpSync(`${PLUGIN_ROOT}/hooks`, `${root}/hooks`, { recursive: true });
   writeFileSync(`${root}/hooks/logic/test-logic.mjs`, `export const profiles = ${JSON.stringify(profiles)};\nexport const run = ${runFunction};\n`);
@@ -45,7 +44,7 @@ export async function startLogic(runFunction, harness, input, { closedOutputs = 
   const root = copyWithLogic(runFunction);
   try {
     const child = spawn(process.execPath, [`${root}/hooks/run-hook.mjs`, harness, 'pre-tool', 'test:logic'], {
-      env: { PATH: process.env.PATH, ...TEST_PROFILE },
+      env: { PATH: process.env.PATH },
       timeout,
     });
     const result = { stdout: '', stderr: '' };
