@@ -486,7 +486,7 @@ PLUGINS: list[dict[str, object]] = [
         "description": (
             "One unified development harness. This version has the guard "
             "hooks, the stage agents, the principle skills, the 13 workflows, "
-            "and a code-quality hook."
+            "a skill linter, and a code-quality hook."
         ),
         "short": "Guard hooks, stage agents, and skills for one development harness.",
         "long": (
@@ -501,8 +501,8 @@ PLUGINS: list[dict[str, object]] = [
             "the entry skill pipeline, which shows a plan and waits for you to "
             "confirm it, 24 principle skills, and four skills for exploring, "
             "designing, reviewing, and security review. "
-            "It has 13 workflows, each with its own playbook. "
-            "The code-quality hook edit:code-quality gives the rules for "
+            "It has 13 workflows, each with its own playbook, and a skill "
+            "linter. The code-quality hook edit:code-quality gives the rules for "
             "the file type that the agent works on, and denies an edit that "
             "breaks one of 5 rules. It needs Python and Ruff for the Python "
             "rules, and ESLint with a project config for the JavaScript and "
