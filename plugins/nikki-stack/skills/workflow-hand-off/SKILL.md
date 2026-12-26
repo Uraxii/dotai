@@ -20,7 +20,7 @@ metadata:
 2. Take no irreversible action to pause. No PR and no push unless you already had one out.
 3. Write the handoff off-context. Capture intent, what you were doing, progress and what's verified, current state, next steps, key files, and gotchas. It must survive the expected interruption.
 4. Preserve artifacts the user explicitly requested for use after resume, such as questions, an acceptance checklist, or a procedure. Reuse the existing artifact when there is one; otherwise save the requested material beside the handoff and link it. Preserve exact wording, completeness, and order when requested. Then read it using only the project directory and check the requested contents before declaring the checkpoint ready. Ten requested questions means all ten are reachable from the note alone. This does not require archiving every aside or pausing an ongoing task.
-5. Make the work durable. Commit the work that is required to pick up the session, with the handoff, to a throwaway branch and push it. Do not commit the entire `.ai` folder. Name that branch in the handoff and in the reply. This push is an exception to step 2. If the tree is broken, say so in the commit body in one line.
+5. Make the work durable. Commit the work that is required to pick up the session, with the handoff, to a throwaway branch and push it. Do not commit the entire `.ai` folder, and do not commit a file that has a secret. If Git ignores the handoff or a file that it needs, add that file by name with force. Stay on that branch. Name that branch in the handoff and in the reply. This push is an exception to step 2. If the tree is broken, say so in the commit body in one line.
 
 ## Create the file
 
@@ -61,6 +61,7 @@ Deliver the handoff as a file. Do not paste the full document in chat.
 ````
 Handoff: <title>
 Next session name: <next session name>
+Branch: <throwaway branch>
 
 ```
 @<absolute path>
