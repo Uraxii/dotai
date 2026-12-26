@@ -14,6 +14,8 @@ If you were started as a stage agent, do not follow this skill. Follow your brie
 
 A chat reply needs no workflow. Reply.
 
+If `.ai/runs/active` exists and you did not start that run in this session, a run is not complete. Tell the user, and use `resume-work` if the request continues it.
+
 For each other request, first find what must change. Read only the code that you need to size the change.
 
 ## A one-line change

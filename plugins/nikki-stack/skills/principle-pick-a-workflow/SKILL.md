@@ -223,7 +223,6 @@ Keep the record with the script `scripts/run-record.mjs` in the directory of thi
   "workflow": "fix-defect",
   "tier": "small",
   "tierReason": "1 function, no open choice",
-  "sessionId": null,
   "branch": "fix/login-timeout",
   "stateBranch": null,
   "stages": [
