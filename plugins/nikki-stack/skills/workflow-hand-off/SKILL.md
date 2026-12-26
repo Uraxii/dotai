@@ -84,7 +84,7 @@ Write `.ai/.handoffs/handoff_<unix time>_<short_name>.md`. Refer to files by pat
 
 ### Save to the state branch
 
-Save the run with the handoff file, by "Save and restore a run" of `principle-pick-a-workflow`. Keep `.ai/runs/active`, because the run is not complete.
+Write `stateBranch` in `run.json`. Then save the run with the handoff file, by "Save and restore a run" of `principle-pick-a-workflow`. Keep `.ai/runs/active`, because the run is not complete.
 
 ### Tell the user
 

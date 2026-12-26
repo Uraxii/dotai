@@ -256,7 +256,7 @@ The state of a stage is `pending`, `running`, `done`, `failed`, or `skipped`.
 
 Git ignores `.ai/`, so a cloud session loses it. Save the run on its own branch, `nikki-stack-state/<name>`. Run the commands at the root of the repository, each block as one command.
 
-**Save** in `hand-off`, and at the end of a run whose result is the input of a later run, such as `plan-project`, or `prototype` after "keep". At the end of a run, close the last stage first. The work branch, the index, and the files do not change:
+**Save** in `hand-off`, and at the end of a run whose result is the input of a later run, such as `plan-project`, or `prototype` after "keep". First write the branch name to `stateBranch` in `run.json`. At the end of a run, also close the last stage first. The work branch, the index, and the files do not change:
 
 ```bash
 ( run=<name> && handoff=<handoff file> && branch=nikki-stack-state/$run &&
@@ -269,7 +269,7 @@ Git ignores `.ai/`, so a cloud session loses it. Save the run on its own branch,
 
 If the save has no handoff, leave out `handoff=<handoff file> &&` and `"$handoff"`. The first save prints "couldn't find remote ref", which is correct. The save is complete when the last line is `Saved <commit>`.
 
-If the push fails, tell the user that the run is saved only on this machine, and show the error.
+If the push fails, tell the user that the run is only in this checkout, and show the error.
 
 **Restore** in `resume-work`, and when a run needs an earlier run that is not in `.ai/runs/`. It replaces local files that have the same path:
 
