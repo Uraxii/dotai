@@ -166,7 +166,10 @@ export const adapters = {
     formatResult: (type, result) => permission(result) ?? { additionalContext: result.context },
   },
   devin: {
-    readEvent: snakeCaseEventReader(devinTools, devinCwd),
+    // Devin reports a failed call as a normal result. With no tool reader, its kind is `other`, so no hook sees a read or an edit.
+    readEvent: (type, input) => (
+      snakeCaseEventReader(input.tool_response?.success === false ? {} : devinTools, devinCwd)(type, input)
+    ),
     formatResult: (type, result) => {
       const { deny, context } = confirmAsDeny(result);
       return deny ? { decision: 'block', reason: deny } : claudeContext(type, context);

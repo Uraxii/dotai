@@ -128,6 +128,15 @@ for (const [harness, input, field] of missingFields) {
   });
 }
 
+test('devin: a failed edit becomes a tool of kind other', posixPaths, () => {
+  const toolAfter = (success) => normalEventOf('devin', {
+    ...snakeCaseCall('edit', { path: 'existing.txt', old_string: 'original', new_string: 'changed' }),
+    tool_response: { success },
+  }, { event: 'post-tool' }).event.tool;
+  assert.deepEqual(toolAfter(false), { kind: 'other', name: 'edit' });
+  assert.deepEqual(toolAfter(true), { kind: 'edit', fileChanges: edit, name: 'edit' });
+});
+
 test('a prompt event has no tool', posixPaths, () => {
   assert.deepEqual(normalEventOf('claude', { session_id: 's1', agent_id: 'a1', transcript_path: '/t.jsonl', cwd: '/work', prompt: 'hi' }, { event: 'prompt' }).event, {
     type: 'prompt',
