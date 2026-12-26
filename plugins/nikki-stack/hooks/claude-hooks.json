@@ -31,6 +31,11 @@
           },
           {
             "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude pre-tool edit:markdown-guidance",
+            "timeout": 10
+          },
+          {
+            "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude pre-tool edit:compact-suggestion",
             "timeout": 10
           },
