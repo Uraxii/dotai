@@ -64,7 +64,7 @@ function save(run, handoffFile) {
 
 /** The run directory in `commit`, and the other files that the saves of the run put in `.ai/`. A work branch also has other runs. */
 function pathsOfRun(run, commit) {
-  const saved = git(['log', '-z', '--format=', '--name-only', ...onlySavesOf(run), commit, '--', '.ai', ':!.ai/runs'])
+  const saved = git(['log', '-z', '--root', '--format=', '--name-only', ...onlySavesOf(run), commit, '--', '.ai', ':!.ai/runs'])
     .split('\0').filter(Boolean);
   const runDirectory = `.ai/runs/${run}`;
   // The run directory is always in the list: git archive then fails if the commit does not have it, and never writes the full tree.

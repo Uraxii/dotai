@@ -182,6 +182,15 @@ esac
   assert.deepEqual(readFiles(project), files);
 });
 
+test('restores the handoff of the first save when log.showRoot is off', (t) => {
+  const { project } = projectWithRun(t);
+  state(project, 'save', RUN, HANDOFF);
+  rmSync(join(project, '.ai'), { recursive: true });
+  git(project, 'config', 'log.showRoot', 'false');
+  state(project, 'restore', RUN);
+  assert.deepEqual(readFiles(project), files);
+});
+
 test('the commands that start the script pass bash:destructive-command', () => {
   for (const args of [`save ${RUN} ${HANDOFF}`, `restore ${RUN}`, 'remove-state-commit']) {
     assert.deepEqual(hookRunner('bash:destructive-command')(claudeCall('Bash', { command: `node "${SCRIPT}" ${args}` })), PASS);
