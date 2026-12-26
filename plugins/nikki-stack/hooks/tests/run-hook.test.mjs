@@ -145,7 +145,7 @@ test('a confirm request after the tool ran is an error, not an output', () => {
 });
 
 const SHELL_HOOKS = ['bash:destructive-command', 'bash:skip-git-hooks', 'any:user-rules'];
-const EDIT_HOOKS = ['edit:config-protection', 'edit:markdown-guidance', 'edit:compact-suggestion', 'any:user-rules', 'edit:code-quality'];
+const EDIT_HOOKS = ['edit:config-protection', 'edit:compact-suggestion', 'any:user-rules', 'edit:code-quality'];
 const AFTER_TOOL = [['post-tool', '', 'tool:loop-and-scope'], ['post-tool', '', 'prompt:handoff-flag']];
 const USER_RULES = ['prompt', '', 'any:user-rules'];
 const HANDOFF_FLAG = ['prompt', '', 'prompt:handoff-flag'];
