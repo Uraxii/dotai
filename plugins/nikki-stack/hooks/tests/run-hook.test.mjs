@@ -149,17 +149,16 @@ const EDIT_HOOKS = ['edit:config-protection', 'edit:markdown-guidance', 'edit:co
 const AFTER_TOOL = [['post-tool', '', 'tool:loop-and-scope'], ['post-tool', '', 'prompt:handoff-flag']];
 const USER_RULES = ['prompt', '', 'any:user-rules'];
 const HANDOFF_FLAG = ['prompt', '', 'prompt:handoff-flag'];
-const RUN_CONTEXT = ['session-start', '', 'session:run-context'];
 const CODE_QUALITY = {
   prompt: ['prompt', '', 'edit:code-quality'],
   sessionStart: ['session-start', '', 'edit:code-quality'],
   afterTool: (tools) => ['post-tool', tools, 'edit:code-quality'],
 };
 const wiredHookTable = {
-  claude: ['Bash|PowerShell', 'Write|Edit|MultiEdit|NotebookEdit', [AFTER_TOOL[0], CODE_QUALITY.afterTool('Read|Write|Edit|MultiEdit|NotebookEdit'), USER_RULES, HANDOFF_FLAG, CODE_QUALITY.prompt, RUN_CONTEXT, CODE_QUALITY.sessionStart]],
-  codex: ['^Bash$', '^apply_patch$', [AFTER_TOOL[0], CODE_QUALITY.afterTool('^apply_patch$'), USER_RULES, HANDOFF_FLAG, CODE_QUALITY.prompt, RUN_CONTEXT, CODE_QUALITY.sessionStart]],
-  copilot: ['bash|powershell', 'create|edit|str_replace_editor|apply_patch', [...AFTER_TOOL, CODE_QUALITY.afterTool('view|create|edit|str_replace_editor|apply_patch'), USER_RULES, CODE_QUALITY.prompt, RUN_CONTEXT, CODE_QUALITY.sessionStart]],
-  devin: ['^(exec|shell_command)$', '^(write|edit|notebook_edit|apply_patch)$', [...AFTER_TOOL, CODE_QUALITY.afterTool('^(read|write|edit|notebook_edit|apply_patch)$'), USER_RULES, CODE_QUALITY.prompt, RUN_CONTEXT, CODE_QUALITY.sessionStart]],
+  claude: ['Bash|PowerShell', 'Write|Edit|MultiEdit|NotebookEdit', [AFTER_TOOL[0], CODE_QUALITY.afterTool('Read|Write|Edit|MultiEdit|NotebookEdit'), USER_RULES, HANDOFF_FLAG, CODE_QUALITY.prompt, CODE_QUALITY.sessionStart]],
+  codex: ['^Bash$', '^apply_patch$', [AFTER_TOOL[0], CODE_QUALITY.afterTool('^apply_patch$'), USER_RULES, HANDOFF_FLAG, CODE_QUALITY.prompt, CODE_QUALITY.sessionStart]],
+  copilot: ['bash|powershell', 'create|edit|str_replace_editor|apply_patch', [...AFTER_TOOL, CODE_QUALITY.afterTool('view|create|edit|str_replace_editor|apply_patch'), USER_RULES, CODE_QUALITY.prompt, CODE_QUALITY.sessionStart]],
+  devin: ['^(exec|shell_command)$', '^(write|edit|notebook_edit|apply_patch)$', [...AFTER_TOOL, CODE_QUALITY.afterTool('^(read|write|edit|notebook_edit|apply_patch)$'), USER_RULES, CODE_QUALITY.prompt, CODE_QUALITY.sessionStart]],
 };
 for (const [harness, [shellTools, editTools, otherEvents]] of Object.entries(wiredHookTable)) {
   test(`${harness}: each hook is wired to its event and its tools`, () => {

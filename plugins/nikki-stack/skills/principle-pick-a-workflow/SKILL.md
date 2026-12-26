@@ -206,24 +206,24 @@ Keep the record with the script `scripts/run-record.mjs` in the directory of thi
 
 | Command | What it does |
 |---|---|
-| `node <skill directory>/scripts/run-record.mjs start --workflow <name> --name <short name> --tier <tier> --reason "<reason>" --session <session id> "<stage>" "<stage>"...` | Makes the run directory, `run.json`, `tasks.md`, `stages.log`, and `.ai/runs/active`, and opens the first stage |
+| `node <skill directory>/scripts/run-record.mjs start --workflow <name> --name <short name> --tier <tier> --reason "<reason>" "<stage>" "<stage>"...` | Makes the run directory, `run.json`, `tasks.md`, `stages.log`, and `.ai/runs/active`, and opens the first stage |
 | `node <skill directory>/scripts/run-record.mjs next "<running stage>" "<result in one sentence>"` | Closes the running stage, opens the next one, updates the three files, and prints the stage line and the new stage directory |
 | `node <skill directory>/scripts/run-record.mjs save-output <agent>` | Writes the output of an agent to the directory of the running stage |
 
 **When the user confirms the plan:**
 
-1. Run `start` with the stages of the plan, in the order of the plan. Write a stage that you skip at its place as `"Ground, skip: <reason>"`. Take the session id from the text that you got at session start. If there is none, leave out `--session`.
+1. Run `start` with the stages of the plan, in the order of the plan. Write a stage that you skip at its place as `"Ground, skip: <reason>"`.
 2. Write `request.md` in the run directory: the request in the user's words.
 3. Close Intake with `next`.
 
-`.ai/runs/active` holds the name of the run directory and nothing else. The hooks find the run with this file. `run.json` holds the state of the run:
+`.ai/runs/active` holds the name of the run directory and nothing else. `run.json` holds the state of the run:
 
 ```json
 {
   "workflow": "fix-defect",
   "tier": "small",
   "tierReason": "1 function, no open choice",
-  "sessionId": "e4d860fe-8c2c-4f9b-8788-b66b81261f93",
+  "sessionId": null,
   "branch": "fix/login-timeout",
   "stateBranch": null,
   "stages": [

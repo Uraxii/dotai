@@ -99,11 +99,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" codex session-start session:run-context",
-            "timeout": 10
-          },
-          {
-            "type": "command",
             "command": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" codex session-start edit:code-quality",
             "timeout": 10
           }

@@ -98,11 +98,6 @@
       "hooks": [
         {
           "type": "command",
-          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin session-start session:run-context; fi; done; echo 'nikki-stack: plugin root not found' >&2",
-          "timeout": 10
-        },
-        {
-          "type": "command",
           "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin session-start edit:code-quality; fi; done; echo 'nikki-stack: plugin root not found' >&2",
           "timeout": 10
         }

@@ -42,7 +42,7 @@ You do all stages. The `builder` applies the patch, because the patch changes co
    If the check fails, find out why before you do more:
    - `git apply --check --reverse .ai/runs/<name>/uncommitted.patch` passes: the changes are already in the files. Continue.
    - The branch moved after the handoff: use `git apply --3way .ai/runs/<name>/uncommitted.patch`, and report each conflict.
-5. Write the name of the run to `.ai/runs/active`, and the new session id to `run.json`.
+5. Write the name of the run to `.ai/runs/active`.
 
 ### Read the handoff and the record
 
