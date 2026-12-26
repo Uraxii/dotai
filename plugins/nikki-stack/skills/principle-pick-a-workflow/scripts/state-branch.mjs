@@ -62,29 +62,32 @@ function save(run, handoffFile) {
   return `The push of ${branchOf(run)} failed. Saved as the commit ${gitLine(['rev-parse', '--short', 'HEAD'])} on the current branch. It is not pushed.`;
 }
 
-/** The run directory in `commit`, and the other files that the saves of the run put in `.ai/`. A work branch also has other runs. */
-function pathsOfRun(run, commit) {
-  const saved = git(['log', '-z', '--root', '--format=', '--name-only', ...onlySavesOf(run), commit, '--', '.ai', ':!.ai/runs'])
-    .split('\0').filter(Boolean);
-  const runDirectory = `.ai/runs/${run}`;
-  // The run directory is always in the list: git archive then fails if the commit does not have it, and never writes the full tree.
-  return [runDirectory, ...git(['ls-tree', '-z', '--name-only', commit, '--', runDirectory, ...new Set(saved)]).split('\0').filter(Boolean)];
-}
-
-/** The newest save of the run, on its state branch or on any branch here. A failed push leaves an older state branch on the remote. */
-function newestSave(run) {
+/** The saves of the run, newest first, on its state branch and on every branch here. A failed push leaves an older state branch on the remote. */
+function savesOf(run) {
   const fetched = fetchState(run);
   // A rebase of the work branch keeps the author date. For equal dates, --topo-order puts a later save before its parent.
   const saves = gitLine(['log', '--topo-order', '--format=%at %H', ...onlySavesOf(run), '--all', ...(fetched ? [fetched] : [])]);
-  const [newest] = saves.split('\n').sort((a, b) => Number.parseInt(b, 10) - Number.parseInt(a, 10));
-  return newest.split(' ')[1];
+  return saves.split('\n').filter(Boolean).sort((a, b) => Number.parseInt(b, 10) - Number.parseInt(a, 10)).map((save) => save.split(' ')[1]);
+}
+
+const handoffsSavedIn = (commit) => git(['diff-tree', '-r', '-z', '--root', '--no-commit-id', '--name-only', '--diff-filter=d', commit, '--', '.ai', ':!.ai/runs'])
+  .split('\0').filter(Boolean);
+
+function writeFilesOf(commit, paths) {
+  execFileSync('tar', ['-xf', '-'], { input: git(['archive', commit, '--', ...paths], { encoding: 'buffer' }) });
 }
 
 function restore(run) {
-  const commit = newestSave(run);
-  if (!commit) throw new Error(`No state branch and no state: commit has the run ${run}.`);
-  execFileSync('tar', ['-xf', '-'], { input: git(['archive', commit, '--', ...pathsOfRun(run, commit)], { encoding: 'buffer' }) });
-  return `Restored .ai/runs/${run} from the commit ${commit.slice(0, 7)}.`;
+  const saves = savesOf(run);
+  if (!saves.length) throw new Error(`No state branch and no state: commit has the run ${run}.`);
+  const [newest] = saves;
+  writeFilesOf(newest, [`.ai/runs/${run}`]);
+  // The state branch and the work branch can each have a handoff that the other does not have. Oldest first, so the newest version stays.
+  for (const commit of saves.reverse()) {
+    const handoffs = handoffsSavedIn(commit);
+    if (handoffs.length) writeFilesOf(commit, handoffs);
+  }
+  return `Restored .ai/runs/${run} from the commit ${newest.slice(0, 7)}.`;
 }
 
 function removeStateCommit() {

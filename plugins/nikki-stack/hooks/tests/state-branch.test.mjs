@@ -191,6 +191,30 @@ test('restores the handoff of the first save when log.showRoot is off', (t) => {
   assert.deepEqual(readFiles(project), files);
 });
 
+test('restores each handoff when the push of a save failed, for any name of the work branch', (t) => {
+  for (const branch of ['fix/x', 'refactor/x']) {
+    const { root, remote, project } = projectWithRun(t);
+    git(project, 'switch', '--quiet', '-c', branch);
+    const secondHandoff = '.ai/.handoffs/handoff_2_login_timeout.md';
+    writeFileSync(join(project, secondHandoff), '# Handoff 2\n');
+    stateAt('10:00:00', project, 'save', RUN, HANDOFF);
+    git(project, 'remote', 'set-url', '--push', 'origin', join(root, 'missing.git'));
+    stateAt('11:00:00', project, 'save', RUN, secondHandoff);
+    writeFileSync(join(project, OUTPUT), '# Ground 2\n');
+    stateAt('12:00:00', project, 'save', RUN);
+    git(project, 'push', '--quiet', remote, branch);
+
+    const second = join(root, 'second');
+    git(root, 'clone', '--quiet', remote, second);
+    rmSync(join(project, '.ai'), { recursive: true });
+    for (const clone of [project, second]) {
+      state(clone, 'restore', RUN);
+      assert.deepEqual(readFiles(clone), { ...files, [OUTPUT]: '# Ground 2\n' });
+      assert.equal(readFileSync(join(clone, secondHandoff), 'utf8'), '# Handoff 2\n');
+    }
+  }
+});
+
 test('the commands that start the script pass bash:destructive-command', () => {
   for (const args of [`save ${RUN} ${HANDOFF}`, `restore ${RUN}`, 'remove-state-commit']) {
     assert.deepEqual(hookRunner('bash:destructive-command')(claudeCall('Bash', { command: `node "${SCRIPT}" ${args}` })), PASS);
