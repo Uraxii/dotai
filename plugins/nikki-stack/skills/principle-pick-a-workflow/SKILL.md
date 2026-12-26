@@ -50,7 +50,7 @@ Eight workflows have their own stages. The playbook lists them:
 | `author-skill` | Write or change a skill, an agent file, or a workflow |
 | `pull-request` | Open and follow a pull request. Only when the user asks. The user merges. |
 | `hand-off` | Record the state and the open tasks for a new session |
-| `resume-work` | Restore a run and continue it |
+| `resume-work` | Continue earlier work from a handoff |
 
 If two workflows fit, select the one that matches the result that the user wants.
 
@@ -179,7 +179,7 @@ Keep the list in the task tool of the harness:
 | Codex | `update_plan` | `spawn_agent` |
 | Devin | `todo_write` | `run_subagent` |
 
-- The first items are the stages of the plan, copied verbatim. The tasks of the Plan stage come after them. In `hand-off` and `resume-work`, the stages go only to the task tool, not to `tasks.md` or `run.json`. Those files hold the work that the workflow saves or restores.
+- The first items are the stages of the plan, copied verbatim. The tasks of the Plan stage come after them. In `hand-off` and `resume-work`, the stages go only to the task tool, not to `tasks.md` or `run.json`. Those files hold the work that continues.
 - Each task has its text, its check, a way back, and its blocking tasks.
 - A stage or a task that is not done stays in the list with `skip: <reason>`.
 - Only you change the list.
@@ -198,7 +198,7 @@ Keep the list in the task tool of the harness:
 
 ## The run directory
 
-Path: `.ai/runs/<name>/`, at the root of the repository. The name is `<date>-<time>-<workflow>-<short name>`, for example `2026-12-25-1405-fix-defect-login-timeout`. `hand-off` and `resume-work` use the directory of the run that they save or restore.
+Path: `.ai/runs/<name>/`, at the root of the repository. The name is `<date>-<time>-<workflow>-<short name>`, for example `2026-12-25-1405-fix-defect-login-timeout`. `hand-off` and `resume-work` use the directory of the run that continues.
 
 The builder writes in the directory of its own stage, and in `prototype/` in a `prototype` run. You write all other files.
 
@@ -224,7 +224,6 @@ Keep the record with the script `scripts/run-record.mjs` in the directory of thi
   "tier": "small",
   "tierReason": "1 function, no open choice",
   "branch": "fix/login-timeout",
-  "stateBranch": null,
   "stages": [
     { "name": "Intake", "state": "done" },
     { "name": "Ground", "state": "running", "directory": "01-ground" },
@@ -245,39 +244,9 @@ The state of a stage is `pending`, `running`, `done`, `failed`, or `skipped`.
   - `next "Verify" "<what failed>" --redo "Build"`: the stage failed. The stages from Build to Verify get new entries, and Build opens.
 - When the user decides on a pushback item or a finding, add the item and the decision to `decisions.md`.
 
-**In two workflows,** you also write one more file in the run directory:
+**In `pull-request`,** you also write `pull-request-body.txt` in the run directory: the text of the pull request.
 
-- `uncommitted.patch`, in `hand-off`: the changes that are not committed.
-- `pull-request-body.txt`, in `pull-request`: the text of the pull request.
-
-**At the end of the run,** `next` deletes `.ai/runs/active` when it closes the last stage. If a run ends before its last stage, delete the file yourself. `hand-off` keeps it, because the run is not complete. `resume-work` writes it again after the restore.
-
-### Save and restore a run
-
-Git ignores `.ai/`, so a cloud session loses it. Save the run on its own branch, `nikki-stack-state/<name>`. Run the commands at the root of the repository, each block as one command.
-
-**Save** in `hand-off`, and at the end of a run whose result is the input of a later run, such as `plan-project`, or `prototype` after "keep". First write the branch name to `stateBranch` in `run.json`. At the end of a run, also close the last stage first. The work branch, the index, and the files do not change:
-
-```bash
-( run=<name> && handoff=<handoff file> && branch=nikki-stack-state/$run &&
-  export GIT_INDEX_FILE="$(mktemp -d)/index" &&
-  if git fetch --quiet origin "$branch"; then git read-tree FETCH_HEAD && set -- -p FETCH_HEAD; else set --; fi &&
-  git add --force --all -- ".ai/runs/$run" "$handoff" &&
-  commit=$(git commit-tree "$(git write-tree)" "$@" -m "state: save $run") &&
-  git push --quiet origin "${commit}:refs/heads/$branch" && echo "Saved $commit" )
-```
-
-If the save has no handoff, leave out `handoff=<handoff file> &&` and `"$handoff"`. The first save prints "couldn't find remote ref", which is correct. The save is complete when the last line is `Saved <commit>`.
-
-If the push fails, tell the user that the run is only in this checkout, and show the error.
-
-**Restore** in `resume-work`, and when a run needs an earlier run that is not in `.ai/runs/`. It replaces local files that have the same path:
-
-```bash
-git fetch --quiet origin nikki-stack-state/<name> && git archive FETCH_HEAD .ai | tar -x
-```
-
-State branches stay. Do not delete them.
+**At the end of the run,** `next` deletes `.ai/runs/active` when it closes the last stage. If a run ends before its last stage, delete the file yourself. `hand-off` keeps it, because the run is not complete. `resume-work` writes it again if it is missing.
 
 ## Feedback from the user
 

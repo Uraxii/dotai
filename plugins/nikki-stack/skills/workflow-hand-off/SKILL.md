@@ -1,101 +1,68 @@
 ---
 name: workflow-hand-off
-description: "Playbook of the hand-off workflow. Use when principle-pick-a-workflow selects it: the user stops for now, or the context is almost full and the work continues in a new session."
+description: "Compact the current conversation into a handoff document for another agent to pick up. Suspending in-flight work cleanly so it can be resumed, on an explicit pause, going offline, a session restart, or imminent context compaction."
 user-invocable: false
 license: MIT
 metadata:
   version: 1.0.0
-  author: Uraxii, Michael Denyer
+  author: Michael Denyer, Matt Pocock
   homepage: https://github.com/Uraxii/dotai
-  source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/poteto-mode/playbooks/pause-safely.md
+  source:
+    - https://github.com/Uraxii/dotai/blob/5a1d921/plugins/pstack/skills/poteto-mode/playbooks/pause-safely.md
+    - https://github.com/Uraxii/dotai/blob/5a1d921/plugins/mpocock/skills/handoff/SKILL.md
 ---
 
 # Hand off
 
-Record the work so that a new session can continue it without this conversation.
+**You own a clean stop. Leave a checkpoint a cold-start agent can resume from.** This is explicit only. On "keep going", "going to bed, keep going", or "don't stop", do not pause.
 
-This workflow starts no run of its own. It uses the active run, the one that `.ai/runs/active` names. If no run is active, make one run directory for the open work, with `hand-off` as the workflow in its name and in `run.json`. The state branch and the patch need a run directory.
+1. Stop at a safe boundary. Finish the current atomic step or back out of it. Start nothing new, and cancel any nested subagents.
+2. Take no irreversible action to pause. No PR and no push unless you already had one out.
+3. Write the handoff off-context. Capture intent, what you were doing, progress and what's verified, current state, next steps, key files, and gotchas. It must survive the expected interruption.
+4. Preserve artifacts the user explicitly requested for use after resume, such as questions, an acceptance checklist, or a procedure. Reuse the existing artifact when there is one; otherwise save the requested material beside the handoff and link it. Preserve exact wording, completeness, and order when requested. Then read it using only the project directory and check the requested contents before declaring the checkpoint ready. Ten requested questions means all ten are reachable from the note alone. This does not require archiving every aside or pausing an ongoing task.
+5. Make the work durable. Commit the work that is required to pick up the session, with the handoff, to a throwaway branch and push it. Do not commit the entire `.ai` folder. Name that branch in the handoff and in the reply. This push is an exception to step 2. If the tree is broken, say so in the commit body in one line.
 
-It makes no commit on the work branch.
+## Create the file
 
-## Stages
+Write a handoff document summarizing the objective plus the next-session focus.
 
-Copy the stage names to the task tool, but not to `tasks.md` or `run.json`. Those two files hold the work that the next session continues.
+Write handoffs into the directory the user's or project's instructions name for handoffs. If they name none, use `.ai/.handoffs/` at the project root.
 
-1. Reach a safe point
-2. Record the state and the open tasks
-3. Write the handoff
-4. Save to the state branch
-5. Tell the user
+1. Get the current Unix time in seconds.
+2. Name the file `handoff_<unix seconds>_<name>.md`. `<name>` uses only `a-z`, `0-9`, and `_`.
+3. Write and fill the file as [references/handoff-template.md](references/handoff-template.md) says.
 
-You do all stages.
+Rules:
 
-### Reach a safe point
+- Do not rename the file.
+- Do not edit a handoff that an earlier session wrote. Write a new handoff, and set `previous` to the earlier file.
 
-Let the agent that works now finish, and start no new stage. Then look at `git status --short`.
+## Content
 
-**If there are changes that are not committed,** save them as a patch. Run this as one command at the root of the repository:
+When this handoff is one link in a sequence, capture the whole workstream: overarching goal, full task list with done / current / remaining status, and every decision, convention, or constraint agreed up front that binds all tasks. That is carry-forward context and it must survive the entire chain.
 
-```bash
-( export GIT_INDEX_FILE="$(mktemp -d)/index" &&
-  git read-tree HEAD &&
-  git add --all &&
-  git diff-index --cached --binary HEAD -- . ':!.ai/runs' ':!.ai/.handoffs' > .ai/runs/<name>/uncommitted.patch )
-git rev-parse HEAD
-git apply --stat .ai/runs/<name>/uncommitted.patch
+In the "Suggested skills" section, name which skills the next agent should call the Skill tool for.
+
+Do not duplicate content already captured in other artifacts (specs, plans, ADRs, issues, commits, diffs). Reference them by path or URL instead.
+
+Redact any sensitive information, such as API keys, passwords, or personally identifiable information.
+
+If the user passed arguments, treat them as a description of what the next session will focus on and tailor the doc accordingly.
+
+## Deliver the handoff
+
+Deliver the handoff as a file. Do not paste the full document in chat.
+
+**Reply:** where you are in the loop, what's on disk versus still in your head (paths, no diff dumps), the commits you made and whether the tree is clean, and the first action on resume. This is a pause, not a final report.
+
+1. If you have a tool that sends files to the user, send the file with it.
+2. End your turn with this reply. Write nothing after it.
+
+````
+Handoff: <title>
+Next session name: <next session name>
+
 ```
-
-The patch has changed, deleted, and new files. The files, the index, and the branch do not change. The second line gives the commit that the patch starts from. The last line lists the files. If a file has secrets, add `':!<path>'` after the other two and make the patch again, because the state branch is pushed.
-
-**If there are none,** remove an `uncommitted.patch` that an earlier handoff left in the run directory.
-
-### Record the state and the open tasks
-
-Bring `run.json`, `tasks.md`, and `decisions.md` up to date. A stage that is not complete stays `running` or `pending`.
-
-### Write the handoff
-
-Write `.ai/.handoffs/handoff_<unix time>_<short_name>.md`. Refer to files by path and do not copy them. Leave out secrets. If a section is empty, write "None". An earlier handoff is a record: do not edit it, write a new one.
-
-```markdown
-# Handoff: <the goal in one line>
-
-- Run: `.ai/runs/<name>/`
-- Workflow, tier, and the stage to continue: <...>
-- Branch: `<branch>`, at commit `<full commit id>`, <pushed | not pushed>
-- Patch: `uncommitted.patch`, starts from commit `<full commit id>`, or "None"
-- Earlier handoff: `<path>`, or "None"
-
-## Next action
-<The first thing to do, exact enough to start with no question.>
-
-## Done
-- <work>: <the check that proves it, and its result>
-
-## Decisions that stay
-- <what the user decided or approved>
-
-## What not to try again
-- <approach>: <the exact reason that it failed>
-
-## Open or not checked
-- <question, risk, or check that did not run>
+@<absolute path>
 ```
-
-### Save to the state branch
-
-Write `stateBranch` in `run.json`. Then save the run with the handoff file, by "Save and restore a run" of `principle-pick-a-workflow`. Keep `.ai/runs/active`, because the run is not complete.
-
-### Tell the user
-
-Give the name of the run, where it is saved, and the first action of the next session. If the branch has commits that are not pushed, say so, because a different checkout does not have them. Give the text that starts the next session:
-
-> Resume the run `<name>`.
-
-## Gates
-
-None.
-
-## Result
-
-The run directory with the patch, and the handoff file, saved on the state branch.
+````

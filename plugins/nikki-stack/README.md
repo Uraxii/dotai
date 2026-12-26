@@ -42,14 +42,14 @@ The base of a unified development harness for Claude Code, Codex, Copilot CLI, a
 | [`workflow-build-from-spec`](skills/workflow-build-from-spec/README.md) | Playbook of the build-from-spec workflow. Use when principle-pick-a-workflow selects it: the user gives a specification or design document to build from, and the work fits one session. |
 | [`workflow-change-feature`](skills/workflow-change-feature/README.md) | Playbook of the change-feature workflow. Use when principle-pick-a-workflow selects it: a capability works, and the user wants different behavior. |
 | [`workflow-fix-defect`](skills/workflow-fix-defect/README.md) | Playbook of the fix-defect workflow. Use when principle-pick-a-workflow selects it: existing behavior is broken, such as a wrong result, an error, a crash, or a regression. |
-| [`workflow-hand-off`](skills/workflow-hand-off/README.md) | Playbook of the hand-off workflow. Use when principle-pick-a-workflow selects it: the user stops for now, or the context is almost full and the work continues in a new session. |
+| [`workflow-hand-off`](skills/workflow-hand-off/README.md) | Compact the current conversation into a handoff document for another agent to pick up. Suspending in-flight work cleanly so it can be resumed, on an explicit pause, going offline, a session restart, or imminent context compaction. |
 | [`workflow-improve-performance`](skills/workflow-improve-performance/README.md) | Playbook of the improve-performance workflow. Use when principle-pick-a-workflow selects it: something is too slow or uses too much of a resource, and a number can show it. |
 | [`workflow-investigate`](skills/workflow-investigate/README.md) | Playbook of the investigate workflow. Use when principle-pick-a-workflow selects it: the user asks how the code works, why it is built this way, or which option is better, and wants no change. |
 | [`workflow-plan-project`](skills/workflow-plan-project/README.md) | Playbook of the plan-project workflow. Use when principle-pick-a-workflow selects it: the work is too large for one session, so it must be split into tasks before any code. |
 | [`workflow-prototype`](skills/workflow-prototype/README.md) | Playbook of the prototype workflow. Use when principle-pick-a-workflow selects it: a design question that only a test can answer, such as which layout, which interaction, or which approach works. |
 | [`workflow-pull-request`](skills/workflow-pull-request/README.md) | Playbook of the pull-request workflow. Use when principle-pick-a-workflow selects it: the user asks to open a pull request, or to follow one that is open. Never without that request. |
 | [`workflow-refactor`](skills/workflow-refactor/README.md) | Playbook of the refactor workflow. Use when principle-pick-a-workflow selects it: the behavior stays the same, and the structure of the code improves. |
-| [`workflow-resume-work`](skills/workflow-resume-work/README.md) | Playbook of the resume-work workflow. Use when principle-pick-a-workflow selects it: the user wants to continue earlier work from a handoff, a state branch, or a run directory. |
+| [`workflow-resume-work`](skills/workflow-resume-work/README.md) | Resuming or taking over a prior agent's in-flight work from a transcript, cloud-agent URL, or pushed branch. |
 
 ## Hooks
 

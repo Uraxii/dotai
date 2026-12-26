@@ -1,77 +1,23 @@
 ---
 name: workflow-resume-work
-description: "Playbook of the resume-work workflow. Use when principle-pick-a-workflow selects it: the user wants to continue earlier work from a handoff, a state branch, or a run directory."
+description: "Resuming or taking over a prior agent's in-flight work from a transcript, cloud-agent URL, or pushed branch."
 user-invocable: false
 license: MIT
 metadata:
   version: 1.0.0
-  author: Uraxii, Michael Denyer
+  author: Michael Denyer
   homepage: https://github.com/Uraxii/dotai
-  source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/poteto-mode/playbooks/session-pickup.md
+  source: https://github.com/Uraxii/dotai/blob/5a1d921/plugins/pstack/skills/poteto-mode/playbooks/session-pickup.md
 ---
 
 # Resume work
 
-Restore a run, check its record against the repository, and continue it.
+**You own the resume point. Read the prior trail, don't redo it.**
 
-This workflow starts no run of its own. It continues the run that it restores.
+1. Read the handoff first. Fetch the throwaway branch that the handoff names. If the handoff is missing, locate the prior trail through a local transcript under Claude Code's per-project transcripts directory at `~/.claude/projects/<encoded-cwd>/*.jsonl` (where `<encoded-cwd>` is the workspace cwd with `/` → `-`. Do not glob across other directories under `~/.claude/projects/`, that crosses workspace boundaries and reads private chats from unrelated projects), a cloud-agent URL, or a pushed branch. An unavailable or incomplete checkpoint needs diagnosis rather than a silent fallback. For transcript fallback, read the metadata overview and last messages first, then scan back for the decision points. Parse a long transcript in a subagent and keep the reduced timeline in the main thread (the **principle-guard-the-context-window** skill).
+2. Reconstruct operational state. The branch and worktree, what already landed (`git log`, `git diff` against the base), the open todos, the decisions made. Use the prior trail to recover progress. An agent summary is not the original ruling.
+3. Diff done vs pending. Compare what shipped against what was planned, name the resume point, do not re-run the prior repro or redo completed work. Recheck claims that affect the remaining work without repeating completed investigations. Read artifacts linked by the handoff, including requested questions or checklists.
+4. Route the remaining work to the matching playbook and pick the verdict: continue the execution, ship a finished recommendation, ratify or override a prior conclusion, or postmortem a failed run. The pickup playbook ends here. The routed playbook owns the rest.
+5. Verify the inherited claims against the original goal on the real artifact (the **principle-prove-it-works** skill). A passing prior self-report is not the proof.
 
-If the user wants work that has no earlier run or handoff, select the workflow for that work.
-
-## Stages
-
-Copy the stage names to the task tool, but not to `tasks.md` or `run.json`.
-
-1. Restore the run directory
-2. Read the handoff and the record
-3. Check each claim against the repository
-4. Load the open tasks
-5. Announce the workflow and the stage
-
-You do all stages. The `builder` applies the patch, because the patch changes code.
-
-### Restore the run directory
-
-1. Find the name of the run: from the user, from the handoff file, or from `.ai/runs/active`. If none gives it, run `git ls-remote --heads origin 'nikki-stack-state/*'`. If more than one run fits, ask the user which one.
-2. If `.ai/runs/<name>/` is not in this checkout, restore it by "Save and restore a run" of `principle-pick-a-workflow`. If the remote does not have the state branch, tell the user that the run is only on the machine that made it, and stop.
-3. If this checkout is not on the `branch` of `run.json`, switch to it: `git fetch origin <branch>:<branch>`, then `git switch <branch>`. If the fetch fails and the branch exists here, only switch. If there are changes that are not committed, stop first and ask the user.
-4. If the handoff file names a patch, the `builder` applies it at the root of the repository:
-
-   `git apply --check .ai/runs/<name>/uncommitted.patch && git apply .ai/runs/<name>/uncommitted.patch`
-
-   If the check fails, find out why before you do more:
-   - `git apply --check --reverse .ai/runs/<name>/uncommitted.patch` passes: the changes are already in the files. Continue.
-   - The branch moved after the handoff: use `git apply --3way .ai/runs/<name>/uncommitted.patch`, and report each conflict.
-5. Write the name of the run to `.ai/runs/active`.
-
-### Read the handoff and the record
-
-Read the newest handoff file of the run, then `run.json`, `tasks.md`, and `decisions.md`. Read an `output-<agent>.md` only when the next stage needs it. Obey "What not to try again". If a file is missing or damaged, say so, and rebuild that part from the other files and from Git.
-
-### Check each claim against the repository
-
-- The branch and the commit agree with the handoff: `git log --oneline -5` and `git status --short`.
-- For each task that is marked as done, the change is there and its check passes now.
-- An approval counts only if `decisions.md`, the handoff, or a completed stage records it. If there is no record, the gate comes again.
-
-The repository is right when it disagrees with the record. Open the task again in `tasks.md`.
-
-### Load the open tasks
-
-Put the stages and tasks of `tasks.md` that are not done into the task tool. Completed work stays completed.
-
-### Announce the workflow and the stage
-
-Send one line, and continue with no wait:
-
-> Resumed: fix-defect, small. Continue at Verify (5/7). 1 task opened again: the check of the token test fails.
-
-Read the playbook of that workflow, and continue at the first stage that is not done. If the workflow in `run.json` is `hand-off`, the tasks have no workflow yet. Show the plan for them by `pipeline`. If the restored run is a completed `plan-project` run, show the plan for the next group of tasks by `pipeline`, with the workflow that the group names.
-
-## Gates
-
-None of its own. The next gate of the continued workflow stops the work.
-
-## Result
-
-The run directory, the handoff file, the code changes of the patch, the open tasks in the task tool, and the work continues.
+**Reply:** where the prior agent stopped, what you inherited vs redid (ideally nothing redone), the resume point, and the outcome.

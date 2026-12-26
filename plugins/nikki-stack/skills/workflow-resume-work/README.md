@@ -2,7 +2,7 @@
 
 # workflow-resume-work
 
-Playbook of the resume-work workflow. Use when principle-pick-a-workflow selects it: the user wants to continue earlier work from a handoff, a state branch, or a run directory.
+Resuming or taking over a prior agent's in-flight work from a transcript, cloud-agent URL, or pushed branch.
 
 Ships in the [`nikki-stack`](../../README.md) plugin of [Uraxii/dotai](https://github.com/Uraxii/dotai). The agent reads [SKILL.md](SKILL.md); this file is for people.
 

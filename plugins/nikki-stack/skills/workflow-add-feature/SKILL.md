@@ -39,7 +39,7 @@ Copy the stage names to the task list.
 
 What is different:
 
-- **Ground:** the main question is which code already does a part of the feature. If the run starts from a kept prototype, also give the `explorer` the path of `prototype/` in the earlier run. Restore that run first if it is not in `.ai/runs/`.
+- **Ground:** the main question is which code already does a part of the feature. If the run starts from a kept prototype, also give the `explorer` the path of `prototype/` in the earlier run.
 - **Build:** the first move is a new failing test for the first task. Build until it passes, then write the test of the next task.
 
 A prototype shows the decision, not the code to ship. The `builder` writes the feature again, with tests.

@@ -2,7 +2,7 @@
 
 # workflow-hand-off
 
-Playbook of the hand-off workflow. Use when principle-pick-a-workflow selects it: the user stops for now, or the context is almost full and the work continues in a new session.
+Compact the current conversation into a handoff document for another agent to pick up. Suspending in-flight work cleanly so it can be resumed, on an explicit pause, going offline, a session restart, or imminent context compaction.
 
 Ships in the [`nikki-stack`](../../README.md) plugin of [Uraxii/dotai](https://github.com/Uraxii/dotai). The agent reads [SKILL.md](SKILL.md); this file is for people.
 
