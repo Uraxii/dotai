@@ -26,6 +26,13 @@ The body of these 16 skills is the text of the skill with the same name in [`plu
 - `principle-prove-it-works`: the rule on a required check that did not run is added from ECC `skills/verification-loop/SKILL.md`.
 - `principle-sequence-verifiable-units`: one sentence on Gate 2 is added.
 
+## Text of the main agent
+
+`agents/claude/zakia.md` is a copy of [`plugins/pstack/agents/zakia.md` in Uraxii/dotai @ a0e4bfa](https://github.com/Uraxii/dotai/blob/a0e4bfa/plugins/pstack/agents/zakia.md), with two changes:
+
+- The `skills` entry `pstack:poteto-mode` is `nikki-stack:pipeline`.
+- The skill to load first is `pipeline`, not `poteto-mode`.
+
 ## Text of the hand-off and the pickup
 
 Two workflows are the text of their sources in [Uraxii/dotai @ 5a1d921](https://github.com/Uraxii/dotai/tree/5a1d921/plugins). In both, "resume note" is changed to "handoff". The other changes are:
