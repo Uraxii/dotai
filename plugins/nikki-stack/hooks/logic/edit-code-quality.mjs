@@ -1,4 +1,4 @@
-// Gives the guidelines of a language with its first file, and reports each `block` rule that a written file breaks.
+// Gives the guidelines of a language with its first file, and blocks on each `block` rule that a written file breaks.
 import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { appliesToPath, languageOf, loadRules } from '../code-quality/rule-files.mjs';
@@ -58,11 +58,14 @@ export function run({ type, source, sessionId, agentId, cwd, tool }) {
   const root = projectRootOf(cwd);
   const rules = loadRules();
   const files = pathsOf(tool).map((path) => codeFile(path, root, rules)).filter(Boolean);
-  const texts = tool.kind === 'edit' ? brokenRuleTexts(files) : [];
+  const brokenRules = tool.kind === 'edit' ? brokenRuleTexts(files) : [];
+  // The unsent guidelines come with the next read or edit that has no hit.
+  if (brokenRules.length) return { deny: [HEADER, ...brokenRules].join('\n\n') };
 
   const sent = readState(sessionId, stateName, []);
   const unsent = new Set(files.flatMap((file) => file.rules).filter(({ id, severity }) => severity === 'warn' && !sent.includes(id)));
-  let length = [HEADER, ...texts].join('\n\n').length;
+  const texts = [];
+  let { length } = HEADER;
   for (const { id, body } of unsent) {
     const text = `[${id}] ${body}`;
     // A rule that does not fit comes with the next read or edit of its language.

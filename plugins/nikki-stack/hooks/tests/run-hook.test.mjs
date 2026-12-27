@@ -128,10 +128,10 @@ test('an unknown hook ID passes with a notice', () => {
   assert.match(stderr, /^nikki-stack: hook bash:no-such-hook failed: /);
 });
 
-test('a deny after the tool ran is an error, not an output', () => {
-  assert.deepEqual(runHook('claude', shellCallInputs.claude(DENIED_COMMAND), { event: 'post-tool' }), {
+test('a deny on a prompt is an error, not an output', () => {
+  assert.deepEqual(runLogic("() => ({ deny: 'R' })", 'claude', shellCallInputs.claude('ls'), { event: 'prompt' }), {
     stdout: '',
-    stderr: 'nikki-stack: hook bash:skip-git-hooks failed: a post-tool hook cannot deny\n',
+    stderr: 'nikki-stack: hook test:logic failed: a prompt hook cannot deny\n',
     exitCode: 0,
   });
 });

@@ -132,6 +132,7 @@ function permission({ deny, confirm }) {
 }
 
 function formatClaudeResult(type, result) {
+  if (type === 'post-tool' && result.deny) return { decision: 'block', reason: result.deny };
   const decision = permission(result);
   if (!decision) return claudeContext(type, result.context);
   return { hookSpecificOutput: { hookEventName: NATIVE_EVENT_NAMES[type], ...decision } };
@@ -162,8 +163,10 @@ export const adapters = {
       toolName: input.toolName,
       toolArgs: copilotToolArgs(input),
     }),
-    // Copilot ignores the Claude Code form with no message, and the tool runs.
-    formatResult: (type, result) => permission(result) ?? { additionalContext: result.context },
+    // Copilot ignores the Claude Code form with no message, and the tool runs. It has no block after a tool call, so a deny is context.
+    formatResult: (type, result) => (
+      type === 'post-tool' ? { additionalContext: result.deny ?? result.context } : permission(result) ?? { additionalContext: result.context }
+    ),
   },
   devin: {
     // Devin reports a failed call as a normal result. With no tool reader, its kind is `other`, so no hook sees a read or an edit.
@@ -172,7 +175,8 @@ export const adapters = {
     ),
     formatResult: (type, result) => {
       const { deny, context } = confirmAsDeny(result);
-      return deny ? { decision: 'block', reason: deny } : claudeContext(type, context);
+      // Devin documents no block after a tool call, so a deny is context.
+      return deny && type !== 'post-tool' ? { decision: 'block', reason: deny } : claudeContext(type, deny ?? context);
     },
   },
 };

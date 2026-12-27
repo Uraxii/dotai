@@ -6,6 +6,7 @@ import { isHookOn } from './hook-switches.mjs';
 
 // The wiring gives each hook 10 seconds. After that, the harness discards the output.
 const TIME_LIMIT_MS = 8000;
+const DECISION_EVENTS = { deny: ['pre-tool', 'post-tool'], confirm: ['pre-tool'] };
 
 const [harness, eventType, hookId] = process.argv.slice(2);
 
@@ -21,7 +22,7 @@ function checkResult(result) {
   if (typeof result[field] !== 'string' || !result[field].trim()) {
     throw new Error('its result has no text in "deny", "confirm", or "context"');
   }
-  if (field !== 'context' && eventType !== 'pre-tool') {
+  if (field !== 'context' && !DECISION_EVENTS[field].includes(eventType)) {
     throw new Error(`a ${eventType} hook cannot ${field}`);
   }
 }

@@ -26,7 +26,8 @@ function startProject(t, files, root = PLUGIN_ROOT) {
       hookId: 'edit:code-quality', event, root, env: { TMPDIR: state, TEMP: state, TMP: state, ...env },
     });
     assert.deepEqual({ stderr, exitCode }, { stderr: '', exitCode: 0 });
-    return stdout ? JSON.parse(stdout).hookSpecificOutput.additionalContext : '';
+    const { decision, reason, hookSpecificOutput } = JSON.parse(stdout || '{}');
+    return decision === 'block' ? reason : hookSpecificOutput?.additionalContext ?? '';
   };
   return {
     writeFile,
@@ -39,6 +40,7 @@ function startProject(t, files, root = PLUGIN_ROOT) {
 }
 
 const idsIn = (text) => [...text.matchAll(/^\[([\w.-]+)\]/gm)].map(([, id]) => id);
+/** The broken rules in the text of a block, as ID and places. */
 const brokenIn = (text) => [...text.matchAll(/^\[([\w.-]+)\] .*\nThe written code breaks this guideline\..* Places: (.*)$/gm)]
   .map(([, id, places]) => [id, places]);
 
@@ -116,10 +118,12 @@ test('after a write, a broken Python block rule gives its text and the places', 
   ]);
   assert.ok(text.includes('[py.comprehension.one-for] One `for` per comprehension. Use a loop or `itertools.chain.from_iterable`.\n'));
 
+  assert.equal(text.includes('[py.path.pathlib]'), false);
+
   assert.equal(brokenIn(after('Write', 'app.py')).length, 4);
-  assert.deepEqual(brokenIn(after('Read', 'app.py')), []);
   writeFile('app.py', 'x = 1\n');
-  assert.deepEqual(brokenIn(after('Write', 'app.py')), []);
+  const corrected = after('Write', 'app.py');
+  assert.deepEqual([brokenIn(corrected), corrected.includes('[py.path.pathlib]')], [[], true]);
 });
 
 test('Ruff obeys the ignore settings of the project, and does not change the project', requires('python3', 'ruff'), (t) => {

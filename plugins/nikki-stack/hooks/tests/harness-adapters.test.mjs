@@ -196,3 +196,15 @@ for (const [event, nativeName] of Object.entries(nativeEventNames)) {
     assert.deepEqual(outputs, [nested, nested, '{"additionalContext":"T"}\n', nested]);
   });
 }
+
+for (const [harness, stdout] of [
+  ['claude', '{"decision":"block","reason":"R"}\n'],
+  ['codex', '{"decision":"block","reason":"R"}\n'],
+  ['copilot', '{"additionalContext":"R"}\n'],
+  ['devin', '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"R"}}\n'],
+]) {
+  test(`${harness}: a deny after the tool ran is a block, or context where the harness has no block`, () => {
+    const input = harness === 'copilot' ? copilotCall('view', { path: 'f' }) : snakeCaseCall('unknown', {});
+    assert.deepEqual(runLogic("() => ({ deny: 'R' })", harness, input, { event: 'post-tool' }), { stdout, stderr: '', exitCode: 0 });
+  });
+}
