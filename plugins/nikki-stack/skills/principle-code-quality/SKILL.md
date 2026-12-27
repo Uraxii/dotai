@@ -19,10 +19,11 @@ test patterns, and use the utilities already there.
 ## Guidelines and hooks
 
 Each checkable rule is one file in `guidelines/`, with its languages,
-severity and detectors. Hooks send a language's global guidelines on first
-touch, and a contextual guideline when its detector or keyword fires. A new
-hit on a `block` guideline denies the edit; fix it, or follow the project's
-own standard if it says otherwise.
+severity and detectors. A hook sends a language's `warn` guidelines the first
+time you read or edit a file of that language. After each write, it runs the
+detectors of the `block` guidelines and sends the text and the place of each
+hit; fix it before other work, or follow the project's own standard if it says
+otherwise.
 
 ## Hard limits
 

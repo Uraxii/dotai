@@ -26,9 +26,9 @@ const PATCH = [
 
 const PATCH_CHANGES = [
   { action: 'write', path: '/work/new.txt', newText: 'hello\n*** Delete File: only-text.txt\n' },
-  { action: 'edit', path: '/work/existing.txt', newText: 'changed\n', hunks: [{ anchor: '', oldLines: ['*** Delete File: only-context.txt', 'original'], newLines: ['*** Delete File: only-context.txt', 'changed'], isAtEnd: false }] },
+  { action: 'edit', path: '/work/existing.txt', newText: 'changed\n' },
   { action: 'delete', path: '/work/old.txt', newText: '' },
-  { action: 'edit', path: '/work/moved.txt', newText: 'b\n', hunks: [{ anchor: '', oldLines: ['a'], newLines: ['b'], isAtEnd: false }] },
+  { action: 'edit', path: '/work/moved.txt', newText: 'b\n' },
   { action: 'delete', path: '/etc/gone.txt', newText: '' },
 ];
 
@@ -63,8 +63,8 @@ const toolCases = [
   ['codex', snakeCaseCall('apply_patch', { command: PATCH }), { kind: 'edit', fileChanges: PATCH_CHANGES }],
   ['codex', snakeCaseCall('apply_patch', { command: PATCH.replaceAll('\n', '\r\n') }), { kind: 'edit', fileChanges: PATCH_CHANGES }],
   ['codex', snakeCaseCall('apply_patch', { command: '*** Begin Patch\n  *** Add File: new.txt  \n+hello\n*** End Patch' }), { kind: 'edit', fileChanges: write }],
-  ['codex', snakeCaseCall('apply_patch', { command: '*** Begin Patch\n+stray\n*** Update File: my file.txt\n@@\n+a\n*** Delete File: b.txt \n*** End Patch' }), { kind: 'edit', fileChanges: [{ action: 'edit', path: '/work/my file.txt', newText: 'a\n', hunks: [{ anchor: '', oldLines: [], newLines: ['a'], isAtEnd: false }] }, { action: 'delete', path: '/work/b.txt', newText: '' }] }],
-  ['codex', snakeCaseCall('apply_patch', { command: '*** Begin Patch\n*** Update File: a.py\n@@ def f():\n\n-x\n*** End of File\n*** End Patch\n' }), { kind: 'edit', fileChanges: [{ action: 'edit', path: '/work/a.py', newText: '', hunks: [{ anchor: 'def f():', oldLines: ['', 'x'], newLines: [''], isAtEnd: true }] }] }],
+  ['codex', snakeCaseCall('apply_patch', { command: '*** Begin Patch\n+stray\n*** Update File: my file.txt\n@@\n+a\n*** Delete File: b.txt \n*** End Patch' }), { kind: 'edit', fileChanges: [{ action: 'edit', path: '/work/my file.txt', newText: 'a\n' }, { action: 'delete', path: '/work/b.txt', newText: '' }] }],
+  ['codex', snakeCaseCall('apply_patch', { command: '*** Begin Patch\n*** Update File: a.py\n@@ def f():\n\n-x\n*** End of File\n*** End Patch\n' }), { kind: 'edit', fileChanges: [{ action: 'edit', path: '/work/a.py', newText: '' }] }],
   ['copilot', copilotCall('bash', { command: 'npm test' }), shell],
   ['copilot', copilotCall('powershell', { command: 'npm test' }), shell],
   ['copilot', copilotCall('create', { path: 'new.txt', file_text: 'hello\n' }), { kind: 'edit', fileChanges: write }],

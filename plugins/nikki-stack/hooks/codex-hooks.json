@@ -43,11 +43,6 @@
             "type": "command",
             "command": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" codex pre-tool any:user-rules",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" codex pre-tool edit:code-quality",
-            "timeout": 10
           }
         ]
       }
@@ -84,11 +79,6 @@
           {
             "type": "command",
             "command": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" codex prompt prompt:handoff-flag",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" codex prompt edit:code-quality",
             "timeout": 10
           }
         ]

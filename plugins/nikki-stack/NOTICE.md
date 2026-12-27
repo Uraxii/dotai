@@ -13,7 +13,7 @@ This plugin contains work that is ported from MIT-licensed sources.
 | `skills/principle-pick-a-workflow/references/hand-off.md` | the `handoff` skill in [Uraxii/dotai `plugins/mpocock` @ 5a1d921](https://github.com/Uraxii/dotai/tree/5a1d921/plugins/mpocock/skills/handoff), rewritten from [mattpocock/skills @ abeeaf9](https://github.com/mattpocock/skills/tree/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/productivity/handoff) | (c) 2026 Matt Pocock | [MIT](LICENSE-mpocock) |
 | `skills/principle-smallest-complete-change`, `skills/principle-finding-needs-a-case`, `skills/principle-pushback-criteria` | [DietrichGebert/ponytail 5.4.0](https://github.com/DietrichGebert/ponytail) | (c) 2026 DietrichGebert | [MIT](LICENSE-ponytail) |
 
-The files are written again and are much smaller than the source, with these exceptions and those of the next three sections. In `hooks/code-quality/`, `eslint-loaded.cjs` and `python/` are copies with small changes. The files in `skills/principle-code-quality/guidelines/` are copies with no change.
+The files are written again and are much smaller than the source, with these exceptions and those of the next three sections. In `hooks/code-quality/python/`, `code_quality.py` is a shorter copy. The files in `skills/principle-code-quality/guidelines/` are copies, with a metadata change in three: `py-comprehension-one-for.md` and `ts-enum-no-enum.md` have no `keywords`, and `cs-typing-no-dynamic.md` has the severity `warn`.
 
 ## Text from pstack
 
@@ -21,7 +21,7 @@ The body of these 16 skills is the text of the skill with the same name in [`plu
 
 - A reference to a pstack skill, playbook, or script that this plugin does not have is cut, or it names the equivalent in this plugin.
 - `principle-build-the-lever`: the smallest change is the default, and the text on fan-out to subagents is cut.
-- `principle-code-quality`: one sentence each is added from the pstack skills `principle-separate-before-serializing-shared-state`, `principle-migrate-callers-then-delete-legacy-apis`, and `principle-minimize-reader-load`. The rules on the file limit, error messages, secrets, N+1 queries, and unbounded queries are added from ECC `rules/common/coding-style.md`, `rules/common/security.md`, and `agents/code-reviewer.md`. One line on `shortcut:` comments is added.
+- `principle-code-quality`: one sentence each is added from the pstack skills `principle-separate-before-serializing-shared-state`, `principle-migrate-callers-then-delete-legacy-apis`, and `principle-minimize-reader-load`. The rules on the file limit, error messages, secrets, N+1 queries, and unbounded queries are added from ECC `rules/common/coding-style.md`, `rules/common/security.md`, and `agents/code-reviewer.md`. One line on `shortcut:` comments is added. The text in "Guidelines and hooks" describes the hook of this plugin.
 - `principle-guard-the-context-window`: two lines on the compact and handoff notices are added, and the rule on the last 20% of the context window from ECC `rules/common/performance.md`.
 - `principle-prove-it-works`: the rule on a required check that did not run is added from ECC `skills/verification-loop/SKILL.md`.
 - `principle-sequence-verifiable-units`: one sentence on Gate 2 is added.

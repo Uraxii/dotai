@@ -50,13 +50,6 @@
         "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool any:user-rules || exit 0",
         "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool any:user-rules; exit 0",
         "timeoutSec": 10
-      },
-      {
-        "type": "command",
-        "matcher": "create|edit|str_replace_editor|apply_patch",
-        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool edit:code-quality || exit 0",
-        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool edit:code-quality; exit 0",
-        "timeoutSec": 10
       }
     ],
     "postToolUse": [
@@ -85,12 +78,6 @@
         "type": "command",
         "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot prompt any:user-rules || exit 0",
         "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot prompt any:user-rules; exit 0",
-        "timeoutSec": 10
-      },
-      {
-        "type": "command",
-        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot prompt edit:code-quality || exit 0",
-        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot prompt edit:code-quality; exit 0",
         "timeoutSec": 10
       }
     ],

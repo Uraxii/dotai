@@ -43,11 +43,6 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude pre-tool any:user-rules",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude pre-tool edit:code-quality",
-            "timeout": 10
           }
         ]
       }
@@ -84,11 +79,6 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude prompt prompt:handoff-flag",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude prompt edit:code-quality",
             "timeout": 10
           }
         ]

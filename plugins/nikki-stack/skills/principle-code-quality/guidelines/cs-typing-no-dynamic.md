@@ -2,7 +2,7 @@
 id: cs.typing.no-dynamic
 languages: csharp
 scope: global
-severity: block
+severity: warn
 enabled: true
 detectors:
 ---
