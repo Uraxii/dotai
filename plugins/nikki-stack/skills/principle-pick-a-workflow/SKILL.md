@@ -113,7 +113,7 @@ A security trigger does not raise the tier. It adds the `security-reviewer` to R
 
 ### Stage lines
 
-Send one line for each stage that ends. The script `run-record.mjs` prints it: its name, its position, and the result in one sentence. Add what the user must do, if anything. Send no other text between stages, unless a gate or a problem needs the user.
+Send one line for each stage that ends: its name, its position, and the result in one sentence. Add what the user must do, if anything. Send no other text between stages, unless a gate or a problem needs the user.
 
 > Verify (4/6): all 3 checks pass, coverage 84 percent.
 
@@ -145,7 +145,7 @@ If the user wants a change, the `architect` corrects the design, and you show it
 3. The coverage before and after, if the project was below 80 percent before the run. The user decides.
 4. The review findings that are open and not blocking. The user decides each one.
 
-If the user wants a change at Gate 2, close Commit with `--redo "Build"` and give the change to the `builder`. Then Verify and Review run again, and Gate 2 comes again.
+If the user wants a change at Gate 2, go back to Build and give the change to the `builder`. Then Verify and Review run again, and Gate 2 comes again.
 
 `investigate`, `prototype`, `plan-project`, `hand-off`, and `resume-work` have no Gate 2. `pull-request` has it only for corrections.
 
@@ -154,7 +154,7 @@ If the user wants a change at Gate 2, close Commit with `--redo "Build"` and giv
 A failure is a failed check in Verify, a blocking finding in Review, or a different stage that did not give its result. Sort a review finding by `principle-finding-needs-a-case` first.
 
 1. The failure comes back to you.
-2. Close the failed stage with `--redo` and the name of the stage that made the work. Give that stage the feedback. Then run the checks after it again.
+2. Go back to the stage that made the work, and give it the feedback. Then run the checks after it again.
 3. After 3 failures of the same stage, stop. Tell the user what failed and what was tried, and ask how to continue.
 
 | Workflow | The work goes back to | Then run again |
@@ -183,7 +183,7 @@ Keep the list in the task tool of the harness:
 - Each task has its text, its check, a way back, and its blocking tasks.
 - A stage or a task that is not done stays in the list with `skip: <reason>`.
 - Only you change the list.
-- The copy is `tasks.md` in the run directory. The script `run-record.mjs` writes the lines of the stages. You add the tasks at the end of Plan, and change the line of a task when its state changes. If the harness has no task tool, `tasks.md` is the list. Use no other file. The format is a checklist:
+- The copy is `tasks.md` in the run directory. Write the lines of the stages at the start, add the tasks at the end of Plan, and change a line when its state changes. If the harness has no task tool, `tasks.md` is the list. Use no other file. The format is a checklist:
 
 ```markdown
 - [x] Ground
@@ -198,23 +198,15 @@ Keep the list in the task tool of the harness:
 
 ## The run directory
 
-Path: `.ai/runs/<name>/`, at the root of the repository. The name is `<date>-<time>-<workflow>-<short name>`, for example `2026-12-25-1405-fix-defect-login-timeout`. `hand-off` and `resume-work` use the directory of the run that continues.
+Path: `.ai/runs/<name>/`, at the root of the repository. The name is `<date>-<time>-<workflow>-<short name>`, for example `2026-12-25-1405-fix-defect-login-timeout`. `node <skill directory>/scripts/new-run-id.mjs <workflow> <short name>` prints it. `hand-off` and `resume-work` use the directory of the run that continues.
 
-The builder writes in the directory of its own stage, and in `prototype/` in a `prototype` run. You write all other files.
-
-Keep the record with the script `scripts/run-record.mjs` in the directory of this skill. Start it in the repository. Write no script of your own for the record.
-
-| Command | What it does |
-|---|---|
-| `node <skill directory>/scripts/run-record.mjs start --workflow <name> --name <short name> --tier <tier> --reason "<reason>" "<stage>" "<stage>"...` | Makes the run directory, `run.json`, `tasks.md`, `stages.log`, and `.ai/runs/active`, and opens the first stage |
-| `node <skill directory>/scripts/run-record.mjs next "<running stage>" "<result in one sentence>"` | Closes the running stage, opens the next one, updates the three files, and prints the stage line and the new stage directory |
-| `node <skill directory>/scripts/run-record.mjs save-output <agent>` | Writes the output of an agent to the directory of the running stage |
+The builder writes in the directory of its own stage, and in `prototype/` in a `prototype` run. You write all other files. Write no script of your own for the record.
 
 **When the user confirms the plan:**
 
-1. Run `start` with the stages of the plan, in the order of the plan. Write a stage that you skip at its place as `"Ground, skip: <reason>"`.
-2. Write `request.md` in the run directory: the request in the user's words.
-3. Close Intake with `next`.
+1. Make the run directory, and write `.ai/runs/active`.
+2. Write `run.json` and `tasks.md` with the stages of the plan, in the order of the plan.
+3. Write `request.md` in the run directory: the request in the user's words.
 
 `.ai/runs/active` holds the name of the run directory and nothing else. `run.json` holds the state of the run:
 
@@ -222,7 +214,6 @@ Keep the record with the script `scripts/run-record.mjs` in the directory of thi
 {
   "workflow": "fix-defect",
   "tier": "small",
-  "tierReason": "1 function, no open choice",
   "branch": "fix/login-timeout",
   "stages": [
     { "name": "Intake", "state": "done" },
@@ -236,17 +227,14 @@ The state of a stage is `pending`, `running`, `done`, `failed`, or `skipped`.
 
 **At each stage:**
 
-- A stage that an agent does gets a directory, `<number>-<stage>`. `start` and `next` make it. The number is the next free one, with two digits: `01-ground`, `02-diagnose`, `03-build`. A stage that runs again gets a new entry in `run.json` and a new directory, for example `05-build`, so the first output stays.
-- When an agent returns, save its output with `save-output`, not changed and not shortened. In Claude Code, add `--agent-id <id>` with the agent ID from the result of the `Agent` tool. In the other harnesses, give the text on standard input, with a heredoc that has a quoted delimiter. The file is `output-<agent>.md`. If the same agent returns again in the stage, it is `output-<agent>-2.md`.
-- Then close the stage with `next`:
-  - `next "Verify" "<result>"`: the stage is done.
-  - `next "Verify" "<reason>" --skip`: the stage was not relevant.
-  - `next "Verify" "<what failed>" --redo "Build"`: the stage failed. The stages from Build to Verify get new entries, and Build opens.
+- When a stage starts or ends, change its state in `run.json`.
+- A stage that an agent does gets a directory, `<number>-<stage>`. The number is the next free one, with two digits: `01-ground`, `02-diagnose`, `03-build`. A stage that runs again gets a new entry in `run.json` and a new directory, for example `05-build`, so the first output stays.
+- When an agent returns, save its output to `output-<agent>.md` in the directory of the stage, not changed and not shortened. If the same agent returns again in the stage, it is `output-<agent>-2.md`.
 - When the user decides on a pushback item or a finding, add the item and the decision to `decisions.md`.
 
 **In `pull-request`,** you also write `pull-request-body.txt` in the run directory: the text of the pull request.
 
-**At the end of the run,** `next` deletes `.ai/runs/active` when it closes the last stage. If a run ends before its last stage, delete the file yourself. `hand-off` keeps it, because the run is not complete. `resume-work` writes it again if it is missing.
+**At the end of the run,** delete `.ai/runs/active`. `hand-off` keeps it, because the run is not complete. `resume-work` writes it again if it is missing.
 
 ## Feedback from the user
 

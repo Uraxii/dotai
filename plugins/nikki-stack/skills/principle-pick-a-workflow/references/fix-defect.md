@@ -45,7 +45,7 @@ If the code has no correct place for the test, the `builder` reports that. The w
 
 1. Raise the tier to standard in `run.json`, and tell the user in the stage line.
 2. In `run.json`, add Challenge, Clarify, Design, and Plan after the running stage, each with the state `pending`. If the report came from Build, also add Build after Plan. Add the new stages to the task list.
-3. Close the running stage with `next`. It opens Challenge. Go through Gate 1 to Commit. This is not a failure of Build, so do not use `--redo`.
+3. Mark the running stage as done, and continue with Challenge. Go through Gate 1 to Commit. This is not a failure of Build.
 
 Ground and Diagnose do not run again. Their outputs stay valid. If the tier is already standard or large when Diagnose reports this, the design includes the work.
 
