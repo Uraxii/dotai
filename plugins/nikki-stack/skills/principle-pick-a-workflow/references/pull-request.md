@@ -1,15 +1,3 @@
----
-name: workflow-pull-request
-description: "Playbook of the pull-request workflow. Use when principle-pick-a-workflow selects it: the user asks to open a pull request, or to follow one that is open. Never without that request."
-user-invocable: false
-license: MIT
-metadata:
-  version: 1.0.0
-  author: Uraxii, Michael Denyer
-  homepage: https://github.com/Uraxii/dotai
-  source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/poteto-mode/playbooks/opening-a-pr.md
----
-
 # Pull request
 
 Open a pull request that is ready for review, and follow its checks and comments. Run this workflow only when the user asks for it. The user merges.

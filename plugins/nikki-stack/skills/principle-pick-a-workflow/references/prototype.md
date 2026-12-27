@@ -1,15 +1,3 @@
----
-name: workflow-prototype
-description: "Playbook of the prototype workflow. Use when principle-pick-a-workflow selects it: a design question that only a test can answer, such as which layout, which interaction, or which approach works."
-user-invocable: false
-license: MIT
-metadata:
-  version: 1.0.0
-  author: Uraxii, Michael Denyer
-  homepage: https://github.com/Uraxii/dotai
-  source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/poteto-mode/playbooks/prototype.md
----
-
 # Prototype
 
 Build throwaway code that answers one design question. Show what it does, and the user decides. The code is not the product.

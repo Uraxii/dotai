@@ -145,7 +145,8 @@ applies -> delete.
   do not maintain the list. The defect is the silent drift, not the stale
   string; drift must fail loudly.
 
-**Debugging.** Loop lives in `workflow-fix-defect`. Two rules it does not
+**Debugging.** Loop lives in
+`../principle-pick-a-workflow/references/fix-defect.md`. Two rules it does not
 carry: fix pattern not instance (grep the shape, fix all of them), and "broke
 after restart" -> suspect stale persistent state first, code not change between
 runs, state do.

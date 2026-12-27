@@ -21,7 +21,7 @@ The skill `pipeline` is the entry point. It sends you here for work that is more
 1. Restate the request in one sentence.
 2. Select the workflow.
 3. Set the size tier.
-4. Read the playbook of the workflow: `../workflow-<name>/SKILL.md` from the directory of this skill. Read a different playbook only when the plan adds a stage from it.
+4. Read the playbook of the workflow: `references/<name>.md` from the directory of this skill. Read a different playbook only when the plan adds a stage from it.
 5. Show the plan by `../pipeline/SKILL.md`, and wait until the user confirms it.
 6. Make the run directory and the task list. See "The run directory".
 
@@ -33,24 +33,24 @@ Five workflows use the shared pipeline:
 
 | Workflow | Select it when | Minimum tier | First move in Build |
 |---|---|---|---|
-| `add-feature` | A capability does not exist yet | standard | Write a new failing test, then build until it passes |
-| `change-feature` | A capability works, and different behavior is wanted | trivial | Change the existing tests so that they fail, then the code |
-| `fix-defect` | Existing behavior is broken. It has a Diagnose stage after Ground, at each tier. The `builder` does Diagnose and changes no product code there. | small | Write a failing regression test, then correct the cause that Diagnose found |
-| `refactor` | The behavior stays the same, and the structure improves | standard | Confirm that the tests pass, then change in small steps |
-| `build-from-spec` | A specification document to build from, and its slices fit one session. If not, select `plan-project` first. | large | Build the scaffold slice, then one slice at a time |
+| [`add-feature`](references/add-feature.md) | A capability does not exist yet | standard | Write a new failing test, then build until it passes |
+| [`change-feature`](references/change-feature.md) | A capability works, and different behavior is wanted | trivial | Change the existing tests so that they fail, then the code |
+| [`fix-defect`](references/fix-defect.md) | Existing behavior is broken. It has a Diagnose stage after Ground, at each tier. The `builder` does Diagnose and changes no product code there. | small | Write a failing regression test, then correct the cause that Diagnose found |
+| [`refactor`](references/refactor.md) | The behavior stays the same, and the structure improves | standard | Confirm that the tests pass, then change in small steps |
+| [`build-from-spec`](references/build-from-spec.md) | A specification document to build from, and its slices fit one session. If not, select `plan-project` first. | large | Build the scaffold slice, then one slice at a time |
 
 Eight workflows have their own stages. The playbook lists them:
 
 | Workflow | Select it to |
 |---|---|
-| `investigate` | Give a read-only answer with file and line citations |
-| `improve-performance` | Measure, diagnose, change, and measure again |
-| `prototype` | Test an idea with throwaway code, to decide a design question |
-| `plan-project` | Split work that is too large for one session into tasks. No code. |
-| `author-skill` | Write or change a skill, an agent file, or a workflow |
-| `pull-request` | Open and follow a pull request. Only when the user asks. The user merges. |
-| `hand-off` | Record the state and the open tasks for a new session |
-| `resume-work` | Continue earlier work from a handoff |
+| [`investigate`](references/investigate.md) | Give a read-only answer with file and line citations |
+| [`improve-performance`](references/improve-performance.md) | Measure, diagnose, change, and measure again |
+| [`prototype`](references/prototype.md) | Test an idea with throwaway code, to decide a design question |
+| [`plan-project`](references/plan-project.md) | Split work that is too large for one session into tasks. No code. |
+| [`author-skill`](references/author-skill.md) | Write or change a skill, an agent file, or a workflow |
+| [`pull-request`](references/pull-request.md) | Open and follow a pull request. Only when the user asks. The user merges. |
+| [`hand-off`](references/hand-off.md) | Record the state and the open tasks for a new session |
+| [`resume-work`](references/resume-work.md) | Continue earlier work from a handoff |
 
 If two workflows fit, select the one that matches the result that the user wants.
 

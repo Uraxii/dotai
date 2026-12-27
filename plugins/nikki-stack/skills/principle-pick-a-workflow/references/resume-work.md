@@ -1,15 +1,3 @@
----
-name: workflow-resume-work
-description: "Resuming or taking over a prior agent's in-flight work from a transcript, cloud-agent URL, or pushed branch."
-user-invocable: false
-license: MIT
-metadata:
-  version: 1.0.0
-  author: Michael Denyer
-  homepage: https://github.com/Uraxii/dotai
-  source: https://github.com/Uraxii/dotai/blob/5a1d921/plugins/pstack/skills/poteto-mode/playbooks/session-pickup.md
----
-
 # Resume work
 
 **You own the resume point. Read the prior trail, don't redo it.**

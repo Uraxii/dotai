@@ -1,15 +1,3 @@
----
-name: workflow-investigate
-description: "Playbook of the investigate workflow. Use when principle-pick-a-workflow selects it: the user asks how the code works, why it is built this way, or which option is better, and wants no change."
-user-invocable: false
-license: MIT
-metadata:
-  version: 1.0.0
-  author: Uraxii, Michael Denyer
-  homepage: https://github.com/Uraxii/dotai
-  source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/poteto-mode/playbooks/investigation.md
----
-
 # Investigate
 
 The user wants an answer and no change. This workflow is read-only, and each claim cites a file and a line.

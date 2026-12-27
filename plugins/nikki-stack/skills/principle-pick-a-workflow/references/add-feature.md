@@ -1,15 +1,3 @@
----
-name: workflow-add-feature
-description: "Playbook of the add-feature workflow. Use when principle-pick-a-workflow selects it: the user wants a capability that does not exist yet."
-user-invocable: false
-license: MIT
-metadata:
-  version: 1.0.0
-  author: Uraxii, Affaan Mustafa
-  homepage: https://github.com/Uraxii/dotai
-  source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-add-feature
----
-
 # Add a feature
 
 Build a capability that does not exist yet. This playbook adds to the shared pipeline of `principle-pick-a-workflow`.

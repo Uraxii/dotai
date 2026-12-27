@@ -1,15 +1,3 @@
----
-name: workflow-improve-performance
-description: "Playbook of the improve-performance workflow. Use when principle-pick-a-workflow selects it: something is too slow or uses too much of a resource, and a number can show it."
-user-invocable: false
-license: MIT
-metadata:
-  version: 1.0.0
-  author: Uraxii, Michael Denyer
-  homepage: https://github.com/Uraxii/dotai
-  source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/poteto-mode/playbooks/perf-issue.md
----
-
 # Improve performance
 
 Something is slow, and a number can show it. Measure before the change, connect the change to the measurement, and measure again in the same way.

@@ -1,15 +1,3 @@
----
-name: workflow-refactor
-description: "Playbook of the refactor workflow. Use when principle-pick-a-workflow selects it: the behavior stays the same, and the structure of the code improves."
-user-invocable: false
-license: MIT
-metadata:
-  version: 1.0.0
-  author: Uraxii, Affaan Mustafa
-  homepage: https://github.com/Uraxii/dotai
-  source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-refine-code
----
-
 # Refactor
 
 The behavior stays the same, and the structure becomes better. This playbook adds to the shared pipeline of `principle-pick-a-workflow`.

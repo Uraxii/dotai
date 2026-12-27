@@ -1,15 +1,3 @@
----
-name: workflow-fix-defect
-description: "Playbook of the fix-defect workflow. Use when principle-pick-a-workflow selects it: existing behavior is broken, such as a wrong result, an error, a crash, or a regression."
-user-invocable: false
-license: MIT
-metadata:
-  version: 1.0.0
-  author: Uraxii, Affaan Mustafa
-  homepage: https://github.com/Uraxii/dotai
-  source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-fix-defect
----
-
 # Fix a defect
 
 Existing behavior is broken. Find the root cause with evidence before you correct it. This playbook adds to the shared pipeline of `principle-pick-a-workflow`.

@@ -1,13 +1,3 @@
----
-name: workflow-author-skill
-description: "Playbook of the author-skill workflow, to write or change a skill, an agent file, or a workflow. Read it after principle-pick-a-workflow selects author-skill."
-user-invocable: false
-metadata:
-  version: 1.0.0
-  author: Uraxii
-  homepage: https://github.com/Uraxii/dotai
----
-
 # author-skill
 
 Use this workflow when the result is a skill, an agent file, or a workflow file. The reader of that file is an agent, so the work is done when an agent can find the file and follow it.

@@ -1,15 +1,3 @@
----
-name: workflow-plan-project
-description: "Playbook of the plan-project workflow. Use when principle-pick-a-workflow selects it: the work is too large for one session, so it must be split into tasks before any code."
-user-invocable: false
-license: MIT
-metadata:
-  version: 1.0.0
-  author: Uraxii, Michael Denyer
-  homepage: https://github.com/Uraxii/dotai
-  source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/poteto-mode/playbooks/multi-phase-plan.md
----
-
 # Plan a project
 
 The work is too large for one session. Make a design, and split it into tasks that later runs build. Write no code.

@@ -1,15 +1,3 @@
----
-name: workflow-build-from-spec
-description: "Playbook of the build-from-spec workflow. Use when principle-pick-a-workflow selects it: the user gives a specification or design document to build from, and the work fits one session."
-user-invocable: false
-license: MIT
-metadata:
-  version: 1.0.0
-  author: Uraxii, Affaan Mustafa
-  homepage: https://github.com/Uraxii/dotai
-  source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-build-mvp
----
-
 # Build from a specification
 
 The user gives a specification or a design document. Build it as slices, one at a time. This playbook adds to the shared pipeline of `principle-pick-a-workflow`.

@@ -1,15 +1,3 @@
----
-name: workflow-change-feature
-description: "Playbook of the change-feature workflow. Use when principle-pick-a-workflow selects it: a capability works, and the user wants different behavior."
-user-invocable: false
-license: MIT
-metadata:
-  version: 1.0.0
-  author: Uraxii, Affaan Mustafa
-  homepage: https://github.com/Uraxii/dotai
-  source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-change-feature
----
-
 # Change a feature
 
 A capability works, and the user wants it to behave differently. The existing tests describe the old behavior, so the tests change first. This playbook adds to the shared pipeline of `principle-pick-a-workflow`.
