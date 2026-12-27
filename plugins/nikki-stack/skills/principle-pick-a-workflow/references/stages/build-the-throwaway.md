@@ -10,5 +10,3 @@
 - With more than one variant, give each a label and put them behind one switch. Make them different in structure, not only in color or wording.
 - Show the state after each action. Keep data in memory, unless the question is about storage.
 - Run it, and observe the behavior that the question is about. Report what you saw: a screenshot, the output, or the time.
-
-**Returns:** the output that the agent file defines for this stage.

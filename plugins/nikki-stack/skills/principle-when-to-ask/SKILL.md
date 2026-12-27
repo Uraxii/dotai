@@ -15,7 +15,7 @@ The user decides what is built. You decide the routine steps.
 
 **Stop and ask:**
 
-- For each open decision that changes the result: a product choice, a preference, a business rule. The code shows how the system works now, not what the business needs.
+- At Clarify, for each open decision that changes the result: a product choice, a preference, a business rule. The code shows how the system works now, not what the business needs.
 - Before an action that is hard to undo: a force push, a deletion of data, a message to other people.
 
 Open a pull request only when the user asks for one.

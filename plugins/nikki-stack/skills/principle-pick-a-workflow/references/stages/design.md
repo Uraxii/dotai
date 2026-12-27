@@ -10,5 +10,3 @@
 2. The items of the critic on the design, with your recommendation for each.
 
 If the user wants a change, the `architect` corrects the design, and you show it again.
-
-**Returns:** the output that the agent file defines for this stage.

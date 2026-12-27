@@ -45,7 +45,7 @@ Start from one predefined workflow: the stage list of its playbook for the tier.
 - Add a stage from a different predefined workflow.
 - Run a stage again.
 
-Give each change its reason in one line. A stage always goes to the agent that its playbook gives it. When Design runs, Gate 1 applies. When Commit runs, Gate 2 applies.
+Give each change its reason in one line. A stage always goes to the agent that its stage file names. When Design runs, Gate 1 applies. When Commit runs, Gate 2 applies.
 
 Keep the plan short. Give the facts, your recommendation, and one word to confirm:
 
