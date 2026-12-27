@@ -12,7 +12,7 @@ Copy this list verbatim into the task list:
 2. Ground (`explorer`): find the files that already cover the subject, the conventions of the files next to it, and each file that names it.
 3. Clarify (you): ask what is open, and write the criteria by `principle-acceptance-criteria`.
 4. Draft (`builder`): write the file by the rules for skill authors.
-5. Lint (`builder`): run the linter, the checks of the repository for these files, and the tests of each script that changed.
+5. Lint (`builder`): make sure that the frontmatter has a `name` and a `description`, that the `name` of a skill is the name of its directory, and that each file that the text links to or names exists. Run the checks of the repository for these files, and the tests of each script that changed.
 6. Review (`reviewer`): check the file against the criteria, the rules for skill authors, and the conventions of the repository.
 7. Commit (you): Gate 2, then commit.
 
@@ -21,22 +21,11 @@ Copy this list verbatim into the task list:
 - **Draft and Review** need the path of this file in the brief, for the rules below.
 - **The test policy** does not apply to a file that is only text. Skip it with the reason. A script in the skill is code, and the policy applies to it.
 - **`security-reviewer`** also reviews when the file touches a security trigger, for example a script that uses secrets or calls an external API.
-
-## Lint
-
-Give this command to the `builder`, with the directory of this skill and each file or directory that changed:
-
-```
-node <directory of this skill>/scripts/lint-skill-files.mjs <file or directory>...
-```
-
-It checks that the necessary keys are there, that each named file exists, and that each local link works. It prints one line for each problem. Exit code 0 is a pass, 1 is a failure, and 2 means that it checked nothing, which is not a pass.
-
-A failure in Lint, or a blocking finding in Review, goes back to Draft. Then Lint and Review run again.
+- **A failure in Lint,** or a blocking finding in Review, goes back to Draft. Then Lint and Review run again.
 
 ## Result
 
-The file, a linter run with no problem, and the review findings. Gate 2 is the only gate, unless Design ran.
+The file, a Lint stage with no failure, and the review findings. Gate 2 is the only gate, unless Design ran.
 
 ## Rules for skill authors
 
