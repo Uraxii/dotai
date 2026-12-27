@@ -75,11 +75,6 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude prompt any:user-rules",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude prompt prompt:handoff-flag",
-            "timeout": 10
           }
         ]
       }

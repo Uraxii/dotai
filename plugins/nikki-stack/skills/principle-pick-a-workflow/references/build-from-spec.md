@@ -42,7 +42,7 @@ What is different:
 
 If Design shows this, say so at Gate 1 and propose a change to `plan-project`. If the user accepts:
 
-1. Change the workflow in `run.json`. Read the playbook of `plan-project`.
+1. Change the workflow in `tasks.md`. Read the playbook of `plan-project`.
 2. Mark the stages from Plan to Commit as skipped, with the reason. Add the stages of `plan-project` from Split.
 3. Mark Design as done, and continue the same run at Split. The outputs of Intake to Design stay valid, so those stages do not run again.
 

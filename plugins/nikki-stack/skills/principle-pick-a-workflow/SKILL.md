@@ -179,11 +179,11 @@ Keep the list in the task tool of the harness:
 | Codex | `update_plan` | `spawn_agent` |
 | Devin | `todo_write` | `run_subagent` |
 
-- The first items are the stages of the plan, copied verbatim. The tasks of the Plan stage come after them. In `hand-off` and `resume-work`, the stages go only to the task tool, not to `tasks.md` or `run.json`. Those files hold the work that continues.
+- The first items are the stages of the plan, copied verbatim. The tasks of the Plan stage come after them. In `hand-off` and `resume-work`, the stages go only to the task tool, not to `tasks.md`. That file holds the work that continues.
 - Each task has its text, its check, a way back, and its blocking tasks.
 - A stage or a task that is not done stays in the list with `skip: <reason>`.
 - Only you change the list.
-- The copy is `tasks.md` in the run directory. Write the lines of the stages at the start, add the tasks at the end of Plan, and change a line when its state changes. If the harness has no task tool, `tasks.md` is the list. Use no other file. The format is a checklist:
+- The copy is `tasks.md` in the run directory. Its first lines give the workflow, the tier, and the branch. Write the lines of the stages at the start, add the tasks at the end of Plan, and change a line when its state changes. If the harness has no task tool, `tasks.md` is the list. Use no other file. The format is a checklist:
 
 ```markdown
 - [x] Ground
@@ -205,31 +205,15 @@ The builder writes in the directory of its own stage, and in `prototype/` in a `
 **When the user confirms the plan:**
 
 1. Make the run directory, and write `.ai/runs/active`.
-2. Write `run.json` and `tasks.md` with the stages of the plan, in the order of the plan.
+2. Write `tasks.md` with the stages of the plan, in the order of the plan.
 3. Write `request.md` in the run directory: the request in the user's words.
 
-`.ai/runs/active` holds the name of the run directory and nothing else. `run.json` holds the state of the run:
-
-```json
-{
-  "workflow": "fix-defect",
-  "tier": "small",
-  "branch": "fix/login-timeout",
-  "stages": [
-    { "name": "Intake", "state": "done" },
-    { "name": "Ground", "state": "running", "directory": "01-ground" },
-    { "name": "Diagnose", "state": "pending" }
-  ]
-}
-```
-
-The state of a stage is `pending`, `running`, `done`, `failed`, or `skipped`.
+`.ai/runs/active` holds the name of the run directory and nothing else.
 
 **At each stage:**
 
-- When a stage starts or ends, change its state in `run.json`.
-- A stage that an agent does gets a directory, `<number>-<stage>`. The number is the next free one, with two digits: `01-ground`, `02-diagnose`, `03-build`. A stage that runs again gets a new entry in `run.json` and a new directory, for example `05-build`, so the first output stays.
-- When an agent returns, save its output to `output-<agent>.md` in the directory of the stage, not changed and not shortened. If the same agent returns again in the stage, it is `output-<agent>-2.md`.
+- A stage that an agent does gets a directory, `<number>-<stage>`. The number is the next free one, with two digits: `01-ground`, `02-diagnose`, `03-build`. A stage that runs again gets a new line in `tasks.md` and a new directory, for example `05-build`, so the first output stays.
+- When an agent returns, save its output only if a later stage reads it, to `output-<agent>.md` in the directory of the stage. If the same agent returns again in the stage, it is `output-<agent>-2.md`.
 - When the user decides on a pushback item or a finding, add the item and the decision to `decisions.md`.
 
 **In `pull-request`,** you also write `pull-request-body.txt` in the run directory: the text of the pull request.

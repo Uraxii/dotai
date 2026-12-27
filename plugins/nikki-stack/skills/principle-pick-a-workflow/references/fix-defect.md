@@ -43,8 +43,8 @@ The test is mandatory. You cannot skip it as not relevant. It must go through th
 
 If the code has no correct place for the test, the `builder` reports that. The work to make the place becomes part of the correction:
 
-1. Raise the tier to standard in `run.json`, and tell the user in the stage line.
-2. In `run.json`, add Challenge, Clarify, Design, and Plan after the running stage, each with the state `pending`. If the report came from Build, also add Build after Plan. Add the new stages to the task list.
+1. Raise the tier to standard in `tasks.md`, and tell the user in the stage line.
+2. In the task list, add Challenge, Clarify, Design, and Plan after the running stage. If the report came from Build, also add Build after Plan.
 3. Mark the running stage as done, and continue with Challenge. Go through Gate 1 to Commit. This is not a failure of Build.
 
 Ground and Diagnose do not run again. Their outputs stay valid. If the tier is already standard or large when Diagnose reports this, the design includes the work.

@@ -21,7 +21,6 @@ The context window is finite and non-renewable within a session. Every token sho
 - **Keep frequently used content inline.** Templates and references used on every invocation belong in the skill file, not in separate files that cost a read each time.
 - **Size phases and cap scope.** Limit files per phase, set turn budgets, account for mechanism costs.
 - **Compact at a stage boundary.** When a hook advises it, finish the stage, write its output to the run directory, then compact.
-- **Hand off before the window is full.** When the handoff notice appears, finish the current step and start the `hand-off` workflow of `principle-pick-a-workflow`.
 
 Avoid last 20% of context window for:
 - Large-scale refactoring

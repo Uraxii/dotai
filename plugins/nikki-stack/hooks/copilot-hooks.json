@@ -61,12 +61,6 @@
       },
       {
         "type": "command",
-        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot post-tool prompt:handoff-flag || exit 0",
-        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot post-tool prompt:handoff-flag; exit 0",
-        "timeoutSec": 10
-      },
-      {
-        "type": "command",
         "matcher": "view|create|edit|str_replace_editor|apply_patch",
         "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot post-tool edit:code-quality || exit 0",
         "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot post-tool edit:code-quality; exit 0",

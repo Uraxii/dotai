@@ -22,7 +22,7 @@ The body of these 16 skills is the text of the skill with the same name in [`plu
 - A reference to a pstack skill, playbook, or script that this plugin does not have is cut, or it names the equivalent in this plugin.
 - `principle-build-the-lever`: the smallest change is the default, and the text on fan-out to subagents is cut.
 - `principle-code-quality`: one sentence each is added from the pstack skills `principle-separate-before-serializing-shared-state`, `principle-migrate-callers-then-delete-legacy-apis`, and `principle-minimize-reader-load`. The rules on the file limit, error messages, secrets, N+1 queries, and unbounded queries are added from ECC `rules/common/coding-style.md`, `rules/common/security.md`, and `agents/code-reviewer.md`. One line on `shortcut:` comments is added. The text in "Guidelines and hooks" describes the hook of this plugin.
-- `principle-guard-the-context-window`: two lines on the compact and handoff notices are added, and the rule on the last 20% of the context window from ECC `rules/common/performance.md`.
+- `principle-guard-the-context-window`: one line on the compact notice is added, and the rule on the last 20% of the context window from ECC `rules/common/performance.md`.
 - `principle-prove-it-works`: the rule on a required check that did not run is added from ECC `skills/verification-loop/SKILL.md`.
 - `principle-sequence-verifiable-units`: one sentence on Gate 2 is added.
 

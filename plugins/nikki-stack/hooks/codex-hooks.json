@@ -75,11 +75,6 @@
             "type": "command",
             "command": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" codex prompt any:user-rules",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" codex prompt prompt:handoff-flag",
-            "timeout": 10
           }
         ]
       }

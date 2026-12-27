@@ -36,7 +36,7 @@ Return this text and nothing else. Put the findings in order of severity. With n
 ### Criteria
 - <criterion>: met or not met, `path:line` or `<command>` that shows it
 
-Verdict: <APPROVE | BLOCK>, <one sentence with the reason>
+Verdict: <APPROVE | APPROVE with a warning | BLOCK>, <one sentence with the reason>
 Not checked: <what you did not check>
 ```
 
@@ -49,5 +49,5 @@ Not checked: <what you did not check>
 | MEDIUM | A real problem that does not stop the commit |
 | LOW | A real problem with a small consequence, and it passes the nit-pick test |
 
-The verdict is BLOCK with a CRITICAL or HIGH finding. In all other cases it is APPROVE.
+The verdict is BLOCK with a CRITICAL finding. With HIGH findings only, it is APPROVE with a warning (can merge with caution). In all other cases it is APPROVE.
 '''
