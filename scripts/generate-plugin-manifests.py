@@ -497,7 +497,10 @@ PLUGINS: list[dict[str, object]] = [
             "hooks and weaker lint settings, give guidance before a Markdown "
             "write, apply your own hookify rule files, and warn about loops, "
             "wide changes, and a large context. It has six agents: explorer, "
-            "architect, critic, builder, reviewer, and security-reviewer. It has "
+            "architect, critic, builder, reviewer, and security-reviewer. "
+            "For Claude Code only, it also has the main agent Zakia, which starts "
+            "with the pipeline skill. To use it, set "
+            '`"agent": "nikki-stack:zakia"` in your Claude settings. It has '
             "the entry skill pipeline, which shows a plan and waits for you to "
             "confirm it, 24 principle skills, and four skills for exploring, "
             "designing, reviewing, and security review. "
@@ -635,11 +638,13 @@ def version_of(plugin: dict[str, object]) -> str:
 
 def claude_agent_paths(plugin: dict[str, object], root: Path = REPOSITORY_ROOT) -> list[str]:
     plugin_root = root / "plugins" / str(plugin["name"])
-    # Role files come first: on the first run the generated files do not exist yet.
-    agents = sorted((plugin_root / "agent-roles").glob("*.md")) or sorted(
-        (plugin_root / "agents" / "claude").glob("*.md")
-    )
-    return [f"./agents/claude/{path.name}" for path in agents]
+    # Role files count too: on the first run the generated files do not exist yet.
+    names = {
+        path.name
+        for directory in ("agent-roles", "agents/claude")
+        for path in (plugin_root / directory).glob("*.md")
+    }
+    return [f"./agents/claude/{name}" for name in sorted(names)]
 
 
 def agent_file(harness: str, role_text: str, role_path: Path) -> str:

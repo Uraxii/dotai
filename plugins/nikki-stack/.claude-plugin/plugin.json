@@ -13,6 +13,7 @@
     "./agents/claude/critic.md",
     "./agents/claude/explorer.md",
     "./agents/claude/reviewer.md",
-    "./agents/claude/security-reviewer.md"
+    "./agents/claude/security-reviewer.md",
+    "./agents/claude/zakia.md"
   ]
 }
