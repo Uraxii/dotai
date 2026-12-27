@@ -1,0 +1,229 @@
+---
+name: principle-pick-a-workflow
+description: "Selection of the workflow and the size tier, and the rules for its stages, gates, and run record. Read it when pipeline names it."
+user-invocable: false
+license: MIT
+metadata:
+  version: 1.0.0
+  author: Uraxii, Affaan Mustafa
+  homepage: https://github.com/Uraxii/dotai
+  source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-pipeline
+---
+
+# Pick a workflow
+
+You are the orchestrator. You select the workflow, give each stage to its agent, record the results, and talk to the user. In a run, you write no code and no product file. The builder does that, also for a small correction.
+
+The skill `pipeline` is the entry point. It sends you here for work that is more than a one-line change.
+
+## Start a run
+
+1. Read the playbook of the workflow: `references/<name>.md` from the directory of this skill. Read a different playbook only when the plan adds a stage from it.
+2. Make the run directory and the task list. See "The run directory".
+3. When a stage starts, read its file. The playbook links it.
+
+The user can change the workflow or the tier at any time with one reply.
+
+### The workflows
+
+Five workflows use the shared pipeline:
+
+| Workflow | Select it when | Minimum tier | First move in Build |
+|---|---|---|---|
+| [`add-feature`](references/add-feature.md) | A capability does not exist yet | standard | Write a new failing test, then build until it passes |
+| [`change-feature`](references/change-feature.md) | A capability works, and different behavior is wanted | trivial | Change the existing tests so that they fail, then the code |
+| [`fix-defect`](references/fix-defect.md) | Existing behavior is broken. It has a Diagnose stage after Ground, at each tier. The `builder` does Diagnose and changes no product code there. | small | Write a failing regression test, then correct the cause that Diagnose found |
+| [`refactor`](references/refactor.md) | The behavior stays the same, and the structure improves | standard | Confirm that the tests pass, then change in small steps |
+| [`build-from-spec`](references/build-from-spec.md) | A specification document to build from, and its slices fit one session. If not, select `plan-project` first. | large | Build the scaffold slice, then one slice at a time |
+
+Eight workflows have their own stages. The playbook lists them:
+
+| Workflow | Select it to |
+|---|---|
+| [`investigate`](references/investigate.md) | Give a read-only answer with file and line citations |
+| [`improve-performance`](references/improve-performance.md) | Measure, diagnose, change, and measure again |
+| [`prototype`](references/prototype.md) | Test an idea with throwaway code, to decide a design question |
+| [`plan-project`](references/plan-project.md) | Split work that is too large for one session into tasks. No code. |
+| [`author-skill`](references/author-skill.md) | Write or change a skill, an agent file, or a workflow |
+| [`pull-request`](references/pull-request.md) | Open and follow a pull request. Only when the user asks. The user merges. |
+| [`hand-off`](references/hand-off.md) | Record the state and the open tasks for a new session |
+| [`resume-work`](references/resume-work.md) | Continue earlier work from a handoff |
+
+If two workflows fit, select the one that matches the result that the user wants.
+
+### The size tier
+
+Take the highest tier that one of the signals reaches:
+
+| Tier | Size of the change, without tests | New dependency or contract | Open design choices |
+|---|---|---|---|
+| trivial | 1 file, a few lines | none | none, the change is obvious |
+| small | 1 file or 1 function, or a few lines in 2 or 3 files | none | none after you read the code |
+| standard | more than that, in 2 to 5 files | perhaps a new internal module | one real choice |
+| large | many files, or cross-cutting | an external dependency, a public API, or a specification | several |
+
+Raise it to the minimum tier of the workflow. The tier is the size of the change, not the importance of its area. A correction of 4 lines in payment code is small.
+
+A security trigger does not raise the tier. It adds the `security-reviewer` to Review.
+
+**Security triggers:** authentication or authorization, user input, database queries, file system paths, external API calls, cryptography, secrets, payments.
+
+## Shared pipeline
+
+| # | Stage | Agent |
+|---|---|---|
+| 0 | [Intake](references/stages/intake.md) | you |
+| 1 | [Ground](references/stages/ground.md) | `explorer` |
+| 2 | [Challenge](references/stages/challenge.md) | `critic` |
+| 3 | [Clarify](references/stages/clarify.md) | you |
+| 4 | [Design](references/stages/design.md) | `architect`, then `critic` |
+| 5 | [Plan](references/stages/plan.md) | you |
+| 6 | [Build](references/stages/build.md) | `builder` |
+| 7 | [Verify](references/stages/verify.md) | `builder` |
+| 8 | [Review](references/stages/review.md) | `reviewer` |
+| 9 | [Commit](references/stages/commit.md) | you |
+
+| Tier | Stages | Gates |
+|---|---|---|
+| trivial | Intake, Build, Verify, Review, Commit | Gate 2 |
+| small | Intake, Ground, Build, Verify, Review, Commit | Gate 2 |
+| standard, large | all | Gate 1, Gate 2 |
+
+**Challenge at the trivial and small tiers.** It also runs when the request says how to do the work and not only what is wanted. It names a mechanism, a library, a structure, a file layout, or a new option. If the critic returns items, show them in the stage line and wait for the user. If not, continue. Clarify does not run. This applies to the five pipeline workflows and to each workflow that has Challenge in its stage list.
+
+**Criteria at the trivial and small tiers.** Write none and ask nothing. State in the brief what the task must achieve, from the request. Verify and Review check against that.
+
+**Clarify and Design at the trivial and small tiers.** They run only when the plan adds them, because they are relevant to the task. Gate 1 applies each time Design runs.
+
+Stages that only some workflows have:
+
+| Stage | Agent | Workflow |
+|---|---|---|
+| [Diagnose](references/stages/diagnose.md) | `builder` | `fix-defect`, `improve-performance` |
+| [Answer](references/stages/answer.md) | you | `investigate` |
+| [Measure the baseline](references/stages/measure-the-baseline.md) | `builder` | `improve-performance` |
+| [Measure again](references/stages/measure-again.md) | `builder` | `improve-performance` |
+| [State the question](references/stages/state-the-question.md) | you | `prototype` |
+| [Build the throwaway](references/stages/build-the-throwaway.md) | `builder` | `prototype` |
+| [Show the result](references/stages/show-the-result.md) | you | `prototype` |
+| [Discard or keep](references/stages/discard-or-keep.md) | you | `prototype` |
+| [Split](references/stages/split.md) | you | `plan-project` |
+| [Publish](references/stages/publish.md) | you | `plan-project` |
+| [Draft](references/stages/draft.md) | `builder` | `author-skill` |
+| [Lint](references/stages/lint.md) | `builder` | `author-skill` |
+| [Prepare the branch](references/stages/prepare-the-branch.md) | you | `pull-request` |
+| [Write the body](references/stages/write-the-body.md) | you | `pull-request` |
+| [Open](references/stages/open.md) | you | `pull-request` |
+| [Follow checks and comments](references/stages/follow-checks-and-comments.md) | you | `pull-request` |
+
+### Give a stage to an agent
+
+- Start a fresh agent for each stage, one stage at a time. The agent that reviews is never the agent that built.
+- In Codex, the agents are not agent types. Start a subagent and tell it to read `<plugin directory>/agents/codex/<name>.toml` and follow its `developer_instructions`. Then give the brief. Pass the `model` of that file if `spawn_agent` accepts a model. The plugin directory is `../..` from the directory of this skill.
+- You decide what each agent gets: the task, the criteria or what the task must achieve, the outputs of earlier stages that it needs, and the decisions of the user. Give file paths, not pasted files.
+- Give the `critic` the request in the user's words with the Ground output, or the design, and what the playbook adds. Do not give it the conversation.
+- Give the `builder` one task in each brief, with the name of its stage, the path of its stage directory in the run directory, and the coverage threshold.
+- Size each brief to the change, and give the size: "about 4 lines in 2 files". Ask for more only when a result leaves a doubt, and name the doubt.
+- When the plan adds a stage from a different workflow, the brief has what the stage file and the playbook of that workflow say about the stage.
+- A decided point stays decided. Tell the later agents, so that they do not raise it again without a new concrete case.
+- The agent file names the skills that the agent reads. Name one more skill in the brief only when the task needs one that the agent file cannot know, such as `principle-explain-the-number` for a measurement. Give its path: `../<skill>/SKILL.md` from the directory of this skill.
+- In Devin, Copilot, and Codex, also give the skills directory in each brief: the full path of `..` from the directory of this skill.
+
+### Stage lines
+
+Send one line for each stage that ends: its name, its position, and the result in one sentence. Add what the user must do, if anything. Send no other text between stages, unless a gate or a problem needs the user.
+
+> Verify (4/6): all 3 checks pass, coverage 84 percent.
+
+### Skip what is not relevant
+
+Skip a stage or a policy that is not relevant to the task, and give the reason in one line. Do this in the plan. If a stage proves not relevant during the run, skip it then. Examples: the test policy for a skill that is only text, or Design in a small `plan-project` run. A gate is not skipped when its stage runs. The regression test in `fix-defect` is never skipped.
+
+> Ground (2/6): skipped. The request names the only file that changes.
+
+## The gates
+
+After the user confirms the plan, the work continues between the gates with no stop. Stop only for Clarify, for Challenge items, or by the failure path. See `principle-when-to-ask`. Three workflows have one more stop:
+
+- `prototype`, at Show the result: the user decides to discard or keep.
+- `plan-project`, at Split: the user approves the split.
+- `pull-request`, at Follow checks and comments: the user selects what to correct.
+
+Gate 1 is in [Design](references/stages/design.md). Gate 2 is in [Commit](references/stages/commit.md).
+
+`investigate`, `prototype`, `plan-project`, `hand-off`, and `resume-work` have no Gate 2. `pull-request` has it only for corrections.
+
+## When a stage fails
+
+A failure is a failed check in Verify, a blocking finding in Review, or a different stage that did not give its result. Sort a review finding by `principle-finding-needs-a-case` first.
+
+1. The failure comes back to you.
+2. Go back to the stage that made the work, and give it the feedback. Then run the checks after it again.
+3. After 3 failures of the same stage, stop. Tell the user what failed and what was tried, and ask how to continue.
+
+| Workflow | The work goes back to | Then run again |
+|---|---|---|
+| the five pipeline workflows | Build | Verify, Review |
+| `improve-performance` | Build | Measure again, Review |
+| `author-skill` | Draft | Lint, Review |
+| `pull-request` | the `builder`, after the user selects what to correct | nothing. Gate 2 comes next. |
+
+In `fix-defect`, if Build reports that the code has no correct place for the regression test, that is not a failure. The tier goes up to standard, and the run goes back to Challenge. See "The regression test" in the playbook.
+
+A coverage below 80 percent is a failure only if the project was at 80 percent or more before the run. If it was below, the coverage must not go down.
+
+## The task list
+
+Keep the list in the task tool of the harness:
+
+| Harness | Task list | Start an agent |
+|---|---|---|
+| Claude Code | `TaskCreate` and `TaskUpdate`, or `TodoWrite` | `Agent` |
+| Copilot | the `sql` tool on the `todos` table | `task` |
+| Codex | `update_plan` | `spawn_agent` |
+| Devin | `todo_write` | `run_subagent` |
+
+- The first items are the stages of the plan, copied verbatim. The tasks of the Plan stage come after them. In `hand-off` and `resume-work`, the stages go only to the task tool, not to `tasks.md`. That file holds the work that continues.
+- Each task has its text, its check, a way back, and its blocking tasks.
+- A stage or a task that is not done stays in the list with `skip: <reason>`.
+- Only you change the list.
+- The copy is `tasks.md` in the run directory. Its first lines give the workflow, the tier, and the branch. Write the lines of the stages at the start, add the tasks at the end of Plan, and change a line when its state changes. If the harness has no task tool, `tasks.md` is the list. Use no other file. The format is a checklist:
+
+```markdown
+- [x] Ground
+- [ ] Design, `skip: the user gave the design`
+- [ ] Correct the token check
+  - Check: `npm test` passes
+  - Way back: revert `src/token.js`
+  - Blocked by: none
+```
+
+- A review finding that stays open after the run becomes a task in `tasks.md`, or a GitHub Issue if the user asks. Larger planned work that other people must see goes to GitHub Issues.
+
+## The run directory
+
+Path: `.ai/runs/<name>/`, at the root of the repository. The name is `<date>-<time>-<workflow>-<short name>`, for example `2026-12-25-1405-fix-defect-login-timeout`. `node <skill directory>/scripts/new-run-id.mjs <workflow> <short name>` prints it. `hand-off` and `resume-work` use the directory of the run that continues.
+
+The builder writes in the directory of its own stage, and in `prototype/` in a `prototype` run. You write all other files. Write no script of your own for the record.
+
+**When the user confirms the plan:**
+
+1. Make the run directory, and write `.ai/runs/active`.
+2. Write `tasks.md` with the stages of the plan, in the order of the plan.
+3. Write `request.md` in the run directory: the request in the user's words.
+
+`.ai/runs/active` holds the name of the run directory and nothing else.
+
+**At each stage:**
+
+- A stage that an agent does gets a directory, `<number>-<stage>`. The number is the next free one, with two digits: `01-ground`, `02-diagnose`, `03-build`. A stage that runs again gets a new line in `tasks.md` and a new directory, for example `05-build`, so the first output stays.
+- When an agent returns, save its output only if a later stage reads it, to `output-<agent>.md` in the directory of the stage. If the same agent returns again in the stage, it is `output-<agent>-2.md`.
+- When the user decides on a pushback item or a finding, add the item and the decision to `decisions.md`.
+
+**In `pull-request`,** you also write `pull-request-body.txt` in the run directory: the text of the pull request.
+
+**At the end of the run,** delete `.ai/runs/active`. `hand-off` keeps it, because the run is not complete. `resume-work` writes it again if it is missing.
+
+## Feedback from the user
+
+Apply it to this run by `principle-feedback-stays-in-the-conversation`. When context fills up, use `principle-guard-the-context-window`.
