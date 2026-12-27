@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { cpSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
 import { claudeCall, PLUGIN_ROOT, runHook, temporaryDirectory } from './hook-process.mjs';
 
@@ -30,9 +30,10 @@ function startProject(t, files, root = PLUGIN_ROOT) {
     return decision === 'block' ? reason : hookSpecificOutput?.additionalContext ?? '';
   };
   return {
+    directory,
     writeFile,
-    after: (toolName, name, { agent, env } = {}) => (
-      start('post-tool', { ...claudeCall(toolName, { file_path: join(directory, name), content: '', new_string: '' }), agent_id: agent }, { env })
+    after: (toolName, name, { agent, env, newText = '' } = {}) => (
+      start('post-tool', { ...claudeCall(toolName, { file_path: join(directory, name), content: '', new_string: newText }), agent_id: agent }, { env })
     ),
     afterPatch: (patch) => start('post-tool', claudeCall('apply_patch', { command: patch }), { harness: 'codex' }),
     sessionStart: (source) => start('session-start', { session_id: 's1', source }),
@@ -152,4 +153,25 @@ test('a missing linter gives the guidelines and no error', { skip: process.platf
     const text = after('Write', name, { env: { PATH: '/nonexistent' } });
     assert.deepEqual([brokenIn(text), idsIn(text).length > 0], [[], true]);
   }
+});
+
+test('an edit is blocked only for a hit on a line that it wrote', requires('python3', 'ruff'), (t) => {
+  const { after } = startProject(t, {
+    'leg.py': 'def old():\n    try:\n        return 1\n    except:\n        return 2\n\n\ndef new():\n    return 3\n',
+  });
+  const clean = after('Edit', 'leg.py', { newText: 'return 3' });
+  assert.deepEqual([brokenIn(clean), clean.includes('[py.path.pathlib]')], [[], true]);
+  assert.deepEqual(brokenIn(after('Edit', 'leg.py', { newText: 'except:\n        return 2' })), [['py.error.bare-except', '1. leg.py:4']]);
+});
+
+test('a path through a symlink to the project gets the guidelines and the block', { skip: requires('eslint').skip || (process.platform === 'win32' && 'needs symlinks') }, (t) => {
+  const { after, directory } = startProject(t, {
+    'eslint.config.mjs': "export default [{ files: ['**/*.ts'], rules: { 'no-var': 'error' } }];\n",
+    'b.ts': 'var x = 1;\n',
+  });
+  const link = join(temporaryDirectory(t), 'link');
+  symlinkSync(directory, link);
+  const linkedFile = join(relative(directory, link), 'b.ts');
+  assert.ok(after('Read', linkedFile).includes(NO_ENUM));
+  assert.deepEqual(brokenIn(after('Write', linkedFile)), [['ts.binding.no-var', '1. b.ts:1']]);
 });
