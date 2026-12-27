@@ -5,7 +5,7 @@ description: >-
   smells and focused repairs. Use when writing, changing, or reviewing a skill.
 compatibility: The lint scripts need bash.
 metadata:
-  version: 1.3.0
+  version: 1.4.0
   author: Uraxii
   homepage: https://github.com/Uraxii/dotai
 ---
@@ -39,6 +39,30 @@ links, orphan references, playbook shape.
   Add only when repeat or verification earns it. Each test run writes same
   helper code? Move it to script.
 - **Missing decision tree.** Material branch, no chooser. Add short rule there.
+
+## Text, CLI tool, or hook
+
+Prefer text.
+
+- **Write text** by default: the order of steps, who does a step, what to
+  record, when to stop. Agent follows it, and adjusts it when user says so.
+  Example: picking up a run.
+- **Write a CLI tool** when the action must be deterministic, or when the
+  tool saves a substantial number of tokens. One job. Prints its result.
+  Example: generating the run id.
+- **Write a hook that gives guidance** when the rule must reach agent with no
+  skill loaded, or agent cannot see the fact: context size, repeat count,
+  changed-file count. One event, one message, at the moment it applies.
+- **Write a hook that blocks** when the action is hard to undo or breaks a
+  safety rule. The message names the rule and the safe way.
+
+Chooser:
+
+1. Text can do it? Text.
+2. Must be deterministic, or saves substantial tokens? CLI tool.
+3. Must apply with no skill loaded, or needs a fact agent cannot see? Hook
+   that gives guidance.
+4. Hard to undo or unsafe? Hook that blocks.
 
 ## Over-prescribed guidance
 
