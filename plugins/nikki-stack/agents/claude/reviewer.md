@@ -51,8 +51,8 @@ Not checked: <what you did not check>
 
 | Severity | Meaning |
 |---|---|
-| CRITICAL | Data loss, a security hole, or the main behavior does not work |
-| HIGH | An acceptance criterion is not met, or a real case gives a wrong result |
+| CRITICAL | Data loss, a security hole, the main behavior does not work, or an acceptance criterion (or what the task must achieve) is not met |
+| HIGH | A real case gives a wrong result |
 | MEDIUM | A real problem that does not stop the commit |
 | LOW | A real problem with a small consequence, and it passes the nit-pick test |
 
