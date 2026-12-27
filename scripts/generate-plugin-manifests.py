@@ -501,7 +501,7 @@ PLUGINS: list[dict[str, object]] = [
             "the entry skill pipeline, which shows a plan and waits for you to "
             "confirm it, 24 principle skills, and four skills for exploring, "
             "designing, reviewing, and security review. "
-            "It has 13 workflows, each with its own playbook. "
+            "It has 13 workflows, each with its own playbook, and one file for each stage. "
             "The code-quality hook edit:code-quality gives the rules for "
             "the file type that the agent works on, and tells the agent to "
             "correct a written file that breaks one of 5 rules. It needs Python and Ruff for the Python "

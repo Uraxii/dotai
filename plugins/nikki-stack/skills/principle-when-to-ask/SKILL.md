@@ -15,12 +15,8 @@ The user decides what is built. You decide the routine steps.
 
 **Stop and ask:**
 
-- Before a run, to confirm its plan.
-- At Clarify, for each open decision that changes the result: a product choice, a preference, a business rule. The code shows how the system works now, not what the business needs.
-- At Gate 1, for approval of the design.
-- At Gate 2, before a commit.
+- For each open decision that changes the result: a product choice, a preference, a business rule. The code shows how the system works now, not what the business needs.
 - Before an action that is hard to undo: a force push, a deletion of data, a message to other people.
-- When the workflow says so, for example after 3 failures of the same stage.
 
 Open a pull request only when the user asks for one.
 

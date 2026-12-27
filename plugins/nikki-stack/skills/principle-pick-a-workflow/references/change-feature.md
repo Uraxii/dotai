@@ -14,11 +14,18 @@ A capability works, and the user wants it to behave differently. The existing te
 
 Copy the stage names of the tier to the task list.
 
-| Tier | Stages |
-|---|---|
-| trivial | Intake, Build, Verify, Review, Commit |
-| small | Intake, Ground, Build, Verify, Review, Commit |
-| standard, large | Intake, Ground, Challenge, Clarify, Design, Plan, Build, Verify, Review, Commit |
+A stage with tiers after its name is in the list for those tiers. A stage with no tiers is in the list for each tier.
+
+1. [Intake](stages/intake.md)
+2. [Ground](stages/ground.md) (small, standard, large)
+3. [Challenge](stages/challenge.md) (standard, large)
+4. [Clarify](stages/clarify.md) (standard, large)
+5. [Design](stages/design.md) (standard, large)
+6. [Plan](stages/plan.md) (standard, large)
+7. [Build](stages/build.md)
+8. [Verify](stages/verify.md)
+9. [Review](stages/review.md)
+10. [Commit](stages/commit.md)
 
 What is different:
 

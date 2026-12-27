@@ -18,12 +18,9 @@ The skill `pipeline` is the entry point. It sends you here for work that is more
 
 ## Start a run
 
-1. Restate the request in one sentence.
-2. Select the workflow.
-3. Set the size tier.
-4. Read the playbook of the workflow: `references/<name>.md` from the directory of this skill. Read a different playbook only when the plan adds a stage from it.
-5. Show the plan by `../pipeline/SKILL.md`, and wait until the user confirms it.
-6. Make the run directory and the task list. See "The run directory".
+1. Read the playbook of the workflow: `references/<name>.md` from the directory of this skill. Read a different playbook only when the plan adds a stage from it.
+2. Make the run directory and the task list. See "The run directory".
+3. When a stage starts, read its file. The playbook links it.
 
 The user can change the workflow or the tier at any time with one reply.
 
@@ -73,18 +70,18 @@ A security trigger does not raise the tier. It adds the `security-reviewer` to R
 
 ## Shared pipeline
 
-| # | Stage | Agent | What it does |
-|---|---|---|---|
-| 0 | Intake | you | Restate the request, select the workflow and the tier, and get the plan confirmed. |
-| 1 | Ground | `explorer` | Learn how the code works now. Find code to reuse. At the small tier, keep it short. |
-| 2 | Challenge | `critic` | Push back on the user's idea by `principle-pushback-criteria`. "No pushback" is a correct result. |
-| 3 | Clarify | you | Show the pushback items first and get a decision on each. Then ask a small number of questions. Write the criteria by `principle-acceptance-criteria`. |
-| 4 | Design | `architect`, then `critic` | One design, the rejected alternatives, a "NOT building" list, and the patterns to copy. The critic challenges the design by the same criteria. **Gate 1.** |
-| 5 | Plan | you | Split the approved design into tasks by `principle-sequence-verifiable-units`. Add them to the task list. |
-| 6 | Build | `builder` | One task at a time. Measure the coverage before the first change. A failing test comes first, by `principle-test-first`. |
-| 7 | Verify | `builder` | Proof on the real product for each criterion, and the coverage result. A check that did not run is not a pass. |
-| 8 | Review | `reviewer` | Review the change against the criteria and the standards of the repository. `security-reviewer` also reviews when the change touches a security trigger. |
-| 9 | Commit | you | Prepare the summary and the commit messages. **Gate 2.** Then commit. |
+| # | Stage | Agent |
+|---|---|---|
+| 0 | [Intake](references/stages/intake.md) | you |
+| 1 | [Ground](references/stages/ground.md) | `explorer` |
+| 2 | [Challenge](references/stages/challenge.md) | `critic` |
+| 3 | [Clarify](references/stages/clarify.md) | you |
+| 4 | [Design](references/stages/design.md) | `architect`, then `critic` |
+| 5 | [Plan](references/stages/plan.md) | you |
+| 6 | [Build](references/stages/build.md) | `builder` |
+| 7 | [Verify](references/stages/verify.md) | `builder` |
+| 8 | [Review](references/stages/review.md) | `reviewer` |
+| 9 | [Commit](references/stages/commit.md) | you |
 
 | Tier | Stages | Gates |
 |---|---|---|
@@ -98,6 +95,27 @@ A security trigger does not raise the tier. It adds the `security-reviewer` to R
 
 **Clarify and Design at the trivial and small tiers.** They run only when the plan adds them, because they are relevant to the task. Gate 1 applies each time Design runs.
 
+Stages that only some workflows have:
+
+| Stage | Agent | Workflow |
+|---|---|---|
+| [Diagnose](references/stages/diagnose.md) | `builder` | `fix-defect`, `improve-performance` |
+| [Answer](references/stages/answer.md) | you | `investigate` |
+| [Measure the baseline](references/stages/measure-the-baseline.md) | `builder` | `improve-performance` |
+| [Measure again](references/stages/measure-again.md) | `builder` | `improve-performance` |
+| [State the question](references/stages/state-the-question.md) | you | `prototype` |
+| [Build the throwaway](references/stages/build-the-throwaway.md) | `builder` | `prototype` |
+| [Show the result](references/stages/show-the-result.md) | you | `prototype` |
+| [Discard or keep](references/stages/discard-or-keep.md) | you | `prototype` |
+| [Split](references/stages/split.md) | you | `plan-project` |
+| [Publish](references/stages/publish.md) | you | `plan-project` |
+| [Draft](references/stages/draft.md) | `builder` | `author-skill` |
+| [Lint](references/stages/lint.md) | `builder` | `author-skill` |
+| [Prepare the branch](references/stages/prepare-the-branch.md) | you | `pull-request` |
+| [Write the body](references/stages/write-the-body.md) | you | `pull-request` |
+| [Open](references/stages/open.md) | you | `pull-request` |
+| [Follow checks and comments](references/stages/follow-checks-and-comments.md) | you | `pull-request` |
+
 ### Give a stage to an agent
 
 - Start a fresh agent for each stage, one stage at a time. The agent that reviews is never the agent that built.
@@ -105,8 +123,8 @@ A security trigger does not raise the tier. It adds the `security-reviewer` to R
 - You decide what each agent gets: the task, the criteria or what the task must achieve, the outputs of earlier stages that it needs, and the decisions of the user. Give file paths, not pasted files.
 - Give the `critic` the request in the user's words with the Ground output, or the design, and what the playbook adds. Do not give it the conversation.
 - Give the `builder` one task in each brief, with the name of its stage, the path of its stage directory in the run directory, and the coverage threshold.
-- Size each brief to the change, and give the size: "about 4 lines in 2 files". For a small change, ask Diagnose for one reproduction and the evidence for one cause. Ask Verify for one check for each criterion, or for each thing that the task must achieve, and one run of the tests. Ask for more only when a result leaves a doubt, and name the doubt.
-- When the plan adds a stage from a different workflow, the brief has what the playbook of that workflow says about the stage.
+- Size each brief to the change, and give the size: "about 4 lines in 2 files". Ask for more only when a result leaves a doubt, and name the doubt.
+- When the plan adds a stage from a different workflow, the brief has what the stage file and the playbook of that workflow say about the stage.
 - A decided point stays decided. Tell the later agents, so that they do not raise it again without a new concrete case.
 - The agent file names the skills that the agent reads. Name one more skill in the brief only when the task needs one that the agent file cannot know, such as `principle-explain-the-number` for a measurement. Give its path: `../<skill>/SKILL.md` from the directory of this skill.
 - In Devin, Copilot, and Codex, also give the skills directory in each brief: the full path of `..` from the directory of this skill.
@@ -131,21 +149,7 @@ After the user confirms the plan, the work continues between the gates with no s
 - `plan-project`, at Split: the user approves the split.
 - `pull-request`, at Follow checks and comments: the user selects what to correct.
 
-**Gate 1, at Design.** Show these, and write no product code until the user approves:
-
-1. The design, the rejected alternatives, and the "NOT building" list.
-2. The items of the critic on the design, with your recommendation for each.
-
-If the user wants a change, the `architect` corrects the design, and you show it again.
-
-**Gate 2, at Commit, at each tier.** Show these, and commit only after the user confirms:
-
-1. The summary of the change and the commit messages, one commit for each logical change, in the format of the repository.
-2. The pull request guidance: the base branch that the repository instructions name, a draft title and body in the format of the repository, and the statement that no pull request opens until the user asks.
-3. The coverage before and after, if the project was below 80 percent before the run. The user decides.
-4. The review findings that are open and not blocking. The user decides each one.
-
-If the user wants a change at Gate 2, go back to Build and give the change to the `builder`. Then Verify and Review run again, and Gate 2 comes again.
+Gate 1 is in [Design](references/stages/design.md). Gate 2 is in [Commit](references/stages/commit.md).
 
 `investigate`, `prototype`, `plan-project`, `hand-off`, and `resume-work` have no Gate 2. `pull-request` has it only for corrections.
 

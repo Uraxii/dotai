@@ -6,26 +6,30 @@ Use this workflow when the result is a skill, an agent file, or a workflow file.
 
 ## Stages
 
-Copy this list verbatim into the task list:
+Copy the stage names to the task list.
 
-1. Intake (you): restate the request. Name the file to write or change, and the situation in which an agent must read it.
-2. Ground (`explorer`): find the files that already cover the subject, the conventions of the files next to it, and each file that names it.
-3. Clarify (you): ask what is open, and write the criteria by `principle-acceptance-criteria`.
-4. Draft (`builder`): write the file by the rules for skill authors.
-5. Lint (`builder`): make sure that the frontmatter has a `name` and a `description`, that the `name` of a skill is the name of its directory, and that each file that the text links to or names exists. Run the checks of the repository for these files, and the tests of each script that changed.
-6. Review (`reviewer`): check the file against the criteria, the rules for skill authors, and the conventions of the repository.
-7. Commit (you): Gate 2, then commit.
+1. [Intake](stages/intake.md)
+2. [Ground](stages/ground.md)
+3. [Clarify](stages/clarify.md)
+4. [Draft](stages/draft.md)
+5. [Lint](stages/lint.md)
+6. [Review](stages/review.md)
+7. [Commit](stages/commit.md)
 
+What is different:
+
+- **Intake:** name the file to write or change, and the situation in which an agent must read it.
+- **Ground:** find the files that already cover the subject, the conventions of the files next to it, and each file that names it.
+- **Review:** check the file against the criteria, the rules for skill authors, and the conventions of the repository.
 - **Clarify** at the trivial and small tiers runs only when it is relevant. If not, skip it with the reason.
-- **Design** is not in the list. Add it after Clarify when the structure is an open choice, for example one skill or several. The `architect` and the `critic` do it, and Gate 1 applies.
+- **Design** is not in the list. Add it after Clarify when the structure is an open choice, for example one skill or several.
 - **Draft and Review** need the path of this file in the brief, for the rules below.
 - **The test policy** does not apply to a file that is only text. Skip it with the reason. A script in the skill is code, and the policy applies to it.
 - **`security-reviewer`** also reviews when the file touches a security trigger, for example a script that uses secrets or calls an external API.
-- **A failure in Lint,** or a blocking finding in Review, goes back to Draft. Then Lint and Review run again.
 
 ## Result
 
-The file, a Lint stage with no failure, and the review findings. Gate 2 is the only gate, unless Design ran.
+The file, a Lint stage with no failure, and the review findings.
 
 ## Rules for skill authors
 

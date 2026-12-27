@@ -14,10 +14,19 @@ Existing behavior is broken. Find the root cause with evidence before you correc
 
 Copy the stage names of the tier to the task list.
 
-| Tier | Stages |
-|---|---|
-| small | Intake, Ground, Diagnose, Build, Verify, Review, Commit |
-| standard, large | Intake, Ground, Diagnose, Challenge, Clarify, Design, Plan, Build, Verify, Review, Commit |
+A stage with tiers after its name is in the list for those tiers. A stage with no tiers is in the list for each tier.
+
+1. [Intake](stages/intake.md)
+2. [Ground](stages/ground.md)
+3. [Diagnose](stages/diagnose.md)
+4. [Challenge](stages/challenge.md) (standard, large)
+5. [Clarify](stages/clarify.md) (standard, large)
+6. [Design](stages/design.md) (standard, large)
+7. [Plan](stages/plan.md) (standard, large)
+8. [Build](stages/build.md)
+9. [Verify](stages/verify.md)
+10. [Review](stages/review.md)
+11. [Commit](stages/commit.md)
 
 What is different:
 
@@ -28,14 +37,12 @@ What is different:
 
 ## Diagnose
 
-The `builder` does this stage at each tier. It changes no product code. Put these steps in its brief, with the size of the change that you expect:
+The `builder` does this stage at each tier. Put these steps in its brief, with the size of the change that you expect:
 
 1. Reproduce the defect in the way that the user saw it. Get one command, or a short list of steps, that fails with the symptom of the user. Run it before you look for a cause.
 2. Make the reproduction as small as possible.
 3. If the reproduction does not already show the cause, write 3 to 5 possible causes. For each one, say what you will see if it is the cause. Test one at a time and rule it out with evidence.
 4. Stop when one cause is left, and the running code confirms it. For a small defect, the reproduction and the lines that cause it are enough.
-
-The stage is done when the output says "cause found", with the evidence. "Cause not found" is a failure of Diagnose. Run it again with the causes that are already ruled out. Build does not start from a guess.
 
 ## The regression test
 

@@ -13,20 +13,27 @@ Something is slow, and a number can show it. Measure before the change, connect 
 
 Copy the stage names of the tier to the task list.
 
-| Tier | Stages |
-|---|---|
-| trivial, small | Intake, Measure the baseline, Diagnose, Build, Measure again, Review, Commit |
-| standard, large | Intake, Challenge, Clarify, Measure the baseline, Diagnose, Design, Build, Measure again, Review, Commit |
+A stage with tiers after its name is in the list for those tiers. A stage with no tiers is in the list for each tier.
+
+1. [Intake](stages/intake.md)
+2. [Challenge](stages/challenge.md) (standard, large)
+3. [Clarify](stages/clarify.md) (standard, large)
+4. [Measure the baseline](stages/measure-the-baseline.md)
+5. [Diagnose](stages/diagnose.md)
+6. [Design](stages/design.md) (standard, large)
+7. [Build](stages/build.md)
+8. [Measure again](stages/measure-again.md)
+9. [Review](stages/review.md)
+10. [Commit](stages/commit.md)
 
 What is different from the shared pipeline:
 
 - **Clarify:** the user agrees the metric, the direction, and the stop condition, for example "p95 of the search request, lower, stop below 200 ms". At the trivial and small tiers you select them, and the stage line of Measure the baseline states the metric and the target. Continue without a reply.
-- **Measure the baseline** (`builder`): one command that gives the metric on a realistic case. The builder changes no product code, and keeps the command, its script, and its output in its stage directory. If the baseline already meets the target, tell the user. The run ends there, unless the user gives a new target.
-- **Diagnose** (`builder`): profile the slow case and find what limits the number. The builder changes no product code.
+- **Diagnose:** profile the slow case and find what limits the number.
 - **Design:** the `architect` starts from the Diagnose output.
-- **Build** (`builder`): make one change at a time, the cheapest one first, and measure after each. Keep a change only if it helps. Stop when the target is met. Then run all tests and report the coverage, because there is no Verify stage. If the change adds no new behavior, skip the failing test, and say so in the brief.
-- **Measure again** (`builder`): run the baseline command again, not changed, on the same machine with the same data. Give the agent the path of the baseline directory.
+- **Build:** make one change at a time, the cheapest one first, and measure after each. Keep a change only if it helps. Stop when the target is met. Then run all tests and report the coverage, because there is no Verify stage. If the change adds no new behavior, skip the failing test, and say so in the brief.
 - **Review:** give the `reviewer` the two measurements also.
+- **Commit:** at Gate 2, also show the result below.
 
 ## The measurement
 
@@ -35,10 +42,6 @@ Name `principle-explain-the-number` in the brief of each measurement, Diagnose, 
 - Measure at least 5 times. Report the median, the range, and the number of errors.
 - Confirm that the work really ran, and that its output is correct.
 - A difference that is smaller than the range is no improvement.
-
-## Gates
-
-Gate 1 at Design, at the standard and large tiers. Gate 2 at Commit, at each tier. At Gate 2, also show the result below.
 
 ## When it fails
 

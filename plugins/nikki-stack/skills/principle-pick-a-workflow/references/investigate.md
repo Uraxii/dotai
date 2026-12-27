@@ -13,28 +13,11 @@ If the answer leads to a change, propose the workflow for it. Do not start that 
 
 Copy the stage names to the task list.
 
-1. Intake
-2. Ground
-3. Answer
+1. [Intake](stages/intake.md)
+2. [Ground](stages/ground.md)
+3. [Answer](stages/answer.md)
 
-What each stage does:
+What is different:
 
 - **Intake:** you restate the question. If it has more than one meaning, name the meaning that you use.
 - **Ground:** the `explorer` finds the code that answers the question. It has no shell. For a "why" question, run `git log` or `git blame` on the lines yourself, and give the explorer the commits to compare with the code.
-- **Answer:** you write the answer. First open the cited lines that decide it, and confirm that they say what the explorer reported. If a claim has no source, run Ground again for that claim or mark it as inferred.
-
-## Gates
-
-None.
-
-## Result
-
-An answer in this order. Leave out a part that does not apply:
-
-1. The answer, in one to three sentences.
-2. How it works or why, each claim with its `path:line` or commit.
-3. For a choice between options: a table of the tradeoffs, and the one that you recommend.
-4. What you inferred and did not see in a source.
-5. What you did not find, and where you looked.
-
-Explain how the parts work together. Do not go through the source line by line. If the question has a wrong premise, say so first, with the line that shows it.

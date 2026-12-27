@@ -14,16 +14,16 @@ The behavior stays the same, and the structure becomes better. This playbook add
 
 Copy the stage names to the task list.
 
-1. Intake
-2. Ground
-3. Challenge
-4. Clarify
-5. Design
-6. Plan
-7. Build
-8. Verify
-9. Review
-10. Commit
+1. [Intake](stages/intake.md)
+2. [Ground](stages/ground.md)
+3. [Challenge](stages/challenge.md)
+4. [Clarify](stages/clarify.md)
+5. [Design](stages/design.md)
+6. [Plan](stages/plan.md)
+7. [Build](stages/build.md)
+8. [Verify](stages/verify.md)
+9. [Review](stages/review.md)
+10. [Commit](stages/commit.md)
 
 What is different:
 
