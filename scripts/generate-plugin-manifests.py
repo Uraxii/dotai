@@ -498,10 +498,11 @@ PLUGINS: list[dict[str, object]] = [
             "write, apply your own hookify rule files, and warn about loops, "
             "wide changes, and a large context. It has six agents: explorer, "
             "architect, critic, builder, reviewer, and security-reviewer. "
-            "For Claude Code only, it also has the main agent Zakia, which starts "
-            "with the pipeline skill. To use it, set "
-            '`"agent": "nikki-stack:zakia"` in your Claude settings. It has '
-            "the entry skill pipeline, which shows a plan and waits for you to "
+            "It also has the main agent Zakia, which starts "
+            "with the pipeline skill. To use it in Claude Code, set "
+            '`"agent": "nikki-stack:zakia"` in your Claude settings. In Devin, '
+            "an always-on rule loads it. Codex and Copilot have no main agent. "
+            "The plugin has the entry skill pipeline, which shows a plan and waits for you to "
             "confirm it, 24 principle skills, and four skills for exploring, "
             "designing, reviewing, and security review. "
             "It has 13 workflows, each with its own playbook, and one file for each stage. "

@@ -4,7 +4,7 @@ description: "Selection of the workflow and the size tier, and the rules for its
 user-invocable: false
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   author: Uraxii, Affaan Mustafa
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-pipeline
@@ -119,7 +119,6 @@ Stages that only some workflows have:
 ### Give a stage to an agent
 
 - Start a fresh agent for each stage, one stage at a time. The agent that reviews is never the agent that built.
-- In Codex, the agents are not agent types. Start a subagent and tell it to read `<plugin directory>/agents/codex/<name>.toml` and follow its `developer_instructions`. Then give the brief. Pass the `model` of that file if `spawn_agent` accepts a model. The plugin directory is `../..` from the directory of this skill.
 - You decide what each agent gets: the task, the criteria or what the task must achieve, the outputs of earlier stages that it needs, and the decisions of the user. Give file paths, not pasted files.
 - Give the `critic` the request in the user's words with the Ground output, or the design, and what the playbook adds. Do not give it the conversation.
 - Give the `builder` one task in each brief, with the name of its stage, the path of its stage directory in the run directory, and the coverage threshold.
@@ -127,7 +126,6 @@ Stages that only some workflows have:
 - When the plan adds a stage from a different workflow, the brief has what the stage file and the playbook of that workflow say about the stage.
 - A decided point stays decided. Tell the later agents, so that they do not raise it again without a new concrete case.
 - The agent file names the skills that the agent reads. Name one more skill in the brief only when the task needs one that the agent file cannot know, such as `principle-explain-the-number` for a measurement. Give its path: `../<skill>/SKILL.md` from the directory of this skill.
-- In Devin, Copilot, and Codex, also give the skills directory in each brief: the full path of `..` from the directory of this skill.
 
 ### Stage lines
 
@@ -178,10 +176,13 @@ Keep the list in the task tool of the harness:
 
 | Harness | Task list | Start an agent |
 |---|---|---|
-| Claude Code | `TaskCreate` and `TaskUpdate`, or `TodoWrite` | `Agent` |
-| Copilot | the `sql` tool on the `todos` table | `task` |
-| Codex | `update_plan` | `spawn_agent` |
-| Devin | `todo_write` | `run_subagent` |
+| [Claude Code](references/harnesses/claude-code.md) | `TaskCreate` and `TaskUpdate`, or `TodoWrite` | `Agent` |
+| [Copilot](references/harnesses/copilot.md) | the `sql` tool on the `todos` table | `task` |
+| [Codex](references/harnesses/codex.md) | `update_plan` | `spawn_agent` |
+| [Devin CLI and Desktop](references/harnesses/devin-local.md) | `todo_write` | `run_subagent` |
+| [Devin Cloud](references/harnesses/devin-cloud.md) | `task_create`, `task_update`, and `task_list` | `devin_session_create`, or `run_workflow` |
+
+Read the file of your harness before you start the first agent.
 
 - The first items are the stages of the plan, copied verbatim. The tasks of the Plan stage come after them. In `hand-off` and `resume-work`, the stages go only to the task tool, not to `tasks.md`. That file holds the work that continues.
 - Each task has its text, its check, a way back, and its blocking tasks.

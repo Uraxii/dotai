@@ -13,6 +13,8 @@ node_modules/
 *local*
 # Matt Pocock's local-markdown tracker docs are skill references, not local state.
 !issue-tracker-local.md
+# The Devin CLI and Desktop reference of nikki-stack is a skill reference too.
+!devin-local.md
 .env
 .env.*
 auth.json
