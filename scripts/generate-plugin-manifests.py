@@ -471,7 +471,7 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "nikki-stack",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "hooks": ["claude", "codex", "copilot", "devin"],
         "agents": ["claude", "copilot", "devin", "codex"],
         "copilot_hook_path": "hooks/copilot-hooks.json",
@@ -485,7 +485,7 @@ PLUGINS: list[dict[str, object]] = [
         },
         "description": (
             "One unified development harness. This version has the guard "
-            "hooks, the stage agents, the principle skills, the 13 workflows, "
+            "hooks, the stage agents, the principle skills, the 12 workflows, "
             "and a code-quality hook."
         ),
         "short": "Guard hooks, stage agents, and skills for one development harness.",
@@ -503,9 +503,10 @@ PLUGINS: list[dict[str, object]] = [
             '`"agent": "nikki-stack:zakia"` in your Claude settings. In Devin, '
             "an always-on rule loads it. Codex and Copilot have no main agent. "
             "The plugin has the entry skill pipeline, which shows a plan and waits for you to "
-            "confirm it, 24 principle skills, and four skills for exploring, "
+            "confirm it, the skill handoff, which "
+            "you run to hand off to a new session, 24 principle skills, and four skills for exploring, "
             "designing, reviewing, and security review. "
-            "It has 13 workflows, each with its own playbook, and one file for each stage. "
+            "It has 12 workflows, each with its own playbook, and one file for each stage. "
             "The code-quality hook edit:code-quality gives the rules for "
             "the file type that the agent works on, and tells the agent to "
             "correct a written file that breaks one of 5 rules. It needs Python and Ruff for the Python "

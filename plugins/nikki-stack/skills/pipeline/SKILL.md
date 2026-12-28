@@ -1,9 +1,9 @@
 ---
 name: pipeline
-description: "Entry point for all work in a repository. Use when a request starts: a defect report, or a request to build, change, fix, refactor, investigate, speed up, prototype, or plan something, to write a skill, to open a pull request, or to hand off or resume work. Does a one-line change directly. For other work, plans the workflow and waits for the user to confirm."
+description: "Entry point for all work in a repository. Use when a request starts: a defect report, or a request to build, change, fix, refactor, investigate, speed up, prototype, or plan something, to write a skill, to open a pull request, or to resume work. Does a one-line change directly. For other work, plans the workflow and waits for the user to confirm."
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   author: Uraxii
   homepage: https://github.com/Uraxii/dotai
 ---
@@ -33,7 +33,7 @@ If the line has logic, also write or change a test for it. The test does not cou
 
 If the reply changes the workflow, the tier, or the stages, apply the change and start the run. Show the plan again only if the reply leaves a choice open.
 
-`hand-off` and `resume-work` start no new run, so they need no plan. Do step 1, then follow the playbook.
+`resume-work` starts no new run, so it needs no plan. Do step 1, then follow the playbook.
 
 ## The plan
 
