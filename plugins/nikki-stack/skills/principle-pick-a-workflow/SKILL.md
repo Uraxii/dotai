@@ -4,7 +4,7 @@ description: "Selection of the workflow and the size tier, and the rules for its
 user-invocable: false
 license: MIT
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   author: Uraxii, Affaan Mustafa
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-pipeline
@@ -36,7 +36,7 @@ Five workflows use the shared pipeline:
 | [`refactor`](references/refactor.md) | The behavior stays the same, and the structure improves | standard | Confirm that the tests pass, then change in small steps |
 | [`build-from-spec`](references/build-from-spec.md) | A specification document to build from, and its slices fit one session. If not, select `plan-project` first. | large | Build the scaffold slice, then one slice at a time |
 
-Eight workflows have their own stages. The playbook lists them:
+Seven workflows have their own stages. The playbook lists them:
 
 | Workflow | Select it to |
 |---|---|
@@ -46,7 +46,6 @@ Eight workflows have their own stages. The playbook lists them:
 | [`plan-project`](references/plan-project.md) | Split work that is too large for one session into tasks. No code. |
 | [`author-skill`](references/author-skill.md) | Write or change a skill, an agent file, or a workflow |
 | [`pull-request`](references/pull-request.md) | Open and follow a pull request. Only when the user asks. The user merges. |
-| [`hand-off`](references/hand-off.md) | Record the state and the open tasks for a new session |
 | [`resume-work`](references/resume-work.md) | Continue earlier work from a handoff |
 
 If two workflows fit, select the one that matches the result that the user wants.
@@ -149,7 +148,7 @@ After the user confirms the plan, the work continues between the gates with no s
 
 Gate 1 is in [Design](references/stages/design.md). Gate 2 is in [Commit](references/stages/commit.md).
 
-`investigate`, `prototype`, `plan-project`, `hand-off`, and `resume-work` have no Gate 2. `pull-request` has it only for corrections.
+`investigate`, `prototype`, `plan-project`, and `resume-work` have no Gate 2. `pull-request` has it only for corrections.
 
 ## When a stage fails
 
@@ -184,7 +183,7 @@ Keep the list in the task tool of the harness:
 
 Read the file of your harness before you start the first agent.
 
-- The first items are the stages of the plan, copied verbatim. The tasks of the Plan stage come after them. In `hand-off` and `resume-work`, the stages go only to the task tool, not to `tasks.md`. That file holds the work that continues.
+- The first items are the stages of the plan, copied verbatim. The tasks of the Plan stage come after them. In `resume-work`, the stages go only to the task tool, not to `tasks.md`. That file holds the work that continues.
 - Each task has its text, its check, a way back, and its blocking tasks.
 - A stage or a task that is not done stays in the list with `skip: <reason>`.
 - Only you change the list.
@@ -203,7 +202,7 @@ Read the file of your harness before you start the first agent.
 
 ## The run directory
 
-Path: `.ai/runs/<name>/`, at the root of the repository. The name is `<date>-<time>-<workflow>-<short name>`, for example `2026-12-25-1405-fix-defect-login-timeout`. `node <skill directory>/scripts/new-run-id.mjs <workflow> <short name>` prints it. `hand-off` and `resume-work` use the directory of the run that continues.
+Path: `.ai/runs/<name>/`, at the root of the repository. The name is `<date>-<time>-<workflow>-<short name>`, for example `2026-12-25-1405-fix-defect-login-timeout`. `node <skill directory>/scripts/new-run-id.mjs <workflow> <short name>` prints it. `resume-work` uses the directory of the run that continues.
 
 The builder writes in the directory of its own stage, and in `prototype/` in a `prototype` run. You write all other files. Write no script of your own for the record.
 
@@ -223,7 +222,7 @@ The builder writes in the directory of its own stage, and in `prototype/` in a `
 
 **In `pull-request`,** you also write `pull-request-body.txt` in the run directory: the text of the pull request.
 
-**At the end of the run,** delete `.ai/runs/active`. `hand-off` keeps it, because the run is not complete. `resume-work` writes it again if it is missing.
+**At the end of the run,** delete `.ai/runs/active`. `resume-work` writes it again if it is missing.
 
 ## Feedback from the user
 
