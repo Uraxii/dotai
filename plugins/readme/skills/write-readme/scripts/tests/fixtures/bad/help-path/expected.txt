@@ -1,0 +1,4 @@
+INFO  README.md:1 help-path: no place to ask for help
+      fix: link the issue tracker, discussions, or chat, or add a Support or Contributing section
+      ref: references/section-order.md#help-path
+readme-lint.py: README.md: 0 failed, 0 warnings

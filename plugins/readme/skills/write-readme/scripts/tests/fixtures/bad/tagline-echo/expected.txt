@@ -1,0 +1,4 @@
+INFO  README.md:3 tagline-echo: tagline only restates the title
+      fix: say what the project does and how it differs
+      ref: references/section-order.md#tagline-echo
+readme-lint.py: README.md: 0 failed, 0 warnings

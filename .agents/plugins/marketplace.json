@@ -131,6 +131,20 @@
       "category": "Productivity"
     },
     {
+      "name": "readme",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/Uraxii/dotai.git",
+        "ref": "main",
+        "path": "plugins/readme"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
       "name": "codebase-memory",
       "source": {
         "source": "url",

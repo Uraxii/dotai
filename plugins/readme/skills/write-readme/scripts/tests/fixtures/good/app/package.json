@@ -1,0 +1,9 @@
+{
+  "name": "tasktrack",
+  "private": true,
+  "description": "Tracks team tasks on a shared board in the browser.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "vitest"
+  }
+}

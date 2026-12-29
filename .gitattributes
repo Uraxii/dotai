@@ -3,3 +3,8 @@
 # line is "#!/bin/bash\r" cannot start. Windows PowerShell 5.1 reads LF .ps1
 # files without trouble.
 * text=auto eol=lf
+
+# cmd.exe can miss a label in a batch file with LF line endings, so this pure
+# batch launcher keeps CRLF. The run-hook.cmd files in other plugins are
+# batch and bash in one file, and bash needs LF.
+plugins/readme/hooks/readme-lint-feedback.cmd text eol=crlf

@@ -13,7 +13,7 @@ failed=0
 bash "$root/scripts/lint-hook-references.sh" || failed=1
 
 # A plugin cannot read another plugin's files, so each one ships these.
-for shared in hook-json.awk run-hook.cmd; do
+for shared in hook-json.awk hook-input.awk quote-stdin.awk run-hook.cmd; do
   copies=("$root"/plugins/*/hooks/"$shared")
   for copy in "${copies[@]}"; do
     if ! cmp -s "${copies[0]}" "$copy"; then
@@ -31,6 +31,8 @@ for test in "$root"/plugins/*/hooks/tests/*.test.py; do
 done
 (cd "$root/plugins/pstack/skills/principle-code-quality/scripts" \
   && python3 -m unittest -q) || failed=1
+(cd "$root/plugins/readme/skills/write-readme/scripts" \
+  && python3 -m unittest discover -s tests -q) || failed=1
 bash "$root/plugins/shunt/evals/run.sh" 2>&1 | grep -E 'FAIL|^Total'
 [ "${PIPESTATUS[0]}" = 0 ] || failed=1
 exit "$failed"

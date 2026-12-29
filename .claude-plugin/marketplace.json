@@ -62,6 +62,11 @@
       "description": "Review and author SKILL.md files, finding and repairing the smells that stop a skill triggering."
     },
     {
+      "name": "readme",
+      "source": "./plugins/readme",
+      "description": "Write, review, and repair README.md files from repository facts, with a lint that checks structure, content, and links."
+    },
+    {
       "name": "codebase-memory",
       "source": "./plugins/codebase-memory",
       "description": "Query a code graph through the codebase-memory-mcp server, skill, and graph-verification agents."
