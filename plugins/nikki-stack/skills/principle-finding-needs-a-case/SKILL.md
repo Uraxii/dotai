@@ -3,7 +3,7 @@ name: principle-finding-needs-a-case
 description: "Apply when you report a review finding or a pushback item, or when you decide what to do with one. A finding is valid only with a concrete case that you checked. Zero findings is a valid result."
 user-invocable: false
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   author: Uraxii
   homepage: https://github.com/Uraxii/dotai
 ---
@@ -30,6 +30,6 @@ A finding blocks only when it breaks what the task must achieve, breaks a caller
 
 Sort it. Do not accept it because it is written down, and do not reject it because it is extra work.
 
-- **Real:** a blocking finding goes back for correction. The user decides the others at Gate 2.
+- **Real:** a blocking finding goes back for correction. The user decides the others before the commit.
 - **False positive:** prove it with a case.
 - **Intended:** name the decision that covers it.

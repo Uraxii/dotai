@@ -1,0 +1,4 @@
+FAIL  README.md:24 anchor: link '#licence' matches no heading
+      fix: point the link at an existing heading's anchor, or fix the heading
+      ref: references/principles.md#anchor
+readme-lint.py: README.md: 1 failed, 0 warnings

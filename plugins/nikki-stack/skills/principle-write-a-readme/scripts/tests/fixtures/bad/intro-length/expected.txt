@@ -1,0 +1,4 @@
+WARN  README.md:3 intro-length: intro before the first H2 is 132 words (limit 120)
+      fix: keep the tagline and one short paragraph; move the rest into a section
+      ref: references/section-order.md#intro-length
+readme-lint.py: README.md: 0 failed, 1 warnings

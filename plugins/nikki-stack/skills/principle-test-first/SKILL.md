@@ -4,7 +4,7 @@ description: "Apply before you change production code: a new feature, a changed 
 user-invocable: false
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   author: Affaan Mustafa
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/tdd-workflow
@@ -36,8 +36,8 @@ Do not change production code until a test fails for the intended reason. An app
 - Do not skip or disable a test.
 - Report the commands that ran and their real results. Do not report a pass for a test that did not run.
 - For a refactor, run the existing tests first. They must pass before any change. If they do not cover the code, add tests that record the current behavior.
-- Do not commit. A commit waits for Gate 2.
+- Do not commit. A commit waits for the user.
 
-**Exceptions.** A prototype is exempt. The orchestrator can skip a part that is not relevant to the task, and gives the reason in one line. The builder does not skip a part on its own decision.
+**Exceptions.** A prototype is exempt. The plan or the workflow step can skip a part that is not relevant to the task, with the reason in one line. The agent that writes the code does not skip a part on its own decision.
 
 Each test must also obey `principle-test-behavior-not-implementation`.

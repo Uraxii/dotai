@@ -5,10 +5,10 @@ This plugin contains work that is ported from MIT-licensed sources.
 | Files | Source | Copyright | License |
 | --- | --- | --- | --- |
 | `hooks/shell-commands.mjs`, `hooks/context-size.mjs`, and in `hooks/logic/`: `any-user-rules.mjs`, `bash-destructive-command.mjs`, `bash-skip-git-hooks.mjs`, `edit-compact-suggestion.mjs`, `edit-config-protection.mjs`, `tool-loop-and-scope.mjs` | [affaan-m/everything-claude-code @ 88e768f](https://github.com/affaan-m/everything-claude-code/tree/88e768f/scripts/hooks) | (c) 2026 Affaan Mustafa | [MIT](LICENSE-ecc) |
-| In `agent-roles/`, and in the files made from them in `agents/`: `explorer.md`, `architect.md`, `builder.md`, `reviewer.md`, `security-reviewer.md` | [affaan-m/everything-claude-code @ 88e768f](https://github.com/affaan-m/everything-claude-code/tree/88e768f/agents) | (c) 2026 Affaan Mustafa | [MIT](LICENSE-ecc) |
+| In `agent-roles/`, and in the files made from them in `agents/`: `explorer.md`, `architect.md`, `programmer.md`, `diagnoser.md`, `verifier.md`, `reviewer.md`, `security-reviewer.md` | [affaan-m/everything-claude-code @ 88e768f](https://github.com/affaan-m/everything-claude-code/tree/88e768f/agents) | (c) 2026 Affaan Mustafa | [MIT](LICENSE-ecc) |
 | `skills/explore-code`, `skills/design-a-change`, `skills/review-a-change`, `skills/review-security` | [affaan-m/everything-claude-code @ 88e768f](https://github.com/affaan-m/everything-claude-code/tree/88e768f/agents) | (c) 2026 Affaan Mustafa | [MIT](LICENSE-ecc) |
-| `skills/principle-pick-a-workflow`, `skills/principle-acceptance-criteria`, `skills/principle-test-first`, in `skills/principle-pick-a-workflow/references/`: `add-feature.md`, `build-from-spec.md`, `change-feature.md`, `fix-defect.md`, `refactor.md`, and in `stages/` the files that "Sources of the stage files" names; and single rules in `skills/principle-prove-it-works`, `skills/principle-guard-the-context-window`, and `skills/principle-code-quality` | [affaan-m/everything-claude-code @ 88e768f](https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills) | (c) 2026 Affaan Mustafa | [MIT](LICENSE-ecc) |
-| The skills in `skills/` whose frontmatter `metadata.source` names pstack, in `skills/principle-pick-a-workflow/references/`: `improve-performance.md`, `investigate.md`, `plan-project.md`, `prototype.md`, `pull-request.md`, `resume-work.md`, and in `stages/` the files that "Sources of the stage files" names; `skills/handoff`, `skills/principle-when-to-ask`, `skills/principle-smallest-complete-change`, parts of `skills/principle-code-quality`, and two sections of `skills/review-a-change` | [michael-denyer/pstack-claude @ 1bfdab4](https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills) | (c) 2026 Lauren Tan, (c) 2026 Michael Denyer | [MIT](LICENSE-pstack) |
+| `skills/pipeline`, `skills/principle-acceptance-criteria`, `skills/principle-test-first`, in `skills/pipeline/references/`: `add-feature.md`, `build-from-spec.md`, `change-feature.md`, `fix-defect.md`, `refactor.md`; and single rules in `skills/principle-prove-it-works`, `skills/principle-guard-the-context-window`, and `skills/principle-code-quality` | [affaan-m/everything-claude-code @ 88e768f](https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills) | (c) 2026 Affaan Mustafa | [MIT](LICENSE-ecc) |
+| The skills in `skills/` whose frontmatter `metadata.source` names pstack, in `skills/pipeline/references/`: `improve-performance.md`, `investigate.md`, `plan-project.md`, `prototype.md`, `pull-request.md`, `resume-work.md`; `skills/handoff`, `skills/principle-when-to-ask`, `skills/principle-smallest-complete-change`, parts of `skills/principle-code-quality`, and two sections of `skills/review-a-change` | [michael-denyer/pstack-claude @ 1bfdab4](https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills) | (c) 2026 Lauren Tan, (c) 2026 Michael Denyer | [MIT](LICENSE-pstack) |
 | `hooks/logic/edit-code-quality.mjs`, `hooks/code-quality/`, and `skills/principle-code-quality/guidelines/` | the `principle-code-quality` skill in [Uraxii/dotai `plugins/pstack` @ 4e60012](https://github.com/Uraxii/dotai/tree/4e60012/plugins/pstack/skills/principle-code-quality), a fork of [michael-denyer/pstack-claude @ 1bfdab4](https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack) | (c) 2026 Lauren Tan, (c) 2026 Michael Denyer | [MIT](LICENSE-pstack) |
 | `skills/handoff` | the `handoff` skill in [Uraxii/dotai `plugins/mpocock` @ 5a1d921](https://github.com/Uraxii/dotai/tree/5a1d921/plugins/mpocock/skills/handoff), rewritten from [mattpocock/skills @ abeeaf9](https://github.com/mattpocock/skills/tree/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/productivity/handoff) | (c) 2026 Matt Pocock | [MIT](LICENSE-mpocock) |
 | `skills/principle-smallest-complete-change`, `skills/principle-finding-needs-a-case`, `skills/principle-pushback-criteria` | [DietrichGebert/ponytail 5.4.0](https://github.com/DietrichGebert/ponytail) | (c) 2026 DietrichGebert | [MIT](LICENSE-ponytail) |
@@ -24,7 +24,8 @@ The body of these 16 skills is the text of the skill with the same name in [`plu
 - `principle-code-quality`: one sentence each is added from the pstack skills `principle-separate-before-serializing-shared-state`, `principle-migrate-callers-then-delete-legacy-apis`, and `principle-minimize-reader-load`. The rules on the file limit, error messages, secrets, N+1 queries, and unbounded queries are added from ECC `rules/common/coding-style.md`, `rules/common/security.md`, and `agents/code-reviewer.md`. One line on `shortcut:` comments is added. The text in "Guidelines and hooks" describes the hook of this plugin.
 - `principle-guard-the-context-window`: one line on the compact notice is added, and the rule on the last 20% of the context window from ECC `rules/common/performance.md`.
 - `principle-prove-it-works`: the rule on a required check that did not run is added from ECC `skills/verification-loop/SKILL.md`.
-- `principle-sequence-verifiable-units`: one sentence on Gate 2 is added.
+- `principle-sequence-verifiable-units`: one sentence on the approval of a commit is added.
+- `principle-fix-root-causes`: "Find the cause" is added, from ECC `skills/orch-fix-defect`.
 
 ## Text of the main agent
 
@@ -40,10 +41,10 @@ The skill `handoff` and the workflow `resume-work` are the text of their sources
 - `skills/handoff/SKILL.md`, from pstack `playbooks/pause-safely.md`, then mpocock `skills/handoff/SKILL.md`. `skills/handoff/references/handoff-template.md` is a copy with no change.
   - Cut from pstack: the sentences on the checkpoint directory, on `resume.mjs`, and on a show-me-your-work trail, because this plugin does not have them. Also cut: the `wip:` commit on the current branch, because the throwaway branch replaces it.
   - Moved: "Make the work durable" is the last step, so that the commit includes the handoff. The pstack "Reply" is in "Deliver the handoff".
-  - Moved: the rules on a handoff in `principle-pick-a-workflow` are in "The run".
+  - Moved: the rules on a handoff in the earlier skill `principle-pick-a-workflow` are in "The run".
   - The default directory is `.ai/.handoffs/`, not `.handoffs/`.
   - New text, in the last step: commit the work that the pickup needs, with the handoff, to a throwaway branch and push it, but not the entire `.ai` folder.
-- `stages/discard-or-keep.md`, step 1 of "Keep": one rule, "Capture it when done", from mpocock `skills/prototype/SKILL.md` ((c) 2026 Matt Pocock, [MIT](LICENSE-mpocock)). Cut: "Fold any validated decision into the real code, then", because the `add-feature` run does that.
+- `skills/pipeline/references/prototype.md`, the step Record: one rule, "Capture it when done", from mpocock `skills/prototype/SKILL.md` ((c) 2026 Matt Pocock, [MIT](LICENSE-mpocock)). Cut: "Fold any validated decision into the real code, then", because the `add-feature` run does that.
 - `resume-work.md`, from pstack `playbooks/session-pickup.md`.
   - The first sentence names the handoff, not the checkpoint of `resume.mjs`, and "pointer" is changed to "handoff".
   - Cut: the sentence on what a checkpoint read gives, and the pointer to the rules on human rulings in the pstack `why` skill.
@@ -65,9 +66,14 @@ Four skills are the text of ECC agent files. Each frontmatter, "Prompt Defense B
 
 The file extensions in `hooks/code-quality/languages.json` come from [`languages.yml` of GitHub Linguist @ 17441c4](https://github.com/github-linguist/linguist/blob/17441c4584414d7f72ceec15c17126247fd25daf/lib/linguist/languages.yml).
 
+## Skills copied from other plugins of this repository
+
+- `skills/principle-write-a-skill`: a copy of `plugins/skills/skills/skill-quality` with a new name and four more rules. (c) Uraxii.
+- `skills/principle-write-a-readme`: a copy of `plugins/readme/skills/write-readme` at `3a1f471`, from pull request 274, with a new name. The sentence on an edit hook is cut, because this plugin does not have that hook. (c) Uraxii.
+
 ## Sources of the workflows
 
-The files are in `skills/principle-pick-a-workflow/references/`.
+The files are in `skills/pipeline/references/`.
 
 | File | Source | Author |
 | --- | --- | --- |
@@ -83,18 +89,4 @@ The files are in `skills/principle-pick-a-workflow/references/`.
 | `refactor.md` | <https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-refine-code> | Uraxii, Affaan Mustafa |
 | `resume-work.md` | <https://github.com/Uraxii/dotai/blob/5a1d921/plugins/pstack/skills/poteto-mode/playbooks/session-pickup.md> | Michael Denyer |
 
-## Sources of the stage files
-
-The files are in `skills/principle-pick-a-workflow/references/stages/`. Their text was in `SKILL.md` and in the workflow files, and it has the sources of those files.
-
-| Files | Source | Author |
-| --- | --- | --- |
-| `intake.md`, `ground.md`, `challenge.md`, `clarify.md`, `design.md`, `plan.md`, `build.md`, `verify.md`, `review.md`, `commit.md` | <https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-pipeline> | Uraxii, Affaan Mustafa |
-| `diagnose.md` | <https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-fix-defect>, <https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/poteto-mode/playbooks/perf-issue.md> | Uraxii, Affaan Mustafa, Michael Denyer |
-| `answer.md` | <https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/poteto-mode/playbooks/investigation.md> | Uraxii, Michael Denyer |
-| `measure-the-baseline.md`, `measure-again.md` | <https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/poteto-mode/playbooks/perf-issue.md> | Uraxii, Michael Denyer |
-| `state-the-question.md`, `build-the-throwaway.md`, `show-the-result.md`, `discard-or-keep.md` | <https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/poteto-mode/playbooks/prototype.md> | Uraxii, Michael Denyer |
-| `split.md`, `publish.md` | <https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/poteto-mode/playbooks/multi-phase-plan.md> | Uraxii, Michael Denyer |
-| `prepare-the-branch.md`, `write-the-body.md`, `open.md`, `follow-checks-and-comments.md` | <https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/poteto-mode/playbooks/opening-a-pr.md> | Uraxii, Michael Denyer |
-
-`draft.md` and `lint.md` come from `author-skill.md`, which has no source in the table above.
+The text of the earlier stage files is now in these workflow files and in `skills/pipeline/SKILL.md`. It has the sources of the workflow that it is in. `skills/pipeline/SKILL.md` comes from <https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-pipeline>.

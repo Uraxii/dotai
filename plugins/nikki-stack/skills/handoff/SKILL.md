@@ -5,7 +5,7 @@ argument-hint: "What will the next session be used for?"
 disable-model-invocation: true
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   author: Michael Denyer, Matt Pocock
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/Uraxii/dotai/tree/5a1d921/plugins/pstack/skills/poteto-mode/playbooks/pause-safely.md, https://github.com/Uraxii/dotai/tree/5a1d921/plugins/mpocock/skills/handoff
@@ -23,10 +23,10 @@ metadata:
 
 ## The run
 
-- A handoff starts no new run, so it needs no plan. It has no Gate 2.
+- A handoff starts no new run, so it needs no plan. It asks for no approval of a commit.
 - Use the directory of the run that continues.
 - Keep `.ai/runs/active`, because the run is not complete.
-- The stages go only to the task tool, not to `tasks.md`. That file holds the work that continues.
+- The steps go only to the task tool, not to `tasks.md`. That file holds the work that continues.
 
 ## Create the file
 

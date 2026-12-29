@@ -4,7 +4,7 @@ description: "Apply when context is filling up: large outputs, long files, repea
 user-invocable: false
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   author: Michael Denyer
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/michael-denyer/pstack-claude/tree/1bfdab4/plugins/pstack/skills/principle-guard-the-context-window
@@ -20,7 +20,7 @@ The context window is finite and non-renewable within a session. Every token sho
 - **Isolate large payloads.** Route verbose outputs, screenshots, and large documents to subagents. The main context gets summaries, not raw data.
 - **Keep frequently used content inline.** Templates and references used on every invocation belong in the skill file, not in separate files that cost a read each time.
 - **Size phases and cap scope.** Limit files per phase, set turn budgets, account for mechanism costs.
-- **Compact at a stage boundary.** When a hook advises it, finish the stage, write its output to the run directory, then compact.
+- **Compact between steps.** When a hook advises it, finish the step, write its output to the run directory, then compact.
 
 Avoid last 20% of context window for:
 - Large-scale refactoring

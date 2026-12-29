@@ -471,24 +471,24 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "nikki-stack",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "hooks": ["claude", "codex", "copilot", "devin"],
         "agents": ["claude", "copilot", "devin", "codex"],
         "copilot_hook_path": "hooks/copilot-hooks.json",
         "devin_hook_path": "hooks/devin-hooks.json",
         "devin_manifest": {
             "description": (
-                "Guard hooks, stage agents, and skills for a unified development "
+                "Guard hooks, agents, and skills for a unified development "
                 "harness. Plugin hooks can fail open in Devin, so a guard hook is "
                 "advice there."
             ),
         },
         "description": (
             "One unified development harness. This version has the guard "
-            "hooks, the stage agents, the principle skills, the 12 workflows, "
+            "hooks, the agents, the principle skills, the 12 workflows, "
             "and a code-quality hook."
         ),
-        "short": "Guard hooks, stage agents, and skills for one development harness.",
+        "short": "Guard hooks, agents, and skills for one development harness.",
         "long": (
             "The base of a unified development harness for Claude Code, "
             "Codex, Copilot CLI, and Devin. This version has a hook runner and "
@@ -496,17 +496,20 @@ PLUGINS: list[dict[str, object]] = [
             "or block it where the harness cannot ask. They stop skipped Git "
             "hooks and weaker lint settings, give guidance before a Markdown "
             "write, apply your own hookify rule files, and warn about loops, "
-            "wide changes, and a large context. It has six agents: explorer, "
-            "architect, critic, builder, reviewer, and security-reviewer. "
+            "wide changes, and a large context. It has nine agents: explorer, "
+            "architect, critic, diagnoser, programmer, skill-writer, verifier, "
+            "reviewer, and security-reviewer. "
             "It also has the main agent Zakia, which starts "
             "with the pipeline skill. To use it in Claude Code, set "
             '`"agent": "nikki-stack:zakia"` in your Claude settings. In Devin, '
             "an always-on rule loads it. Codex and Copilot have no main agent. "
             "The plugin has the entry skill pipeline, which shows a plan and waits for you to "
             "confirm it, the skill handoff, which "
-            "you run to hand off to a new session, 24 principle skills, and four skills for exploring, "
+            "you run to hand off to a new session, 25 principle skills, and four skills for exploring, "
             "designing, reviewing, and security review. "
-            "It has 12 workflows, each with its own playbook, and one file for each stage. "
+            "The pipeline skill has 12 workflows, one file for each, and each "
+            "step of a workflow names one agent. The README lint needs Python "
+            "3.11 and the skill lint needs bash. "
             "The code-quality hook edit:code-quality gives the rules for "
             "the file type that the agent works on, and tells the agent to "
             "correct a written file that breaks one of 5 rules. It needs Python and Ruff for the Python "
