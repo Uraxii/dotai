@@ -1,10 +1,10 @@
 ---
 name: principle-acceptance-criteria
-description: "Apply at the Clarify stage, when you define what done means. Write 3 to 7 observable criteria, each with a must-not and a check. Business rules come from the user, not from the code."
+description: "Apply when you define what done means. Write 3 to 7 observable criteria, each with a must-not and a check. Business rules come from the user, not from the code."
 user-invocable: false
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   author: Affaan Mustafa
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/intent-driven-development

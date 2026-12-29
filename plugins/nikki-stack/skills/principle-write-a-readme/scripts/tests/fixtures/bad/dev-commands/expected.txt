@@ -1,0 +1,4 @@
+INFO  README.md:1 dev-commands: the test command 'make test' is not in the README or CONTRIBUTING.md
+      fix: add a Development or Contributing section that shows how to run the tests
+      ref: references/content-split.md#dev-commands
+readme-lint.py: README.md: 0 failed, 0 warnings

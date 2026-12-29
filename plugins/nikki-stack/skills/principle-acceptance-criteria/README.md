@@ -2,7 +2,7 @@
 
 # principle-acceptance-criteria
 
-Apply at the Clarify stage, when you define what done means. Write 3 to 7 observable criteria, each with a must-not and a check. Business rules come from the user, not from the code.
+Apply when you define what done means. Write 3 to 7 observable criteria, each with a must-not and a check. Business rules come from the user, not from the code.
 
 Ships in the [`nikki-stack`](../../README.md) plugin of [Uraxii/dotai](https://github.com/Uraxii/dotai). The agent reads [SKILL.md](SKILL.md); this file is for people.
 

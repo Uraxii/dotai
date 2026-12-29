@@ -1,0 +1,4 @@
+INFO  README.md:1 split-suggest: 127 lines and 23 H2s in one file
+      fix: move reference material to docs/ and link it; keep the README as the entry point
+      ref: references/content-split.md#split-suggest
+readme-lint.py: README.md: 0 failed, 0 warnings

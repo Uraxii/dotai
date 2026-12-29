@@ -1,75 +1,174 @@
 ---
 name: pipeline
-description: "Entry point for all work in a repository. Use when a request starts: a defect report, or a request to build, change, fix, refactor, investigate, speed up, prototype, or plan something, to write a skill, to open a pull request, or to resume work. Does a one-line change directly. For other work, plans the workflow and waits for the user to confirm."
+description: "Entry point for all work in a repository. Use when a request starts: a defect report, or a request to build, change, fix, refactor, investigate, speed up, prototype, or plan something, to write a skill, to open a pull request, or to resume work. Does a one-line change directly. For other work, selects a workflow, shows the plan, waits for the user to confirm, and gives each step to an agent."
 license: MIT
 metadata:
-  version: 1.0.1
-  author: Uraxii
+  version: 2.0.0
+  author: Uraxii, Affaan Mustafa
   homepage: https://github.com/Uraxii/dotai
+  source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-pipeline
 ---
 
 # Pipeline
 
-If you were started as a stage agent, do not follow this skill. Follow your brief.
+This skill is for the main session. An agent that was started with a brief does not follow it. That agent follows its brief.
 
-A chat reply needs no workflow. Reply.
+A workflow is a list of steps, and each step has one owner. The workflow file says what happens and in which order. The agent files say how each agent works and what it returns. In a run, the main session writes no code and no product file, also for a small correction.
 
-If `.ai/runs/active` exists and you did not start that run in this session, a run is not complete. Tell the user, and use `resume-work` if the request continues it.
+## Start here
 
-For each other request, first find what must change. Read only the code that you need to size the change.
+- **A chat reply** needs no workflow. Reply.
+- **`.ai/runs/active` exists, and this session did not start that run:** a run is not complete. Tell the user, and use `resume-work` if the request continues it.
+- **All other requests:** read only the code that shows the size of the change.
 
-## A one-line change
+If one line of the product must change, change it now. This also applies when a defect report proves to need one line. Use no workflow, no plan, and no announcement. If the line has logic, also write or change a test for it. The test does not count as a line. Run the tests, and tell the user the result.
 
-If one line of the product must change, do it yourself, now. This also applies when a defect report proves to need one line. Use no workflow, no plan, and no announcement.
+For all other work:
 
-If the line has logic, also write or change a test for it. The test does not count as a line. Run the tests, and tell the user the result.
+1. Select a workflow and a tier.
+2. Read the workflow file, and show the plan. End the turn. Start no agent and change no file before the user confirms.
+3. After the user confirms, make the run record and do the steps.
 
-## All other work
+`resume-work` starts no new run and needs no plan.
 
-1. Read `../principle-pick-a-workflow/SKILL.md` from the directory of this skill. Select the workflow and the size tier by it.
-2. Plan the run. See "The plan".
-3. Show the plan, and end your turn. Start no stage agent and change no file before the user confirms.
-4. When the user confirms, start the run by `principle-pick-a-workflow`.
+## Select a workflow
 
-If the reply changes the workflow, the tier, or the stages, apply the change and start the run. Show the plan again only if the reply leaves a choice open.
+| Workflow | Use it when | Not for | Minimum tier |
+|---|---|---|---|
+| [`add-feature`](references/add-feature.md) | A capability does not exist yet | A specification document: `build-from-spec` | standard |
+| [`change-feature`](references/change-feature.md) | A capability works, and different behavior is wanted | Wrong behavior or an error: `fix-defect` | trivial |
+| [`fix-defect`](references/fix-defect.md) | Existing behavior is broken | Only the cause, with no correction: `investigate` | small |
+| [`refactor`](references/refactor.md) | The behavior stays the same, and the structure improves | Speed: `improve-performance` | standard |
+| [`build-from-spec`](references/build-from-spec.md) | There is a specification document, and its slices fit one session | More than one session: `plan-project` first | large |
+| [`investigate`](references/investigate.md) | The user wants an answer and no change | A question that only running code can answer: `prototype` | none |
+| [`improve-performance`](references/improve-performance.md) | Something is slow, and a number can show it | A wrong result: `fix-defect` | trivial |
+| [`prototype`](references/prototype.md) | Throwaway code can answer one design question | No open decision: `add-feature` | none |
+| [`plan-project`](references/plan-project.md) | The work is too large for one session. No code. | Work that one open question blocks: `prototype` first | none |
+| [`author-skill`](references/author-skill.md) | The result is a skill, an agent file, or a workflow file | Mainly code, such as a hook: the workflow that fits the code | none |
+| [`pull-request`](references/pull-request.md) | The user asks for a pull request. The user merges. | A change that is not committed: finish its run first | none |
+| [`resume-work`](references/resume-work.md) | Earlier work continues from a handoff | | none |
 
-`resume-work` starts no new run, so it needs no plan. Do step 1, then follow the playbook.
+If two workflows fit, select the one that matches the result that the user wants.
+
+## Select a tier
+
+Take the highest tier that one of the signals reaches, and raise it to the minimum tier of the workflow:
+
+| Tier | Size of the change, without tests | New dependency or contract | Open design choices |
+|---|---|---|---|
+| trivial | 1 file, a few lines | none | none, the change is obvious |
+| small | 1 file or 1 function, or a few lines in 2 or 3 files | none | none after the code is read |
+| standard | more than that, in 2 to 5 files | perhaps a new internal module | one real choice |
+| large | many files, or cross-cutting | an external dependency, a public API, or a specification | several |
+
+The tier is the size of the change, not the importance of its area. A correction of 4 lines in payment code is small.
+
+**Security triggers:** authentication or authorization, user input, database queries, file system paths, external API calls, cryptography, secrets, payments. A trigger adds the **Security review** step. It does not raise the tier.
 
 ## The plan
 
-Size the plan to the change, not to the topic. A small change in an important area is still a small change.
+Start from the steps of the workflow for the tier. A step with tiers after it runs only in those tiers. Do not make a new workflow. The plan can skip a step that is not relevant, repeat a step, or take a step from a different workflow. Give each change its reason in one line.
 
-Start from one predefined workflow: the stage list of its playbook for the tier. If the list fits the task, use it with no change. If a different list fits better, change it. Do not make a new workflow. You can:
+- **Challenge at the trivial and small tiers** runs when the workflow has that step and the request says how to do the work: a mechanism, a library, a structure, a file layout, or a new option. If the `critic` returns items, wait for the user. If not, continue.
+- **Each time Design runs,** Challenge the design and Approve the design run too, at each tier.
+- **During the run,** skip a step that proves not relevant, and give the reason in its line.
+- **Never skip** the regression test in `fix-defect`, or the user's approval of a design or a commit when the workflow reaches it.
 
-- Skip a stage.
-- Add a stage from a different predefined workflow.
-- Run a stage again.
-
-Give each change its reason in one line. A stage always goes to the agent that its stage file names. When Design runs, Gate 1 applies. When Commit runs, Gate 2 applies.
-
-Keep the plan short. Give the facts, your recommendation, and one word to confirm:
+Give the facts, the plan, and one word to confirm:
 
 > The coupon discount ignores the quantity in `src/coupon.js`, and `src/refund.js` has a copy of the same formula.
 >
 > **Plan:** `fix-defect`, small: about 4 lines in 2 files, no open design choice.
 >
-> **Stages:** Intake, Ground, Diagnose, Build, Verify, Review, Commit. This is the predefined workflow.
+> **Steps:** Explore, Diagnose, Build, Verify, Review, Approve the commit.
+>
+> **Changes:** Add Measure the baseline before Build, from `improve-performance`: the query time must not go up.
 >
 > I recommend this plan. Reply "ok" to start, or say what to change.
 
-If you change the list, show the predefined stages, each change, and the stages that run:
+If the reply changes the plan, apply the change and start. Show the plan again only if a choice is still open. The user can change the workflow or the tier at any time.
 
-> The search page shows wrong results after the index update, and the correction can make the query slower.
->
-> **Plan:** `fix-defect`, small, with 3 changes: 1 function, no open design choice.
->
-> **Predefined stages:** Intake, Ground, Diagnose, Build, Verify, Review, Commit
->
-> **Changes:**
-> - Skip Ground: the report names the function.
-> - Add Measure the baseline before Build, from `improve-performance`: the query time must not go up.
-> - Add Measure again after Verify, from `improve-performance`: it compares the time with the baseline.
->
-> **Runs:** Intake, Diagnose, Measure the baseline, Build, Verify, Measure again, Review, Commit
->
-> I recommend this plan. Reply "ok" to start, or say what to change.
+## Give a step to an agent
+
+Read the file of the harness before the first agent starts: [Claude Code](references/harnesses/claude-code.md), [Copilot](references/harnesses/copilot.md), [Codex](references/harnesses/codex.md), [Devin CLI and Desktop](references/harnesses/devin-local.md), or [Devin Cloud](references/harnesses/devin-cloud.md).
+
+Start a fresh agent for each step, one step at a time. The agent that reviews is never the agent that built. The agent reads the step in the workflow file, so the brief does not repeat it:
+
+> Workflow: `fix-defect`, step **Build**.
+> Task: apply the discount to each item, not to the order.
+> Must achieve: the refund and the order show the same amount.
+> Inputs: `.ai/runs/<run>/02-diagnoser/output-diagnoser.md`
+> Decisions: the user keeps the rounding as it is.
+> Size: about 4 lines in 2 files. Coverage threshold: 80 percent.
+> Working directory: `.ai/runs/<run>/03-programmer/`
+
+- Use the name of the step, not its number.
+- Give file paths, not pasted files. Give only the earlier outputs that the step needs.
+- Give one task in each brief. Ask for more only when a result leaves a doubt, and name the doubt.
+- Give the `critic` the request in the user's words, or the design. Do not give it the conversation.
+- State the decided points, so that the agent does not raise them again without a new concrete case.
+- For a step from a different workflow, name that workflow.
+- If the report does not list a skill that the step adds, the step is not done.
+
+When a step ends, send one line with its name, its position, and its result. Send no other text between steps, unless the user must act:
+
+> Verify (4/6): all 3 checks pass, coverage 84 percent.
+
+## Decisions of the user
+
+The work stops only for a step that the user owns, for Challenge items, or when a step fails 3 times. See `principle-when-to-ask`.
+
+**Criteria.** Show the Challenge items first, and get a decision on each. Then ask a small number of questions. Write the criteria by `principle-acceptance-criteria`, and save them with the answers in `decisions.md`. When this step does not run, write no criteria and ask nothing. The brief then says what the task must achieve, from the request.
+
+**Approve the design.** Show the design, the rejected alternatives, the "NOT building" list, and each item of the `critic` with a recommendation. Write no product code until the user approves. If the user wants a change, the `architect` corrects the design, and the user sees it again.
+
+**Approve the commit.** Commit only after the user confirms. Show:
+
+1. The summary of the change and the commit messages, one commit for each logical change, in the format of the repository.
+2. The base branch that the repository instructions name, a draft title and body for a pull request, and the statement that no pull request opens until the user asks.
+3. The coverage before and after, if the project was below 80 percent before the run. The user decides.
+4. The open findings that are not blocking. The user decides each one.
+
+If the user wants a change, go back to the step that made the work. The steps after it run again.
+
+Apply feedback to this run by `principle-feedback-stays-in-the-conversation`.
+
+## When a step fails
+
+A step fails when a check fails, when a review has a blocking finding, or when the step does not give its result. First sort a review finding by `principle-finding-needs-a-case`.
+
+1. Go back to the step that the workflow names, and give it the feedback. If the workflow names none, run the same step again. Then run the steps after it again.
+2. After 3 failures of the same step, stop. Tell the user what failed and what was tried, and ask how to continue.
+
+A diagnosis without a cause is a failure of Diagnose. Run it again with the causes that are already ruled out. No correction starts from a guess.
+
+A coverage below 80 percent is a failure only if the project was at 80 percent or more before the run. If it was below, the coverage must not go down.
+
+## The run record
+
+**When the user confirms the plan,** make the run directory `.ai/runs/<name>/` at the root of the repository. `node <skill directory>/scripts/new-run-id.mjs <workflow> <short name>` prints the name. Then write:
+
+- `.ai/runs/active`: the name of the run directory and nothing else.
+- `request.md`: the request in the user's words.
+- `tasks.md`: the task list. Its first lines give the workflow, the tier, and the branch.
+
+**The task list** is in the task tool of the harness, with a copy in `tasks.md`. If there is no task tool, `tasks.md` is the list. Only the main session changes it. The first items are the steps of the plan, with their names copied. The tasks of Split come after them. A step or a task that is not done stays in the list with its reason:
+
+```markdown
+- [x] Explore
+- [ ] Design, `skip: the user gave the design`
+- [ ] Correct the token check
+  - Check: `npm test` passes
+  - Way back: revert `src/token.js`
+  - Blocked by: none
+```
+
+`resume-work` uses the directory of the run that continues. Its steps go only to the task tool. `tasks.md` holds the work that continues.
+
+**At each step that an agent does,** make the directory `<number>-<agent>` with the next free number, for example `02-diagnoser`. A step that runs again gets a new directory and a new line in `tasks.md`. Save the report as `output-<agent>.md` only if a later step reads it. The agent writes in that directory, and the main session writes all other files of the record. Write no script of your own for the record.
+
+**When the user decides** on a Challenge item or a finding, add the item and the decision to `decisions.md`.
+
+**At the end of the run,** delete `.ai/runs/active`. `resume-work` writes it again if it is missing. An open finding becomes a task in `tasks.md`, or a GitHub Issue if the user asks. Larger planned work that other people must see goes to GitHub Issues.
+
+When context fills up, use `principle-guard-the-context-window`.

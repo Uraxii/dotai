@@ -1,0 +1,4 @@
+WARN  README.md:3 tagline-length: first sentence of the tagline is 122 characters (limit 119)
+      fix: say what the project is in one sentence under 120 characters; move detail to the next paragraph
+      ref: references/section-order.md#tagline-length
+readme-lint.py: README.md: 0 failed, 1 warnings

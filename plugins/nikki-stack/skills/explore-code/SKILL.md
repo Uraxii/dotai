@@ -1,10 +1,10 @@
 ---
 name: explore-code
-description: "Apply at the Ground stage. Deeply analyzes existing codebase features by tracing execution paths, mapping architecture layers, and documenting dependencies to inform new development."
+description: "Apply when you find out how existing code works before a change. Deeply analyzes existing codebase features by tracing execution paths, mapping architecture layers, and documenting dependencies to inform new development."
 user-invocable: false
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   author: Affaan Mustafa
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/affaan-m/everything-claude-code/blob/88e768f/agents/code-explorer.md

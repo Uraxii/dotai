@@ -4,7 +4,7 @@ description: "Apply when you are about to ask the user a question, or to continu
 user-invocable: false
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   author: Michael Denyer
   homepage: https://github.com/Uraxii/dotai
 ---
@@ -15,7 +15,7 @@ The user decides what is built. You decide the routine steps.
 
 **Stop and ask:**
 
-- At Clarify, for each open decision that changes the result: a product choice, a preference, a business rule. The code shows how the system works now, not what the business needs.
+- Before the design, for each open decision that changes the result: a product choice, a preference, a business rule. The code shows how the system works now, not what the business needs.
 - Before an action that is hard to undo: a force push, a deletion of data, a message to other people.
 
 Open a pull request only when the user asks for one.
@@ -31,4 +31,4 @@ Open a pull request only when the user asks for one.
 - For each question, give the options and the one that you recommend, with the reason.
 - Do not ask again about a decided point, unless you have a new concrete case.
 
-An agent that cannot talk to the user returns the question in its output. The orchestrator asks it.
+An agent that cannot talk to the user returns the question in its output. The main session asks it.

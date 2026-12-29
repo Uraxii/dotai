@@ -1,0 +1,4 @@
+WARN  README.md:3 badge-count: 7 badges (limit 6)
+      fix: keep badges that carry status: version, CI, coverage, license
+      ref: references/visuals.md#badge-count
+readme-lint.py: README.md: 0 failed, 1 warnings

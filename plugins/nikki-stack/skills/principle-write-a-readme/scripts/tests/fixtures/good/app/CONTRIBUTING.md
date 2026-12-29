@@ -1,0 +1,3 @@
+# Contributing
+
+Run `npm test`.
