@@ -2,7 +2,7 @@
 
 # pipeline
 
-Entry point for all work in a repository. Use when a request starts: a defect report, or a request to build, change, fix, refactor, investigate, speed up, prototype, or plan something, to write a skill, to open a pull request, or to resume work. Does a one-line change directly. For other work, plans the workflow and waits for the user to confirm.
+Entry point for all work in a repository. Use when a request starts: a defect report, or a request to build, change, fix, refactor, investigate, speed up, prototype, or plan something, to write a skill, to open a pull request, or to resume work. Does a one-line change directly. For other work, selects a workflow, shows the plan, waits for the user to confirm, and gives each step to an agent.
 
 Ships in the [`nikki-stack`](../../README.md) plugin of [Uraxii/dotai](https://github.com/Uraxii/dotai). The agent reads [SKILL.md](SKILL.md); this file is for people.
 

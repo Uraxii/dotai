@@ -23,6 +23,13 @@ for shared in hook-json.awk run-hook.cmd; do
   done
 done
 
+# lint-skills.test.sh tests the original lint scripts; the copy must match them.
+if ! diff -rq "$root/plugins/skills/skills/skill-quality/scripts" \
+  "$root/plugins/nikki-stack/skills/principle-write-a-skill/scripts"; then
+  echo "FAIL  principle-write-a-skill/scripts differs from skill-quality/scripts"
+  failed=1
+fi
+
 for test in "$root"/plugins/*/hooks/tests/*.test.sh "$root"/plugins/*/skills/*/scripts/*.test.sh; do
   bash "$test" || failed=1
 done
@@ -31,6 +38,8 @@ for test in "$root"/plugins/*/hooks/tests/*.test.py; do
 done
 (cd "$root/plugins/pstack/skills/principle-code-quality/scripts" \
   && python3 -m unittest -q) || failed=1
+(cd "$root/plugins/nikki-stack/skills/principle-write-a-readme/scripts" \
+  && python3 -m unittest discover -s tests -q) || failed=1
 bash "$root/plugins/shunt/evals/run.sh" 2>&1 | grep -E 'FAIL|^Total'
 [ "${PIPESTATUS[0]}" = 0 ] || failed=1
 exit "$failed"

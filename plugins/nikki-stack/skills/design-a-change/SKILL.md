@@ -1,10 +1,10 @@
 ---
 name: design-a-change
-description: "Apply at the Design stage. Designs feature architectures by analyzing existing codebase patterns and conventions, then providing implementation blueprints with concrete files, interfaces, and data flow."
+description: "Apply when you design a change before it is built. Designs feature architectures by analyzing existing codebase patterns and conventions, then providing implementation blueprints with concrete files, interfaces, and data flow."
 user-invocable: false
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   author: Affaan Mustafa
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/affaan-m/everything-claude-code/blob/88e768f/agents/code-architect.md

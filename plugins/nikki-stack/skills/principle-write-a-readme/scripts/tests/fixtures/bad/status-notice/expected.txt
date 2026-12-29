@@ -1,0 +1,4 @@
+WARN  README.md:1 status-notice: the manifest marks the project deprecated, but the intro does not say so
+      fix: add a status line under the title: 'Deprecated: use X instead.'
+      ref: references/section-order.md#status-notice
+readme-lint.py: README.md: 0 failed, 1 warnings
