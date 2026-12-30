@@ -129,6 +129,8 @@ Not used: the log of ECC itself (`session-activity-tracker.js`). It has 787 line
 
 - 24 rules, selected by the user: 9 for Bash and sh, 6 for PowerShell, 8 for zsh, fish, and xonsh, and 1 for all shells. The text is in part 1 of `shell-guideline-inventory.md` on the branch `claude/guard-guidance-shells`.
 - Only script files that an agent creates or changes. Not the commands that an agent runs in its shell tool.
+- **Newer decision:** each shell gets its own guidelines with examples that work: Bash with sh, zsh, PowerShell, fish, and xonsh. No guideline is shared. No existing rule file changes. Do not use the present inventory: C writes it again.
+- The text is clear and direct. The hook can use the block command to send guidance, but it is not a gate.
 - They are a part of code quality. The present hook finds the shell from the file name, the file type, or the first line, and gives the rules one time.
 - Guidance only. No block, no linter, and no Opengrep.
 
