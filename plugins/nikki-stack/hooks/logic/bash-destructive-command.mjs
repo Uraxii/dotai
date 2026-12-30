@@ -26,6 +26,11 @@ const MAX_SHOWN_COMMANDS = 60;
 // These paths name a process, and the shell that runs the line is not the process of this check.
 const PROCESS_PATH = /\/proc\/(self|thread-self|\d+)(\/|$)/;
 const LOOP_OR_FUNCTION = /\b(for|while|until|repeat|foreach|function)\b|\(\s*\)/;
+// With these, a command can run before one that is earlier in the line: also `&`, a pipe, and a substitution.
+const UNCERTAIN_ORDER = new RegExp([
+  LOOP_OR_FUNCTION.source, /\b(select|coproc)\b/.source, /[$<>=]\(|`/.source,
+  /(?<![&<>])&(?![&>])/.source, /(?<![|>])\|(?!\|)/.source,
+].join('|'));
 
 const has = (args, ...options) => args.some((arg) => options.includes(arg));
 const hasFlag = (args, letters) => args.some((arg) => new RegExp(`^-\\w*[${letters}]`).test(arg));
@@ -126,7 +131,8 @@ function isStrictlyInside(root, path) {
   const followsLink = /\/\.{0,2}$/.test(path);
   const real = followsLink ? realPath(path) : join(realPath(dirname(path)), basename(path));
   const fromRoot = relative(root, real);
-  return !isAbsolute(fromRoot) && !['', '..', '.git'].includes(fromRoot.split(sep)[0]);
+  // Some file systems ignore case, so `.GIT` can be `.git`.
+  return !isAbsolute(fromRoot) && !['', '..', '.git'].includes(fromRoot.split(sep)[0].toLowerCase());
 }
 
 function spend(budget, name) {
@@ -186,19 +192,27 @@ function placeOfGit([option, , ...more], paths, { root, directories }) {
   return directories || paths.every(isAbsolute) ? 'outside' : 'unclear';
 }
 
+/** `moved`: an `ln` or `mv` that can run first can change where a path of the command leads. */
 function placeOf(command, line) {
   const git = gitCall(command.words);
   const [name, ...args] = command.words;
   const local = git
     ? ruleOf(git).local
     : name === 'rm' && !args.some((arg) => /^-recurse\b/i.test(arg));
-  if (!local) return 'outside';
-  if (line.hidesTargets || line.changesFiles) return 'unclear';
-  return git ? placeOfGit(git.globalOptions, command.values[2], line) : placeOfDelete(command, line);
+  if (!local) return { place: 'outside' };
+  // A Git command with no `-C` and no `cd` acts on this worktree.
+  const usesPath = !git || git.globalOptions.length > 0 || line.changesDirectory;
+  const moved = usesPath && line.commands.indexOf(command) > line.movedFrom;
+  if (line.hidesTargets) return { place: 'unclear', moved };
+  return { place: git ? placeOfGit(git.globalOptions, command.values[2], line) : placeOfDelete(command, line), moved };
 }
 
-/** `ln` or `mv` in the line can change where a path leads after this check. */
-const changesFiles = (commands) => commands.some(({ words }) => words.some((word) => /(^|[/`])(ln|mv)$/.test(word)));
+/** The index of the command after which an `ln` or `mv` can have changed where a path leads. */
+function movedFrom(commandLine, commands) {
+  const first = commands.findIndex(({ words }) => words.some((word) => /(^|[/`])(ln|mv)$/.test(word)));
+  if (first === -1) return Infinity;
+  return UNCERTAIN_ORDER.test(commandLine) ? -1 : first;
+}
 
 /** True if the line can change the directory in a way that `possibleDirectories` does not see. */
 function hidesDirectory(commandLine, commands, changesDirectory) {
@@ -211,7 +225,8 @@ function commandsToCheck(cwd, commandLine) {
   try {
     const root = linkedWorktree(cwd);
     if (root) {
-      const commands = resolvedCommands(commandLine.replace(QUIET_REDIRECT, ' '), { cwd, home: process.env.HOME });
+      const quiet = commandLine.replace(QUIET_REDIRECT, ' ');
+      const commands = resolvedCommands(quiet, { cwd, home: process.env.HOME });
       const changesDirectory = commands.some(({ words: [name] }) => name === 'cd' || name === 'pushd');
       const directories = hidesDirectory(commandLine, commands, changesDirectory)
         ? null : possibleDirectories(cwd, commands);
@@ -220,18 +235,20 @@ function commandsToCheck(cwd, commandLine) {
         directories: directories?.every((directory) => linkedWorktree(directory) === root) ? directories : null,
         changesDirectory,
         hidesTargets: HIDDEN_TARGETS.test(commandLine),
-        changesFiles: changesFiles(commands),
+        commands,
+        movedFrom: movedFrom(quiet, commands),
         budget: { matches: MAX_GLOB_MATCHES, paths: MAX_PATH_CHECKS },
       };
       const destructive = commands.filter(({ words }) => destructiveEffect(words));
-      const placed = destructive.map((command) => [placeOf(command, line), command.words]);
-      const at = (place) => placed.filter(([found]) => found === place).map(([, words]) => words);
-      return { root, toConfirm: at('outside'), unclear: at('unclear'), line };
+      const placed = destructive.map((command) => ({ ...placeOf(command, line), words: command.words }));
+      const isBlocked = ({ place, moved }) => moved || place === 'unclear';
+      const toConfirm = placed.filter((found) => !isBlocked(found) && found.place === 'outside').map(({ words }) => words);
+      return { root, toConfirm, blocked: placed.filter(isBlocked), line };
     }
   } catch {
     // A path that cannot be checked gets the confirmation.
   }
-  return { toConfirm: shellCommands(commandLine), unclear: [] };
+  return { toConfirm: shellCommands(commandLine), blocked: [] };
 }
 
 /** Makes control and format characters visible, and removes the middle of a long text. */
@@ -253,8 +270,10 @@ function listed(commands, textOf) {
 }
 
 /** Tells the agent how to write the path, so that the check can read it. */
-function guidance({ root, unclear, line }) {
-  const quoted = listed(unclear, (text) => `"${text}"`).join(' and ');
+function guidance({ root, blocked, line }) {
+  const quoted = listed(blocked.map(({ words }) => words), (text) => `"${text}"`).join(' and ');
+  // Only these need the path written in a different way.
+  const unclear = blocked.filter(({ place }) => place === 'unclear').map(({ words }) => words);
   const git = unclear.map(gitCall).find(Boolean);
   return [
     `Blocked: the hook cannot tell which files ${quoted} deletes, and no part of the command line ran.`,
@@ -266,7 +285,7 @@ function guidance({ root, unclear, line }) {
       + 'Do not use a relative path after "cd", braces, or a pattern that starts with "."; name each file.',
     git && `Name the directory that you mean, for example: git -C "${root}" ${shown([git.subcommand, ...git.args].join(' '))}`,
     line.hidesTargets && 'Name each target directly, with no "xargs", "GIT_DIR=", or "GIT_WORK_TREE=" in the line.',
-    line.changesFiles && 'Run "ln" and "mv" in a command line of their own, before the delete.',
+    blocked.some(({ moved }) => moved) && 'Run the delete and "ln" or "mv" in separate command lines, and keep their order.',
   ].filter(Boolean).join(' ');
 }
 
@@ -293,7 +312,7 @@ export function run({ tool, cwd }) {
   }
   const commands = shellCommands(tool.command);
   const checked = commandsToCheck(cwd, tool.command);
-  if (checked.unclear.length) return { deny: guidance(checked) };
+  if (checked.blocked.length) return { deny: guidance(checked) };
   const destructive = checked.toConfirm.filter((words) => destructiveEffect(words));
   const warnings = listed(destructive, (text, words) => warning(text, destructiveEffect(words)));
   const usesSqlClient = commands.flat().some((word) => SQL_CLIENTS.has(word));

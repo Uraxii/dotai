@@ -93,6 +93,14 @@ const notUnderstood = [
   `ln -s ${main} fresh && rm -rf fresh/x`,
   'mv dist/outward moved && rm -rf moved/x',
   `ln -s ${main} fresh && git -C fresh reset --hard`,
+  'mv dist/outward moved && cd moved && git reset --hard',
+  'for i in 1 2; do rm -rf fresh/x; ln -s .. fresh; done',
+  'f() { rm -rf fresh/x; }; ln -s .. fresh; f',
+  'rm -rf fresh/x & ln -s .. fresh',
+  'rm -rf fresh/x | ln -s .. fresh',
+  'rm -rf fresh/x $(mv dist/outward fresh)',
+  'rm -rf fresh/x `mv dist/outward fresh`',
+  'rm -rf fresh/x > >(ln -s .. fresh)',
 ];
 for (const command of notUnderstood) {
   test(`denies a line that it does not fully understand: ${command}`, () => {

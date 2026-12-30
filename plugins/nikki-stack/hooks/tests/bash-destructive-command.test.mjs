@@ -100,6 +100,10 @@ const allowedInWorktree = [
   'rm -rf packages/**/dist',
   `rm -rf ${worktree}/packages/*/dist`,
   'rm -rf dist/*',
+  'rm -rf dist && mv build dist',
+  'npm run build && rm -rf public && mv dist public',
+  'rm -rf node_modules/pkg && ln -s ../../pkg node_modules/pkg',
+  'git mv build b2 && git commit --amend --no-edit',
 ];
 for (const command of allowedInWorktree) {
   test(`passes in a linked worktree: ${command}`, () => assert.deepEqual(runIn(worktree, command), PASS));
@@ -117,6 +121,8 @@ const stillAsked = [
   'rm -rf .',
   `rm -rf ${worktree}`,
   'rm -rf .git',
+  'rm -rf .GIT',
+  'rm -rf .Git/',
   'rm -rf ..',
   'rm -rf ../main',
   `rm -rf dist ${main}`,
@@ -325,6 +331,23 @@ for (const [line, retry, command, advice] of retries) {
     assert.deepEqual(runIn(worktree, retry), PASS);
   });
 }
+
+const moveAdvice = 'Run the delete and "ln" or "mv" in separate command lines, and keep their order.';
+
+test('tells the agent to keep the order of a move and a delete', () => {
+  assert.deepEqual(runIn(worktree, 'mv build fresh && rm -rf fresh/x'),
+    { ...PASS, stdout: claudeDeny(blocked('rm -rf fresh/x', moveAdvice)) });
+});
+
+test('quotes only the delete that follows the move', () => {
+  assert.deepEqual(runIn(worktree, 'rm -rf a && mv b a && rm -rf a/x'),
+    { ...PASS, stdout: claudeDeny(blocked('rm -rf a/x', moveAdvice)) });
+});
+
+test('gives both advices for an unknown path after a move', () => {
+  assert.deepEqual(runIn(worktree, 'mv a b && rm -rf $DIR'),
+    { ...PASS, stdout: claudeDeny(blocked('rm -rf $DIR', `${rmAdvice} ${moveAdvice}`)) });
+});
 
 test('gives Codex and Devin the same guidance as a deny', () => {
   const reason = blocked('rm -rf $DIR', rmAdvice);
