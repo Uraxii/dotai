@@ -45,13 +45,37 @@ function withoutHeredocs(commandLine) {
 /** The words as written, with their quotes, and the separators before them. */
 export function shellSegments(commandLine) {
   const segments = [{ words: [], separator: '' }];
-  for (const [, word, separator] of withoutHeredocs(commandLine.replace(/\\\n/g, ' ')).matchAll(TOKEN)) {
-    if (word) segments.at(-1).words.push(word);
+  // A command goes on after its `$(...)`. The whole command is added; the segments stay as they are.
+  const resumed = new Set();
+  const outer = [];
+  let whole = [];
+  let closedAt = -1;
+  for (const { 1: word, 2: separator, index } of withoutHeredocs(commandLine.replace(/\\\n/g, ' ')).matchAll(TOKEN)) {
+    if (word) {
+      segments.at(-1).words.push(word);
+      whole.push(index === closedAt ? whole.pop() + word : word);
+      if (whole.goesOn) resumed.add(whole);
+    }
     if (!separator) continue;
+    if (separator === '(') {
+      const substitution = whole.at(-1)?.endsWith('$');
+      if (substitution) whole.push(`${whole.pop()}(...)`);
+      outer.push(substitution ? whole : null);
+      whole = [];
+    } else if (separator === ')') {
+      const command = outer.pop();
+      if (command) {
+        command.goesOn = true;
+        closedAt = index + 1;
+      }
+      whole = command ?? [];
+    } else {
+      whole = [];
+    }
     if (segments.at(-1).words.length) segments.push({ words: [], separator });
     else segments.at(-1).separator += separator;
   }
-  return segments;
+  return [...segments, ...Array.from(resumed, (words) => ({ words, separator: '' }))];
 }
 
 /** The command that unquoted words run: where it starts, and the script that a shell gets with `-c`. */

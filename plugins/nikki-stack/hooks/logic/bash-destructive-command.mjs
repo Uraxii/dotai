@@ -94,6 +94,7 @@ function findDelete(words) {
   for (; at < words.length && !FIND_EXPRESSION.test(words[at]); at += 1) starts.push(at);
   const found = { starts, followsAll: options.includes('-L'), followsStarts: options.includes('-H') };
   let deletes = false;
+  const lastOr = words.findLastIndex((word) => ['-o', '-or', ','].includes(word));
   for (; at < words.length; at += 1) {
     const word = words[at];
     if (word === '-exec' || word === '-execdir') {
@@ -106,9 +107,9 @@ function findDelete(words) {
     }
     deletes ||= word === '-delete';
     found.followsAll ||= word === '-follow';
-    // A test after the delete, a negated one, or one that only prunes does not limit the delete.
+    // A test after the delete, a negated one, or one that prunes before an `-o` does not limit the delete.
     found.limited ||= FIND_LIMIT.test(word) && !deletes
-      && !['!', '-not'].includes(words[at - 1]) && words[at + 2] !== '-prune';
+      && !['!', '-not'].includes(words[at - 1]) && !(words[at + 2] === '-prune' && lastOr > at);
     if (word !== '-empty' && (FIND_LIMIT.test(word) || FIND_OTHER_WITH_VALUE.test(word))) at += 1;
   }
   return deletes ? found : null;

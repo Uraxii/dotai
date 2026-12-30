@@ -460,3 +460,73 @@ test('gives both path advices for an unclear rm and find', () => {
     stdout: claudeDeny(blocked('rm -rf $A" and "find $B -delete', `${rmAdvice} ${findAdvice}`)),
   });
 });
+
+// A command goes on after an unquoted `$(...)`, so a word that decides can come after it.
+const afterSubstitution = [
+  'find $(go env GOCACHE) -type f -delete',
+  "find $(npm root -g) -maxdepth 1 -name 'x*' -exec rm -rf {} +",
+  "find $(python3 -c 'import site; print(site.getsitepackages()[0])') -name '*.pyc' -delete",
+  "find $(pwd)/.. -name '*.log' -delete",
+  `find $(dirname ${worktree}) -name node_modules -type d -prune -exec rm -rf {} +`,
+  'find $(dirname $(pwd)) -delete',
+  'git -C $(pwd) reset --hard',
+  'git -C $(pwd)/app clean -fd',
+  'rm $(cat list) -rf',
+  'rm -rf $(cat list) && echo done',
+];
+for (const command of afterSubstitution) {
+  test(`reads past a substitution: ${command}`, () => {
+    assertDenies(runIn(worktree, command));
+    assertAsks(runIn(main, command));
+  });
+}
+
+const askedAfterSubstitution = [
+  `find ${main} -user $(whoami) -delete`,
+  `find ${main} -name x -mtime +$((7*2)) -delete`,
+  `find $(rm -rf ${main}/x) -name y`,
+  'git push origin $(git branch --show-current) --force',
+];
+for (const command of askedAfterSubstitution) {
+  test(`asks after a substitution: ${command}`, () => assertAsks(runIn(worktree, command)));
+}
+
+// The words after the substitution must not take away what the words before it show.
+test('still asks in the main checkout for a restore before a substitution', () => {
+  assertAsks(runIn(main, 'git restore $(cat list) --staged'));
+});
+
+for (const command of ['find $(npm root -g) -name x', `echo $(find ${main} -name x)`]) {
+  test(`passes a find that deletes nothing: ${command}`, () => assert.deepEqual(runIn(worktree, command), PASS));
+}
+
+test('shows a substitution in the guidance for find', () => {
+  assert.deepEqual(runIn(worktree, 'find $(go env GOCACHE) -delete'),
+    { ...PASS, stdout: claudeDeny(blocked('find $(...) -delete', findAdvice)) });
+});
+
+test('does not let a skipped Git hook pass after a substitution', () => {
+  const result = hookRunner('bash:skip-git-hooks')(claudeCall('Bash', { command: 'git commit -m $(cat msg) --no-verify' }));
+  assert.match(result.stdout, /"permissionDecision":"deny"/);
+});
+
+for (const tests of ['-type d -name node_modules', '-name node_modules -type d', '-name node_modules']) {
+  const command = `find . ${tests} -prune -exec rm -rf {} +`;
+  test(`passes a find that prunes what it deletes: ${command}`, () => assert.deepEqual(runIn(worktree, command), PASS));
+}
+
+for (const command of [
+  'find . -name node_modules -prune -o -type f -delete',
+  'find . \\( -name node_modules -prune \\) -o -delete',
+  'find . -name node_modules -prune -exec true \\; -o -delete',
+]) {
+  test(`asks for a find that deletes what it did not prune: ${command}`, () => assertAsks(runIn(worktree, command)));
+}
+
+test('decides about a long line with many substitutions', () => {
+  for (const command of [
+    `find ${'$('.repeat(20_000)}x${')'.repeat(20_000)} -delete`,
+    `find ${'$(a) '.repeat(9_000)}-delete`,
+    `${'find $(a) -delete; '.repeat(2_500)}`,
+  ]) assert.match(runIn(main, command).stdout, /"permissionDecision":"ask"/, command.slice(0, 40));
+});
