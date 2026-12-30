@@ -1,4 +1,4 @@
-# Build notes for orchestrator F: linters, shell rules, reference files
+# Build notes for orchestrator F: shell rules, reference files, Opengrep
 
 This file is for the agent that builds items 5, 5a, 6, and 8. Nothing is built. All facts are from the branch `claude/guard-guidance` at `7e0cde5c`, and from tests on 2026-12-30. **[T]** = tested here. **[N]** = not tested.
 
@@ -11,8 +11,8 @@ The list of the rules is in `shell-guidance-recommendations.md`. Build only the 
 - Opengrep is required. The hook does not install it: it gives guidance, and the agent asks the user first.
 - A path or text from an agent is untrusted input.
 - **The shell guidance is for script files that an agent creates or changes.** It is not for commands in the shell tool. The block and the guidance for a long program inside a command are out.
-- **ShellCheck checks Bash and sh, not Opengrep.** The user, on the recommendation to use ShellCheck for Bash and sh and to keep Opengrep for the other languages: "That's perfectly fine. Um, we can keep open grep as an option. But that's fine if we don't have a good way to use it. We can just drop it for these checks." Ask the user if "option" also changes the earlier decision that Opengrep is required.
-- **Open:** PSScriptAnalyzer for PowerShell. Recommended: yes. See "Linters for the shells".
+- **No linter for the shell rules.** This is the latest decision, and it replaces ShellCheck, PSScriptAnalyzer, and Opengrep for shells. The words of the user: "So then for our uh, smells here, like guidance that we're giving, then I think we don't really need linter checks. I think what we can do is just detect the file names. And or the file types that are being worked on, and then issue guidance like we're doing for the rest of them."
+- **Open:** Opengrep for the other languages (item 5a). The user said before: "we can keep open grep as an option. But that's fine if we don't have a good way to use it." Ask the user if item 5a, the session check, and item 8 are still wanted.
 - **Open:** the form of the link. See the next section.
 
 ## The link between a rule and its detection
@@ -60,75 +60,10 @@ I found no reason to put the detection rule in the guidance file. Reasons agains
 
 Left out after a test: `cs.field.no-public` (343 hits, most of them properties), `cs.string.interpolation` (also finds a format with a culture), `gd.comment.no-body-comments` (661 hits in one project). `ts.typing.no-any` has an ESLint detector now.
 
-## Linters for the shells
+## Shell rules: no linter
 
-A finding gives guidance and does not block. The link is the same as for the other linters, for example `detectors: shellcheck:SC2155`. If a linter is missing, the agent still gets the guidance text.
-
-### ShellCheck, for Bash and sh: decided
-
-| Subject | Fact |
-|---|---|
-| Coverage | 8 of the 9 recommended smells. `bash.version.portable` is only in part. Not `bash.status.pipe` **[T]**. The codes are in the other file |
-| Compared with Opengrep | Opengrep found 4 of 9, with text searches. Those four rules are dropped |
-| Speed and size | 0.02 s for a small script. 8 MB **[T]** |
-| Output | `-f json1`. Exit code 1 when there are findings, so read the JSON **[T]** |
-| Wrong hit | SC2094 on `grep version setup.py > version` **[T]** |
-| zsh and fish | Not supported. Give it only `bash` files. A `.sh` file with a zsh `#!` line gives only the error SC1071 **[T]** |
-| Codes | Use only the codes that a guidance file names. The other findings are out of scope |
-
-### PSScriptAnalyzer, for PowerShell: recommended
-
-It is the linter of the PowerShell team, with 75 rules. My search found no different one that is maintained.
-
-| Subject | Fact |
-|---|---|
-| Built-in rules | 1 of the 6 recommended smells by default, and a second one with `PSUseCompatibleSyntax` for 5.1 **[T]** |
-| Custom rules | 3 more with the prototype below, so 5 of 6. Not `ps.status.native-command` **[T]** |
-| Wrong hits | None in one small correct sample. The prototype has no larger test **[N]** |
-| Speed | About 0.6 s for each file, with the start of PowerShell **[T]** |
-| Needs | `pwsh` or `powershell`, and the module `PSScriptAnalyzer` from the PowerShell Gallery. Windows PowerShell 5.1 was not tested **[N]** |
-| Rule of `AGENTS.md` | A hook part can use a different language if the project has its toolchain. A project with `.ps1` files normally has PowerShell |
-| Custom rules and built-in rules together | `-CustomRulePath <file> -IncludeDefaultRules` **[T]** |
-
-The prototype, for the builder. It is not product code:
-
-```powershell
-using namespace System.Management.Automation.Language
-using namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Generic
-function New-Finding($Ast, $Rule) {
-    [DiagnosticRecord]@{ Message = $Rule; Extent = $Ast.Extent; RuleName = $Rule; Severity = 'Warning' }
-}
-function Get-Command2($Ast) { $Ast.FindAll({ $args[0] -is [CommandAst] }, $true) }
-function Measure-VariablePath {
-    [OutputType([DiagnosticRecord[]])] param([Parameter(Mandatory)][ScriptBlockAst]$ScriptBlockAst)
-    if ($ScriptBlockAst.Parent) { return }
-    foreach ($c in Get-Command2 $ScriptBlockAst) {
-        if ($c.GetCommandName() -notmatch '^(Get-Content|Remove-Item|Copy-Item|Move-Item|Test-Path|Get-Item)$') { continue }
-        $e = $c.CommandElements
-        $hasLiteral = $e | Where-Object { $_ -is [CommandParameterAst] -and $_.ParameterName -like 'Lit*' }
-        $hasVariable = $e | Where-Object { $_ -is [VariableExpressionAst] }
-        if ($hasVariable -and -not $hasLiteral) { New-Finding $c 'ps.path.literal' }
-    }
-}
-function Measure-TryWithoutStop {
-    [OutputType([DiagnosticRecord[]])] param([Parameter(Mandatory)][ScriptBlockAst]$ScriptBlockAst)
-    if ($ScriptBlockAst.Parent) { return }
-    if ($ScriptBlockAst.Extent.Text -match '(?m)^\s*\$ErrorActionPreference\s*=\s*.Stop') { return }
-    foreach ($t in $ScriptBlockAst.FindAll({ $args[0] -is [TryStatementAst] }, $true)) {
-        foreach ($c in Get-Command2 $t.Body) {
-            if ($c.GetCommandName() -match '^\w+-\w+$' -and $c.Extent.Text -notmatch '-ErrorAction|-EA') { New-Finding $c 'ps.error.action-stop' }
-        }
-    }
-}
-function Measure-DeleteEmptyVariable {
-    [OutputType([DiagnosticRecord[]])] param([Parameter(Mandatory)][ScriptBlockAst]$ScriptBlockAst)
-    if ($ScriptBlockAst.Parent) { return }
-    foreach ($c in Get-Command2 $ScriptBlockAst) {
-        if ($c.GetCommandName() -eq 'Remove-Item' -and $c.Extent.Text -match '-Rec' -and $c.Extent.Text -match '"\$[\w:]+[\\/]') { New-Finding $c 'ps.variable.undefined' }
-    }
-}
-Export-ModuleMember -Function Measure-*
-```
+- Leave `detectors:` empty in the shell rules. Add no runner for them.
+- The tests of ShellCheck and PSScriptAnalyzer are in commit `7a1ca299` of this branch, if a later task needs them.
 
 ## Opengrep 2.2.0: facts and traps
 
@@ -179,10 +114,10 @@ The extension comes first. Thus a `.sh` file with `#!/bin/sh` or `#!/usr/bin/env
 | `skills/principle-code-quality/guidelines/` | The new rules, in the form that orchestrator A defines |
 | `hooks/code-quality/languages.json` | `shell` becomes `bash`, and `.zsh` and `.zsh-theme` go to `zsh`. Add `fish` (`.fish`) and `xonsh` (`.xsh`) only if the user selects their rules. No rule uses `shell` now |
 | `hooks/code-quality/rule-files.mjs` | `SHEBANG_LANGUAGES` has only `python` and `node`. Add `sh`, `bash`, and `dash` as `bash`, and `pwsh` as `powershell`. Add `zsh`, `fish`, and `xonsh` if the user selects their rules |
-| `hooks/code-quality/runners.mjs`, new `opengrep-rules.yaml` | The runners for ShellCheck, for Opengrep, and for PSScriptAnalyzer if the user selects it. It has `LINTERS_BY_LANGUAGE`, which a test reads |
-| `hooks/logic/edit-code-quality.mjs` | Send the findings (item 5a) |
-| New `hooks/logic/session-opengrep-check.mjs` | A separate hook ID, so that the user can turn off only this check |
-| `hooks/claude-hooks.json`, `codex-hooks.json`, `copilot-hooks.json`, `devin-hooks.json` | Add the session check. No other change. B, D, and E can also change these files |
+| `hooks/code-quality/runners.mjs`, new `opengrep-rules.yaml` | Only for item 5a: the Opengrep runner. It has `LINTERS_BY_LANGUAGE`, which a test reads |
+| `hooks/logic/edit-code-quality.mjs` | Only for item 5a: send the findings. The shell rules need no change here |
+| New `hooks/logic/session-opengrep-check.mjs` | Only if Opengrep stays required. A separate hook ID, so that the user can turn off only this check |
+| `hooks/claude-hooks.json`, `codex-hooks.json`, `copilot-hooks.json`, `devin-hooks.json` | Only for the session check. No other change. B, D, and E can also change these files |
 | `hooks/tests/code-quality-rule-files.test.mjs` | `REQUIRED_KEYS` and `OPTIONAL_KEYS` reject an unknown metadata key |
 | `scripts/generate-plugin-manifests.py` | The description of the plugin has the number of skills and says what the hook does |
 
@@ -220,7 +155,7 @@ The extension comes first. Thus a `.sh` file with `#!/bin/sh` or `#!/usr/bin/env
 
 - A pattern for each rule. Many rules need judgment.
 - Runs of Ruff or ESLint for the `warn` rules, or a hook that installs a tool.
-- Opengrep rules for Bash. ShellCheck replaces them.
+- A linter or a custom check for the shell rules.
 - Rules about logs in scripts: item 4 replaced them.
 - Guidance or a block for commands in the shell tool.
 - Changes to the guard.
