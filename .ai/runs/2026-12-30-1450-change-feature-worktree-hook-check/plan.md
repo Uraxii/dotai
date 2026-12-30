@@ -1,6 +1,6 @@
 # Plan: guidance, guard, and shell rules for nikki-stack
 
-- **Branch:** `claude/guard-guidance`, from `develop`. It has no changes yet
+- **Branch:** `claude/guard-guidance`, from `develop`. It has the merged work of B (`2474852`)
 - **Old branch:** `claude/peaceful-mayer-1sc2p3` stays on GitHub. Do not merge it
 - **Scope:** `plugins/nikki-stack` only
 - **This plan** stages the work. It does not have the details. Each orchestrator does its own research and makes its own plan
@@ -16,7 +16,7 @@
 | C | Shell research | Research for 5 and 6: which shell smells need guidance, with recommendations. It builds nothing | Stage 1 | Nothing |
 | D | Guard | 2. Guidance files for the guard | Stage 2 | A: the method |
 | E | Log | 4. One log for tool calls and guidance | Stage 2 | A: the field for the guidance IDs. B: the agent role, and the same hook files |
-| F | Code quality | Builds 5. Shell rules. 6. Guidelines for script tasks | Stage 2 | C: complete. A: only if the design changes the form of the guidance files |
+| F | Code quality | Builds 5. Shell rules. 6. Guidelines for script tasks | Stage 2 | C: the final selection of the user. A: only if the design changes the form of the guidance files |
 | | Main orchestrator | Live test of all items, then the README | Stage 3 | All |
 
 The diagram is in `work-order.png`.
