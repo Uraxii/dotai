@@ -16,7 +16,7 @@
 | C | Shell research | Research for 5 and 6: which shell smells need guidance, with recommendations. It builds nothing | Stage 1 | Nothing |
 | D | Guard | 2. Guidance files for the guard | Stage 2 | A: the method |
 | E | Log | 4. One log for tool calls and guidance | Stage 2 | A: the field for the guidance IDs. B: the agent role, and the same hook files |
-| F | Code quality | Builds 8. The official Opengrep skill. 5. Opengrep as the general checker, and the shell rules. 6. Reference files | Stage 2 | A: the method. C: the recommendations, after the user selects from them |
+| F | Code quality | Builds 5. Shell rules. 6. Reference files | Stage 2 | C: complete. A: only if the design changes the form of the guidance files |
 | | Main orchestrator | Live test of all items, then the README | Stage 3 | All |
 
 The diagram is in `work-order.png`.
@@ -115,27 +115,19 @@ Done when: after a test with one main agent and one subagent, the log shows the 
 
 Not used: the log of ECC itself (`session-activity-tracker.js`). It has 787 lines, runs Git, saves parts of the tool output, and writes for Claude Code only. It has no agent ID and no guidance.
 
-## 5. Shell rules and Opengrep
+## 5. Shell rules
 
-- Shells: Bash and sh (3.2, and 5.1 or later), PowerShell (5.1 and 7), fish (3.6 or later), zsh, xonsh.
+- 16 rules, selected by the user: 9 for Bash and sh, 6 for PowerShell, 1 for all shells. The text is in `shell-smell-inventory.md` on the branch `claude/guard-guidance-shells`.
 - Only script files that an agent creates or changes. Not the commands that an agent runs in its shell tool.
-- Content: code smells in script files.
-- They are a part of code quality. An agent gets only the rules for the shell of the script file, one time.
-- Code smells do not block. Opengrep detects, and the linked rule gives the guidance.
-- The link: the `detectors` line of the guidance file names the Opengrep rule ID (recommended, not confirmed by the user).
-- Opengrep is a general checker for the code-quality hooks, in each language that it supports, and not only for shells. Its findings help to give the correct guidance.
-- **Shell rules have no linter** (user, in the session of C, replaces ShellCheck). The present hook finds the shell from the file name, the file type, or the first line, and gives the rules one time.
-- **Open question:** does Opengrep stay for the other languages (the checker, the session check, and item 8)? The points about Opengrep below and above apply only if the user keeps it.
-- Opengrep is required. A check at session start gives the install command if it is missing. The agent asks the user before it installs. The hook installs nothing.
+- They are a part of code quality. The present hook finds the shell from the file name, the file type, or the first line, and gives the rules one time.
+- Guidance only. No block, no linter, and no Opengrep.
 
-Done when: each shell has its rules, and a session without Opengrep gives the guidance.
-
-Limit: Opengrep does not list PowerShell, fish, zsh, or xonsh. For Bash, it can check only a few rules reliably (tested by C with version 2.2.0).
+Done when: an agent that creates a Bash or PowerShell script gets the rules for that shell one time.
 
 ## 6. Reference files
 
-- One file for each shell: "for this type of work, write it like this."
-- Tasks: find files, repeat a step for many files, change text, use JSON, run checks, handle errors, download a file, use a temporary folder. Only for script files.
+- Two files, for Bash and PowerShell: "for this type of work, write it like this."
+- Tasks in a script file: start of a script, find files, repeat a step for many files, change text, use JSON, handle errors, download a file, use a temporary folder.
 
 Done when: each example that can run here is tested, and the others are marked.
 
@@ -147,16 +139,9 @@ Done when: each example that can run here is tested, and the others are marked.
 
 Done when: a programmer changes code in a worktree, and writes its report to its run folder.
 
-## 8. The official Opengrep skill
+## 8. Removed: the official Opengrep skill
 
-- Source: `skills/opengrep/SKILL.md` in [opengrep/skills](https://github.com/opengrep/skills), commit `bfbc241`. It says how to search code, write and test rules, and run scans.
-- It goes in `skills/opengrep/`. The text stays the same, so that an update is easy. Only the metadata changes, as for the other skills from a different source.
-- Add `LICENSE-opengrep` (MIT) and a line in `NOTICE.md`.
-- An agent that writes shell rules for Opengrep (item 5) loads this skill.
-
-Done when: the lint of the skill has no FAIL, and an agent in a session with the plugin can load the skill.
-
-Limits: the skill does not name Bash, so the Opengrep test is still necessary. Its rulesets such as `p/python` come from the internet. Our hook uses only our own rules.
+The user removed Opengrep from this work: the checks, the check at session start, and the skill.
 
 ## Decided: not part of this work
 
