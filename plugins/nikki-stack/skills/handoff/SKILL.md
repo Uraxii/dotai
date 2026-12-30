@@ -5,7 +5,7 @@ argument-hint: "What will the next session be used for?"
 disable-model-invocation: true
 license: MIT
 metadata:
-  version: 1.0.1
+  version: 1.0.2
   author: Michael Denyer, Matt Pocock
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/Uraxii/dotai/tree/5a1d921/plugins/pstack/skills/poteto-mode/playbooks/pause-safely.md, https://github.com/Uraxii/dotai/tree/5a1d921/plugins/mpocock/skills/handoff
@@ -19,13 +19,13 @@ metadata:
 2. Take no irreversible action to pause. No PR and no push unless you already had one out.
 3. Write the handoff off-context. Capture intent, what you were doing, progress and what's verified, current state, next steps, key files, and gotchas. It must survive the expected interruption.
 4. Preserve artifacts the user explicitly requested for use after resume, such as questions, an acceptance checklist, or a procedure. Reuse the existing artifact when there is one; otherwise save the requested material beside the handoff and link it. Preserve exact wording, completeness, and order when requested. Then read it using only the project directory and check the requested contents before declaring the checkpoint ready. Ten requested questions means all ten are reachable from the note alone. This does not require archiving every aside or pausing an ongoing task.
-5. Make the work durable. Commit the work that is required to pick up the session, with the handoff, to a throwaway branch and push it. Do not commit the entire `.ai` folder, and do not commit a file that has a secret. If Git ignores the handoff or a file that it needs, add that file by name with force. Stay on that branch. Name that branch in the handoff and in the reply. This push is an exception to step 2. If the tree is broken, say so in the commit body in one line.
+5. Make the work durable. Commit the work that is required to pick up the session, with the handoff, to a throwaway branch and push it. Commit in the worktree of the run. First copy the handoff and the necessary record files to the same `.ai/` paths in it. Do not commit the entire `.ai` folder, and do not commit a file that has a secret. If Git ignores the handoff or a file that it needs, add that file by name with force. Stay on that branch. Name that branch in the handoff and in the reply. This push is an exception to step 2. If the tree is broken, say so in the commit body in one line.
 
 ## The run
 
 - A handoff starts no new run, so it needs no plan. It asks for no approval of a commit.
-- Use the directory of the run that continues.
-- Keep `.ai/runs/active`, because the run is not complete.
+- Use the directory of the current run.
+- Keep its `active` file, because the run is not complete.
 - The steps go only to the task tool, not to `tasks.md`. That file holds the work that continues.
 
 ## Create the file

@@ -2,7 +2,7 @@
 
 Open a pull request that is ready for review, and follow its checks and comments. Only when the user asks for it. The user merges.
 
-If the pull request is already open, start at Read the feedback. The commands use the GitHub CLI. If it is not available, use the GitHub tool of the harness.
+If the pull request is already open, start at Read the feedback. The commands use the GitHub CLI. If it is not available, use the GitHub tool of the harness. Run the Git and `gh` commands in the checkout that has the branch. It is also the worktree in the brief of Correct.
 
 1. **Prepare the branch**, main session:
    - Take the base branch from the repository instructions, and run `git fetch origin <base>`.
