@@ -1,99 +1,123 @@
-// The values that each word of a command line can have, from what the line itself sets.
-import { shellCommands, shellSegments, simpleCommand, unquote } from './shell-commands.mjs';
+// The values that each word of a command line can have. Only a simple line can set a variable.
+import { shellSegments, simpleCommand, unquote } from './shell-commands.mjs';
 
 const MAX_VALUES = 16;
-// These can set a variable to a value that the line does not show.
-const HIDDEN_SETTERS = new Set(['read', 'eval', 'source', '.', 'unset', 'getopts', 'mapfile', 'readarray', 'declare', 'typeset', 'local', 'let', 'select']);
-const UNQUOTED = /'([^']*)'|"((?:\\[\s\S]|[^"\\])*)"|\\([\s\S])|(\$\{[^{}]*\}|\$\w*(?:\[|:\w)?)|([\s\S])/g;
-const DOUBLE_QUOTED = /\\([$`"\\])|(\$\{[^{}]*\}|\$\w*(?:\[|:\w)?)|([\s\S])/g;
-const REFERENCE = /^\$(?:(\w+)|\{(\w+)(?::(\?|-)([^'"\\]*))?\})$/;
-const ASSIGNMENT = /^(\w+)(\+|\[[^\]]*\]\+?)?=([\s\S]*)$/;
-const BLOCK_END = new Set(['fi', 'done', 'esac', '}']);
-const BLOCK_START = new Set(['if', 'while', 'until', '{']);
-const KEYWORDS = new Set([...BLOCK_START, ...BLOCK_END, 'then', 'do', 'else', 'elif', '!', 'time']);
+const MAX_VALUE_LENGTH = 4096;
+const PART = /'([^']*)'|"((?:\\[\s\S]|\$\w+(?![\w[]|:\w)|\$\{\w+(?::\?)?\}|[^"\\$`])*)"|\\([\s\S])|\$(\w+)(?![\w[]|:\w)|\$\{(\w+)(?::\?)?\}|([^\s;&|()<>'"\\$`])/.source;
+const PARTS = new RegExp(`${PART}|([\\s\\S])`, 'g');
+const DOUBLE_QUOTED = /\\([$`"\\])|\$(\w+)|\$\{(\w+)(?::\?)?\}|([\s\S])/g;
+// What a simple line is made of: comments, words, `&&`, `;`, and new lines.
+const SIMPLE_PARTS = new RegExp(`(?<![^\\s;&])#[^\\n]*|&&|[ \\t\\n;]|${PART}`, 'g');
+const ASSIGNMENT = /^(\w+)=([\s\S]*)$/;
+// The places where a line only sets a variable or reads it.
+const SET_OR_READ = /(?<=(^|[;&\n])[ \t]*((export|do) +)?)\w+=|\bfor +\w+(?= +in\b)|\$(\w+|\{\w+(:\?)?\})/g;
+// A line with one of these commands is not simple.
+const NOT_SIMPLE = new Set(['if', 'then', 'elif', 'else', 'fi', 'while', 'until', 'for', 'do', 'done', 'case', 'esac', 'select', 'function', '{', '}', '!', '[[', 'time', 'coproc', 'repeat', 'foreach', 'end', 'always', 'eval', 'source', '.', 'trap', 'alias', 'emulate']);
+// The shell changes these itself, or reads them to decide what other words mean.
+const SPECIAL = new Set(['_', 'PWD', 'OLDPWD', 'IFS', 'REPLY', 'DIRSTACK', 'PATH', 'path', 'CDPATH', 'cdpath']);
 
-const join = (heads, tails) => (heads && tails && heads.length * tails.length <= MAX_VALUES
-  ? heads.flatMap((head) => tails.map((tail) => head + tail))
-  : null);
+const join = (heads, tails) => {
+  const fits = heads && tails && heads.length * tails.length <= MAX_VALUES;
+  const joined = fits ? heads.flatMap((head) => tails.map((tail) => head + tail)) : null;
+  return joined?.every((text) => text.length <= MAX_VALUE_LENGTH) ? joined : null;
+};
 
 /** The texts that a raw word can become, or null if not known. `splits`: bash splits and globs it. */
-function expand(word, table, splits = true) {
-  const reference = (text, quoted) => {
-    const [, plain, braced, operator, fallback] = REFERENCE.exec(text) ?? [];
-    let values = table.get(plain ?? braced);
-    if (values && operator === '-') {
-      const other = expand(fallback, table, false);
-      values = other && [...values, ...other];
-    }
-    return !quoted && splits && values?.some((value) => /[\s*?[]/.test(value)) ? null : values ?? null;
+function expand(word, valueOf, splits = true) {
+  const reference = (name, quoted) => {
+    const values = valueOf(name);
+    return !quoted && splits && values?.some((value) => /[\s*?[]/.test(value)) ? null : values;
   };
   const home = /^~(?=\/|$)/.test(word);
-  if (!home && word.startsWith('~')) return null;
-  let results = home ? table.get('HOME') ?? null : [''];
-  for (const [, single, double, escaped, variable, other] of word.slice(home ? 1 : 0).matchAll(UNQUOTED)) {
+  // zsh reads `=name` as the path of a command.
+  if (!home && /^[~=]/.test(word)) return null;
+  let results = home ? valueOf('HOME') : [''];
+  for (const [, single, double, escaped, plain, braced, char, unknown] of word.slice(home ? 1 : 0).matchAll(PARTS)) {
     if (double !== undefined) {
-      for (const [, mark, inner, char] of double.matchAll(DOUBLE_QUOTED)) {
-        results = join(results, inner ? reference(inner, true) : char === '`' ? null : [mark ?? char]);
+      for (const [, mark, name, other, inner] of double.matchAll(DOUBLE_QUOTED)) {
+        results = join(results, name ?? other ? reference(name ?? other, true) : /[$`]/.test(inner) ? null : [mark ?? inner]);
       }
+    } else if (plain ?? braced) {
+      results = join(results, reference(plain ?? braced, false));
     } else {
-      results = join(results, variable ? reference(variable, false) : /[`{]/.test(other) ? null : [single ?? escaped ?? other]);
+      results = join(results, unknown !== undefined || char === '{' ? null : [single ?? escaped ?? char]);
     }
+    if (!results) return null;
   }
   return results;
 }
 
-function assign(table, name, values) {
-  const before = table.has(name) ? table.get(name) : [];
-  table.set(name, before && values && [...new Set([...before, ...values])]);
-}
-
-/** Applies the assignments of one command after another. Gives each command with the values of its words. */
-function walk(commandLine, outside, table) {
-  const segments = shellSegments(commandLine);
-  const blocks = [];
-  let parentheses = 0;
-  let assigned = false;
-  return segments.flatMap(({ words, separator }, index) => {
-    for (const mark of separator) parentheses = Math.max(0, parentheses + ({ '(': 1, ')': -1 }[mark] ?? 0));
-    let start = 0;
-    for (; KEYWORDS.has(words[start]); start += 1) {
-      if (BLOCK_END.has(words[start])) blocks.pop();
-      if (BLOCK_START.has(words[start])) blocks.push(words[start]);
-    }
-    const [first, ...rest] = words.slice(start);
-    const next = segments[index + 1]?.separator ?? '';
-    // Not after `||`, `|`, `&`, or a command that can fail, and not in a pipe, a background job, or an array.
-    const runs = parentheses === 0 && /^[;\n)]*$/.test(assigned ? separator.replace('&&', '') : separator)
-      && !/^(\||&(?!&)|\()/.test(next);
-    const pairs = (first === 'export' ? rest.filter((word) => word.includes('=')) : [first ?? '', ...rest])
-      .map((word) => ASSIGNMENT.exec(word));
-    assigned = pairs.length > 0 && pairs.every(Boolean) && runs && blocks.length === 0;
-    if (pairs.length > 0 && pairs.every(Boolean)) {
-      for (const [, name, append, value] of pairs) {
-        assign(table, name, runs && blocks.length === 0 && !append ? expand(value, table, false) : null);
-      }
-    }
-    if (first === 'for') {
-      const known = runs && blocks.every((block) => block === 'for') && rest[1] === 'in';
-      const lists = rest.slice(2).map((word) => expand(word, table));
-      assign(table, rest[0], known && lists.every(Boolean) ? lists.flat() : null);
-    }
-    if (first === 'for' || first === 'case') blocks.push(first);
-    return resolved(words, outside, table);
-  });
-}
-
-function resolved(words, outside, table) {
+/** Each command that the raw words run, with the values of its words. */
+function commandsOf(words, valueOf) {
   const found = simpleCommand(words.map(unquote));
   if (!found) return [];
   const { start, command, scriptAt } = found;
-  const values = [null, ...words.slice(start + 1).map((word) => expand(word, table))];
-  if (!scriptAt) return [{ words: command, values }];
-  const script = values[scriptAt]?.length === 1 && values[scriptAt][0];
-  const inner = script
-    ? resolvedCommands(script, outside)
-    : shellCommands(command[scriptAt]).map((inside) => ({ words: inside, values: inside.map(() => null) }));
-  return [{ words: command, values }, ...inner];
+  const values = [null, ...words.slice(start + 1).map((word) => expand(word, valueOf))];
+  return [{ words: command, values }, ...(scriptAt ? literalCommands(command[scriptAt]) : [])];
+}
+
+/** For a line that is not simple: no variable has a value. */
+const literalCommands = (line) => shellSegments(line).flatMap(({ words }) => commandsOf(words, () => null));
+
+/** The variables of a simple line. */
+function variablesOf(line, { home, cwd }) {
+  const table = new Map(home ? [['HOME', [home]]] : []);
+  const plain = line.replace(/['"\\]/g, '');
+  if (!/\b(cd|pushd|popd)\b/.test(plain)) table.set('PWD', [cwd]);
+  // A name that the line uses in any other way, for example `read NAME`, is not followed.
+  const usedElsewhere = new Set(plain.replace(SET_OR_READ, ' ').match(/\w+/g));
+  // Names that were set after a command that can fail: they are known only in the same `&&` chain.
+  const unsure = [];
+  return {
+    valueOf: (name) => (usedElsewhere.has(name) ? null : table.get(name) ?? null),
+    set(name, values, mayNotRun) {
+      table.set(name, SPECIAL.has(name) ? null : values);
+      if (mayNotRun) unsure.push(name);
+    },
+    endChain: () => unsure.splice(0).forEach((name) => table.set(name, null)),
+  };
+}
+
+/** Runs the assignments of a simple line in order. Gives null if a part of the line is not simple. */
+function follow(segments, variables) {
+  const commands = [];
+  let mayFail = false;
+  let loop = false;
+  for (const { words, separator } of segments) {
+    if (!loop && !separator.startsWith('&&')) {
+      variables.endChain();
+      mayFail = false;
+    }
+    if (words[0] === 'for') {
+      const [, name, keyword, ...list] = words;
+      if (loop || keyword !== 'in') return null;
+      const values = list.map((word) => expand(word, variables.valueOf));
+      variables.set(name, values.every(Boolean) ? values.flat() : null, mayFail);
+      loop = true;
+      continue;
+    }
+    const body = loop && words[0] === 'do' ? words.slice(1) : words;
+    if (loop && body[0] === 'done') {
+      loop = false;
+      mayFail = true;
+      continue;
+    }
+    const exported = body[0] === 'export';
+    const pairs = body.slice(exported ? 1 : 0).map((word) => ASSIGNMENT.exec(word));
+    if (pairs.length > 0 && pairs.every(Boolean)) {
+      // `export` expands all its words before it sets one, so only one word is simple.
+      if (loop || (exported && pairs.length > 1)) return null;
+      for (const [, name, value] of pairs) variables.set(name, expand(value, variables.valueOf, false), mayFail);
+      continue;
+    }
+    const found = commandsOf(body, variables.valueOf);
+    const names = [unquote(body.find((word) => !ASSIGNMENT.test(word)) ?? ''), found[0]?.words[0]];
+    // More than one command: a shell runs a script.
+    if (found.length > 1 || names[0].includes('$') || names.some((name) => NOT_SIMPLE.has(name))) return null;
+    commands.push(...found);
+    mayFail = true;
+  }
+  return commands;
 }
 
 /**
@@ -101,15 +125,7 @@ function resolved(words, outside, table) {
  * or null if the line does not show it. Only `home` and `cwd` come from outside the line.
  */
 export function resolvedCommands(commandLine, outside) {
-  const commands = shellCommands(commandLine);
-  const table = new Map();
-  if (outside.home) table.set('HOME', [outside.home]);
-  if (!commands.some(([name]) => ['cd', 'pushd', 'popd'].includes(name))) table.set('PWD', [outside.cwd]);
-  const hidden = /\bIFS=/.test(commandLine)
-    || commands.some(([name, option]) => HIDDEN_SETTERS.has(name) || (name === 'printf' && option === '-v'));
-  // A first pass finds each name that is not known anywhere, for example one that a loop sets again.
-  const first = new Map(table);
-  walk(commandLine, outside, first);
-  for (const [name, values] of first) if (hidden || !values) table.set(name, null);
-  return walk(commandLine, outside, table);
+  const line = commandLine.replace(/\\\n/g, '');
+  const simple = line.replace(SIMPLE_PARTS, '') === '';
+  return (simple && follow(shellSegments(line), variablesOf(line, outside))) || literalCommands(commandLine);
 }
