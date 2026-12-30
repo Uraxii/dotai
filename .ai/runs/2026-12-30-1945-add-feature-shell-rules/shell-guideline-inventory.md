@@ -1,10 +1,15 @@
-# Inventory of the shell smells and their guidance
+# Inventory of the shell guidelines to add
 
-The user selected these 24 rules on 2026-12-30. They are not built yet.
+**32 guidelines, not built yet.** Each one becomes one file in `guidelines/`.
+
+- **Part 1: 24 guidelines about smells.** The user selected these on 2026-12-30.
+- **Part 2: 8 guidelines about script tasks.** They replace the reference files. The user asked for them, and did not examine the list yet.
 
 - They are for script files that an agent creates or changes.
 - The agent gets the rules of a shell one time, when it first reads or edits a file of that shell. No rule blocks.
-- The most valuable rule of each shell is first.
+- In part 1, the most valuable rule of each shell is first.
+
+# Part 1: smells
 
 ## All shells (1)
 
@@ -59,5 +64,30 @@ The user selected these 24 rules on 2026-12-30. They are not built yet.
 |---|---|---|---|---|---|
 | A Python variable name in a command. The command gets the name, not the value | `echo n` | `echo @(n)` | Use `@(name)` to give a Python value to a command | `xonsh.variable.python-value` | [xonsh tutorial, "Python Evaluation"](https://xon.sh/tutorial.html#python-evaluation-with) |
 | A failure in `!(cmd)`, or before a pipe. The script continues | `r = !(make)` | `r = !(make)`, then `if not r: ...` | Examine the result of `!(cmd)`: `if not r:`. Before a pipe, a failure is lost | `xonsh.status.captured` | [xonsh tutorial, "Error Handling"](https://xon.sh/tutorial.html#error-handling). The pipe: only our test |
+
+# Part 2: script tasks
+
+Each good example ran in at least one of its shells, but not the comment at the start of a script. In the cleanup examples, `echo` replaced the delete. No other agent examined part 2 yet.
+
+| Task | Languages | Bad | Good | Guidance that the agent gets | ID | Source |
+|---|---|---|---|---|---|---|
+| Start a script | bash, zsh, fish, powershell, xonsh | A script with no description | `#!/usr/bin/env bash`, then `# Builds the site. Reads: src/. Changes: dist/. Deletes: nothing.` | Start each script with a comment that says what it does, and what it reads, changes, and deletes. Start a Bash, zsh, fish, or xonsh script with a `#!` line for its shell | `shell.script.header` | [Google Shell Style Guide, "File Header"](https://google.github.io/styleguide/shellguide.html). [ShellCheck SC2148](https://www.shellcheck.net/wiki/SC2148) |
+| Download a file | bash, zsh, fish, xonsh | `curl -o tool.zip $url` | `curl --fail --location --silent --show-error --output tool.zip "$url"` | Use `curl --fail`, and check the result. With no `--fail`, a 404 page is saved as the file, and the status is 0 | `shell.download.http-status` | [curl manual, `--fail`](https://curl.se/docs/manpage.html#-f) |
+| Write JSON | bash, zsh, fish | `echo "{\"name\": \"$n\"}"` | `jq --null-input --arg name "$n" '{name: $name}'` | Do not build JSON from text: a quote in a value breaks it. Read and write JSON with `jq`, and give it values with `--arg`. Check that `jq` is installed | `shell.json.tool` | [jq manual, `--arg`](https://jqlang.org/manual/#--arg) |
+| Change text in a file | bash, zsh, fish | `sed -i 's/a/b/' f` | `sed -i.bak 's/a/b/' f` | `sed -i` is different on macOS and Linux. `sed -i.bak` works on both, and it keeps a copy. A `/` in the new text breaks `s/a/b/`, so use a different separator, such as `s\|a\|b\|` | `shell.text.sed-in-place` | [POSIX sed](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/sed.html) has no `-i`. The macOS form comes from `shell-research.md`. Not tested on macOS |
+| Use a temporary folder | bash, zsh | `mkdir /tmp/work` | `dir=$(mktemp -d) \|\| exit 1`, then `trap 'rm -rf "${dir:?}"' EXIT` | Make a temporary folder with `mktemp -d`. Remove it with a `trap` on `EXIT`, which also runs after an error. Delete only the folder that the script made | `bash.temporary.folder` | [POSIX shell, `trap`](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html#trap) |
+| Use a temporary folder | fish | `mkdir /tmp/work` | `set dir (mktemp -d); or exit 1`, then `function cleanup --on-event fish_exit; rm -rf "$dir"; end` | Make a temporary folder with `mktemp -d`. Remove it in a function with `--on-event fish_exit`. Stop if `mktemp` fails, so that `$dir` is never empty | `fish.temporary.folder` | [fish language, "Event handlers"](https://fishshell.com/docs/current/language.html#event) |
+| Use a temporary folder | powershell | Cleanup at the end of the script | `try { ... } finally { Remove-Item -LiteralPath $dir -Recurse }` | Make a new folder in `[IO.Path]::GetTempPath()` with a name from `[guid]::NewGuid()`. Remove it in `finally`, which also runs after an error | `ps.temporary.folder` | [about_Try_Catch_Finally](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_try_catch_finally) |
+| Write JSON | powershell | `$data \| ConvertTo-Json` | `$data \| ConvertTo-Json -Depth 10` | Give `-Depth` to `ConvertTo-Json`. The default is 2, and deeper data becomes text such as `System.Collections.Hashtable` | `ps.json.depth` | [ConvertTo-Json](https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/convertto-json) |
+
+## Tasks that need no new guideline
+
+| Task of the reference files | Reason |
+|---|---|
+| Find files, and repeat a step for many files | `bash.loop.file-list` and `zsh.glob.no-match` cover it |
+| Handle errors | The status and error rules in part 1 cover it |
+| Run checks, run a longer program | About commands, which are out of scope |
+| JSON and temporary folders in xonsh | xonsh uses the Python modules `json` and `tempfile` |
+| Change text, and download, in PowerShell | I found no silent failure in 7.7 for text. For a download, `$ErrorActionPreference = 'Stop'` in `ps.variable.undefined` stops the script. The download was not tested |
 
 The tests and the smells that were left out are in `shell-guidance-recommendations.md`.

@@ -1,6 +1,6 @@
 # Shell smells in script files: which guidance to build
 
-The user selected the guidance from this file. Nothing is built. The short list is in `shell-smell-inventory.md`.
+The user selected the guidance from this file. Nothing is built. The short list is in `shell-guideline-inventory.md`.
 
 - **Scope:** script files that an agent creates or changes. Not the commands that an agent runs in its shell tool.
 - **Selected: 24 rules.** 16 for Bash, sh, and PowerShell, and 8 for zsh, fish, and xonsh. **Left out: 10.**
@@ -98,16 +98,8 @@ The recommendation was not to build these now, because scripts in these shells a
 | `set -l` in a block in fish | Rare |
 | `${"B"}` with a list in xonsh | Rare |
 
-## Reference files (item 6)
-
-**Recommendation: two files, `shell-bash.md` and `shell-powershell.md`.** Do not build files for zsh, fish, and xonsh now, for the reason above.
-
-Each file has one short example for each type of work in a script: start of a script (first line, `set` options, header comment), find files, repeat a step for many files, change text, use JSON, handle errors, download a file, use a temporary folder and remove it at the end. "Run checks" and "run a longer program" are left out, because they are about commands. A test must run each example.
-
-This changes the main plan, which has one file for each shell.
-
 ## Decided by the user
 
 - Build all 24 rules: the 16 for Bash, sh, and PowerShell, and the 8 for zsh, fish, and xonsh.
-- Build two reference files, for Bash and PowerShell.
+- No reference files. Their tasks become single guidelines, in part 2 of `shell-guideline-inventory.md`.
 - No linter for the shell rules, and no Opengrep in this work.

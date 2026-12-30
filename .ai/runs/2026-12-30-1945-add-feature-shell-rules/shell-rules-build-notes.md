@@ -1,8 +1,8 @@
-# Build notes for the shell rules and the reference files
+# Build notes for the shell guidelines
 
 This file is for the agent that builds items 5 and 6. Nothing is built. The facts are from the branch `claude/guard-guidance` at `7e0cde5c`, and from tests on 2026-12-30. **[T]** = tested here.
 
-The 24 rules are in `shell-smell-inventory.md`. Their sources are in `shell-guidance-recommendations.md`.
+The 32 guidelines are in `shell-guideline-inventory.md`. Their sources are in `shell-guidance-recommendations.md`.
 
 ## Decisions of the user
 
@@ -10,7 +10,8 @@ The 24 rules are in `shell-smell-inventory.md`. Their sources are in `shell-guid
 - They are guidance. Nothing blocks.
 - No linter: "I think what we can do is just detect the file names. And or the file types that are being worked on, and then issue guidance like we're doing for the rest of them."
 - The 16 rules for Bash, sh, and PowerShell, two reference files, and no Opengrep: "That is fine. With no open grep."
-- Later, also the 8 rules for zsh, fish, and xonsh: "okay. Let's support those." The user did not ask for reference files for these shells.
+- Later, also the 8 rules for zsh, fish, and xonsh: "okay. Let's support those."
+- **No reference files:** "the reference files themselves need to be broken into individual guidelines. [...] the guidelines are what are given on certain file types". So item 6 is now part 2 of the inventory, with 8 guidelines. **The user did not examine that part yet.**
 
 **Dropped with Opengrep:** its checks for the other languages (item 5a), the check at session start, and its official skill (item 8). The research on Opengrep and the other linters is in the commits `8da946a3` and `7a1ca299` of this branch.
 
@@ -31,7 +32,7 @@ The extension comes first. Thus a `.sh` file with `#!/bin/sh` or `#!/usr/bin/env
 
 | File | Change |
 |---|---|
-| `skills/principle-code-quality/guidelines/` | 24 new rules, in the form that orchestrator A defines. Leave `detectors:` empty. The rule for all shells has the languages `bash, powershell, zsh, fish, xonsh`. Its example is for Bash, so check that the text is clear for the others |
+| `skills/principle-code-quality/guidelines/` | 32 new rules, in the form that orchestrator A defines. Leave `detectors:` empty. `shell.error.hidden` has the languages `bash, powershell, zsh, fish, xonsh`. Its example is for Bash, so check that the text is clear for the others. Part 2 of the inventory names the languages of each guideline |
 | `hooks/code-quality/languages.json` | `shell` becomes `bash`. Move `.zsh` and `.zsh-theme` to `zsh`. Add `fish` (`.fish`) and `xonsh` (`.xsh`). No rule uses `shell` now |
 | `hooks/code-quality/rule-files.mjs` | `SHEBANG_LANGUAGES` has only `python` and `node`. Add `sh`, `bash`, and `dash` as `bash`, `pwsh` as `powershell`, and `zsh`, `fish`, and `xonsh` as their own |
 | `hooks/tests/` | A test that a file of each shell, and a file with only a `#!` line get their rules one time |
@@ -50,16 +51,14 @@ No new hook, no runner, and no change to the wiring of the harnesses.
 - One message has a limit of 9,000 characters. A rule that does not fit comes with the next read or edit of that language.
 - Hook tests before the work: 178 pass, 0 fail.
 
-## Item 6: reference files
+## Tests of the examples
 
-- Place: `skills/principle-code-quality/references/`. The rule text gives the full path, so that the agent can read the file in each harness.
-- The recommendation is two files, Bash and PowerShell, with only the work that occurs in a script. See the other file.
 - **Shells for the tests [T]**, all outside the repository: `MISE_DATA_DIR=<temporary folder> mise install powershell conda:zsh conda:fish`, and `uv pip install --target <temporary folder> xonsh`. PowerShell needed `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`.
 - Mark the examples for Bash 3.2 and PowerShell 5.1 as "not tested". They cannot run here.
 
 ## Do not build
 
-- Reference files for zsh, fish, and xonsh.
+- Reference files.
 - A linter, a custom check, or Opengrep.
 - Guidance or a block for commands in the shell tool.
 - Changes to the guard.
