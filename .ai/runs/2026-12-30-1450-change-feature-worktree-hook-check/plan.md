@@ -16,7 +16,7 @@
 | C | Shell research | Research for 5 and 6: which shell smells need guidance, with recommendations. It builds nothing | Stage 1 | Nothing |
 | D | Guard | 2. Guidance files for the guard | Stage 2 | A: the method |
 | E | Log | 4. One log for tool calls and guidance | Stage 2 | A: the field for the guidance IDs. B: the agent role, and the same hook files |
-| F | Code quality | Builds 5. Shell rules. 6. Guidelines for script tasks | Stage 2 | C: the final selection of the user. A: merged, because A changes `rule-files.mjs`, `runners.mjs`, and `edit-code-quality.mjs` |
+| F | Code quality | Builds 5. Shell guidelines | Stage 2 | C: the user accepts the short list. A: merged, because A changes `rule-files.mjs`, `runners.mjs`, and `edit-code-quality.mjs` |
 | | Main orchestrator | Live test of all items, then the README | Stage 3 | All |
 
 The diagram is in `work-order.png`.
@@ -125,25 +125,19 @@ Done when: after a test with one main agent and one subagent, the log shows the 
 
 Not used: the log of ECC itself (`session-activity-tracker.js`). It has 787 lines, runs Git, saves parts of the tool output, and writes for Claude Code only. It has no agent ID and no guidance.
 
-## 5. Shell rules
+## 5. Shell guidelines
 
-- 24 rules, selected by the user: 9 for Bash and sh, 6 for PowerShell, 8 for zsh, fish, and xonsh, and 1 for all shells. The text is in part 1 of `shell-guideline-inventory.md` on the branch `claude/guard-guidance-shells`.
+- The only specification is `shell-guidelines-short.md` in `.ai/runs/2026-12-30-1945-add-feature-shell-rules/` on the branch `claude/guard-guidance-shells`. All other shell files there are background. The user has not accepted the short list yet.
+- Bash and sh 18, zsh 14, PowerShell 16, fish 11, and xonsh 8. Each has one or two sentences, the same size as the present files. Each shell has its own.
+- Simple text guidance about style and basic security. It guarantees nothing. No lint, no reference file, and no Opengrep.
 - Only script files that an agent creates or changes. Not the commands that an agent runs in its shell tool.
-- **Newer decision:** each shell gets its own guidelines with examples that work: Bash with sh, zsh, PowerShell, fish, and xonsh. No guideline is shared. No existing rule file changes. Do not use the present inventory: C writes it again.
-- The text is clear and direct. The hook can use the block command to send guidance, but it is not a gate.
-- They are a part of code quality. The present hook finds the shell from the file name, the file type, or the first line, and gives the rules one time.
-- Guidance only. No block, no linter, and no Opengrep.
+- The present code-quality hook finds the shell from the file name, the file type, or the first line, and gives the guidelines one time. No existing rule file changes.
 
-Done when: an agent that creates a script in one of these shells gets the rules for that shell one time.
+Done when: an agent that creates a script in one of these shells gets the guidelines for that shell one time.
 
-## 6. Guidelines for script tasks
+## 6. Removed: guidelines for script tasks
 
-- No reference files. Each task becomes its own guideline, and the hook gives it by file type, the same as the rules in item 5.
-- 8 guidelines, accepted by the user. The user also accepted the 43 candidates with their corrections, and wants a dry run in scripts and guidelines for style. C makes the final inventory.
-- A script can delete its own temporary folder, but C tests this first. `set -e` is not required.
-- The 8 guidelines are in part 2 of `shell-guideline-inventory.md` on the branch `claude/guard-guidance-shells`.
-
-Done when: an agent that creates a script gets these guidelines one time, and each example that can run here is tested.
+They are a part of the short list in item 5.
 
 ## 7. Code changes occur in a worktree
 
