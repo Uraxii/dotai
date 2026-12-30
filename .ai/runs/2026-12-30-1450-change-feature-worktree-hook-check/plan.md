@@ -16,7 +16,7 @@
 | C | Shell research | Research for 5 and 6: which shell smells need guidance, with recommendations. It builds nothing | Stage 1 | Nothing |
 | D | Guard | 2. Guidance files for the guard | Stage 2 | A: the method |
 | E | Log | 4. One log for tool calls and guidance | Stage 2 | A: the field for the guidance IDs. B: the agent role, and the same hook files |
-| F | Code quality | Builds 5. Shell guidelines | Stage 2 | C: the user accepts the short list. A: merged, because A changes `rule-files.mjs`, `runners.mjs`, and `edit-code-quality.mjs` |
+| F | Code quality | Builds 5. Shell guidelines | Stage 2 | C: the user accepts `shell-standards.md`. A: merged, because A changes `rule-files.mjs`, `runners.mjs`, and `edit-code-quality.mjs` |
 | | Main orchestrator | Live test of all items, then the README | Stage 3 | All |
 
 The diagram is in `work-order.png`.
@@ -127,9 +127,9 @@ Not used: the log of ECC itself (`session-activity-tracker.js`). It has 787 line
 
 ## 5. Shell guidelines
 
-- The only specification is `shell-guidelines-short.md` in `.ai/runs/2026-12-30-1945-add-feature-shell-rules/` on the branch `claude/guard-guidance-shells`. All other shell files there are background. The user has not accepted the short list yet.
-- Bash and sh 18, zsh 14, PowerShell 16, fish 11, and xonsh 8. Each has one or two sentences, the same size as the present files. Each shell has its own.
-- Simple text guidance about style and basic security. It guarantees nothing. No lint, no reference file, and no Opengrep.
+- The only specification is `shell-standards.md` in `.ai/runs/2026-12-30-1945-add-feature-shell-rules/` on the branch `claude/guard-guidance-shells`. All other shell files there are background. The user has not accepted it yet.
+- Bash and sh 43, zsh 43, PowerShell 44, fish 27, and xonsh 20. Each has one or two sentences, the same size as the present files. Each shell has its own.
+- A standard for how to write each shell, in simple text, with style and basic security. It guarantees nothing. No lint, no reference file, and no Opengrep.
 - Only script files that an agent creates or changes. Not the commands that an agent runs in its shell tool.
 - The present code-quality hook finds the shell from the file name, the file type, or the first line, and gives the guidelines one time. No existing rule file changes.
 
@@ -137,7 +137,7 @@ Done when: an agent that creates a script in one of these shells gets the guidel
 
 ## 6. Removed: guidelines for script tasks
 
-They are a part of the short list in item 5.
+They are a part of the standards in item 5.
 
 ## 7. Code changes occur in a worktree
 
