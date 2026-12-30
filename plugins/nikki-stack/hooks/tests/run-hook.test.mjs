@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { claudeConfirm, claudeDeny, outcome, PASS, PLUGIN_ROOT, runHook, runLogic, startLogic } from './hook-process.mjs';
+import { claudeConfirm, claudeDeny, outcome, PASS, PLUGIN_ROOT, runHook, runLogic, startLogic, temporaryDirectory } from './hook-process.mjs';
 
 const shellCallInputs = {
   claude: (command) => ({
@@ -101,10 +101,12 @@ for (const harness of ['claude', 'codex', 'copilot', 'devin']) {
     }
   });
 
-  test(`${harness}: the wired command of bash:destructive-command asks the user, or denies where a hook cannot ask`, { skip: process.platform === 'win32' && 'needs a POSIX shell' }, () => {
+  test(`${harness}: the wired command of bash:destructive-command asks the user, or denies where a hook cannot ask`, { skip: process.platform === 'win32' && 'needs a POSIX shell' }, (t) => {
     const rootVariable = harness === 'claude' ? 'CLAUDE_PLUGIN_ROOT' : 'PLUGIN_ROOT';
     const outcomes = wiredCommands(harness, 'bash:destructive-command').map((command) => outcome(spawnSync('sh', ['-c', command], {
       input: JSON.stringify(shellCallInputs[harness]('git reset --hard')),
+      // Some harness inputs name no directory, and in a linked worktree the command passes.
+      cwd: temporaryDirectory(t),
       encoding: 'utf8',
       env: { PATH: process.env.PATH, [rootVariable]: PLUGIN_ROOT },
     })));

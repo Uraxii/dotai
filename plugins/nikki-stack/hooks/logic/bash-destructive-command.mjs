@@ -1,6 +1,6 @@
 import fs, { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { gitCall, shellCommands } from '../shell-commands.mjs';
+import { gitCall, shellCommands, simpleCommand } from '../shell-commands.mjs';
 import { resolvedCommands } from '../shell-variables.mjs';
 
 export const profiles = ['minimal', 'standard', 'strict'];
@@ -14,6 +14,12 @@ const HIDDEN_TARGETS = /\bxargs\b|\bGIT_(DIR|WORK_TREE)=/;
 const QUIET_REDIRECT = /(?<=\s)(\d|&)?>{1,2}\s*(&\d|\/dev\/null)/g;
 // A pattern such as `.*` can match `.git` or `..`.
 const HIDDEN_PATTERN = /(^|\/)\.[^/]*[*?[]/;
+// `find`: the options before its start paths, and the start of its expression.
+const FIND_GLOBAL_OPTION = /^-([HLP]|O\d*|D|-)$/;
+const FIND_EXPRESSION = /^-|^[()!,]$/;
+// Tests that limit what `find` deletes, and other words that have a value.
+const FIND_LIMIT = /^-(i?(name|path|wholename|lname|regex)|newer\w*|[acm](time|min)|size|empty|user|group|uid|gid|perm|samefile|used|inum|links)$/;
+const FIND_OTHER_WITH_VALUE = /^-(x?type|(max|min)depth|fstype|printf|regextype)$/;
 const MAX_DIRECTORY_CHANGES = 8;
 // Bounds on the work for one command line. Above them the user is asked.
 const MAX_COMMAND_LENGTH = 50_000;
@@ -78,11 +84,43 @@ function isRecursiveForceDelete([name, ...args]) {
   return /^(remove-item|rm|ri|rd|rmdir|del)$/i.test(name) && /-recurse\b/i.test(args) && /-force\b/i.test(args);
 }
 
+/** How a `find` deletes, with the indexes of its start paths. Null for all other commands. */
+function findDelete(words) {
+  if (words[0] !== 'find') return null;
+  let at = 1;
+  while (FIND_GLOBAL_OPTION.test(words[at])) at += words[at] === '-D' ? 2 : 1;
+  const options = words.slice(1, at);
+  const starts = [];
+  for (; at < words.length && !FIND_EXPRESSION.test(words[at]); at += 1) starts.push(at);
+  const found = { starts, followsAll: options.includes('-L'), followsStarts: options.includes('-H') };
+  let deletes = false;
+  for (; at < words.length; at += 1) {
+    const word = words[at];
+    if (word === '-exec' || word === '-execdir') {
+      const end = words.findIndex((next, index) => index > at
+        && (next === ';' || (next === '+' && words[index - 1] === '{}')));
+      const last = end === -1 ? words.length : end;
+      deletes ||= simpleCommand(words.slice(at + 1, last))?.command[0] === 'rm';
+      at = last;
+      continue;
+    }
+    deletes ||= word === '-delete';
+    found.followsAll ||= word === '-follow';
+    // A test after the delete, a negated one, or one that only prunes does not limit the delete.
+    found.limited ||= FIND_LIMIT.test(word) && !deletes
+      && !['!', '-not'].includes(words[at - 1]) && words[at + 2] !== '-prune';
+    if (word !== '-empty' && (FIND_LIMIT.test(word) || FIND_OTHER_WITH_VALUE.test(word))) at += 1;
+  }
+  return deletes ? found : null;
+}
+
 const ruleOf = ({ subcommand }) => (Object.hasOwn(destructiveGit, subcommand) ? destructiveGit[subcommand] : null);
 
 function destructiveEffect(words) {
   const git = gitCall(words);
-  if (!git) return isRecursiveForceDelete(words) ? 'permanently delete files and directories' : null;
+  if (!git) {
+    return isRecursiveForceDelete(words) || findDelete(words) ? 'permanently delete files and directories' : null;
+  }
   const rule = ruleOf(git);
   return rule?.matches(git.args) ? rule.effect : null;
 }
@@ -126,11 +164,12 @@ function possibleDirectories(cwd, commands) {
   return directories;
 }
 
-function isStrictlyInside(root, path) {
+function isStrictlyInside(root, path, orRoot = false) {
   // `rm` removes a symlink, not its target, unless the path ends in `/`, `.` or `..`.
   const followsLink = /\/\.{0,2}$/.test(path);
   const real = followsLink ? realPath(path) : join(realPath(dirname(path)), basename(path));
   const fromRoot = relative(root, real);
+  if (orRoot && fromRoot === '') return true;
   // Some file systems ignore case, so `.GIT` can be `.git`.
   return !isAbsolute(fromRoot) && !['', '..', '.git'].includes(fromRoot.split(sep)[0].toLowerCase());
 }
@@ -162,16 +201,27 @@ function globbedPrefixes(directory, target, budget) {
   });
 }
 
-/** Where an `rm` of a linked worktree deletes: `inside`, `outside`, or `unclear`. */
-function placeOfDelete({ words, values }, { root, directories, changesDirectory, budget }) {
+/** The texts that each path of an `rm` or a deleting `find` can be, with null for one that is not known. */
+function deleteTargets({ words, values }, find) {
+  if (!find) return values.flatMap((found, index) => (index && !words[index].startsWith('-') ? found ?? [null] : []));
+  const starts = find.starts.length ? find.starts.flatMap((index) => values[index] ?? [null]) : ['.'];
+  // With `-H`, `find` follows a start path that is a link, as a `/` at its end does.
+  return find.followsStarts ? starts.map((start) => start && `${start}/`) : starts;
+}
+
+/** Where an `rm` or a deleting `find` of a linked worktree deletes: `inside`, `outside`, or `unclear`. */
+function placeOfDelete(command, { root, directories, changesDirectory, budget }) {
+  const find = findDelete(command.words);
+  // Links can lead anywhere, so the user decides.
+  if (find?.followsAll) return 'outside';
   const reachesOut = (target, directory) => {
     spend(budget, 'paths');
     const path = pathFrom(directory, target);
-    return PROCESS_PATH.test(path) || !isStrictlyInside(root, path)
+    // The worktree itself as a start path is common work, when a test limits the delete.
+    return PROCESS_PATH.test(path) || !isStrictlyInside(root, path, find?.limited)
       || globbedPrefixes(directory, target, budget).some((match) => !isStrictlyInside(root, `${match}/`));
   };
-  const targets = values.flatMap((found, index) => (index && !words[index].startsWith('-') ? found ?? [null] : []));
-  const places = targets.map((target) => {
+  const places = deleteTargets(command, find).map((target) => {
     if (target === null || HIDDEN_PATTERN.test(target)) return 'unclear';
     if (!target) return 'outside';
     if (isAbsolute(target)) return reachesOut(target, root) ? 'outside' : 'inside';
@@ -198,7 +248,7 @@ function placeOf(command, line) {
   const [name, ...args] = command.words;
   const local = git
     ? ruleOf(git).local
-    : name === 'rm' && !args.some((arg) => /^-recurse\b/i.test(arg));
+    : (name === 'rm' || name === 'find') && !args.some((arg) => /^-recurse\b/i.test(arg));
   if (!local) return { place: 'outside' };
   // A Git command with no `-C` and no `cd` acts on this worktree.
   const usesPath = !git || git.globalOptions.length > 0 || line.changesDirectory;
@@ -269,6 +319,19 @@ function listed(commands, textOf) {
   return more > 0 ? [...texts, `The line has ${more} more destructive commands.`] : texts;
 }
 
+/** How to write the path of an unclear `rm` or `find`. */
+function pathAdvice(root, name) {
+  const [call, avoid] = name === 'rm'
+    ? [(path) => `rm -rf ${path}`,
+      'a relative path after "cd", braces, or a pattern that starts with "."; name each file']
+    : [(path) => `find ${path} -name "*.log" -delete`,
+      'a relative start path after "cd", or a start path with braces or a pattern that starts with "."'];
+  return `Write the full path, for example: ${call(`"${root}/dist"`)}. `
+    + 'A variable also works in a line of simple commands joined with ";", "&&", or a new line, '
+    + 'when the line uses its name only to set and to read it, '
+    + `for example: D="${root}/dist" && ${call('"$D"')}. Do not use ${avoid}.`;
+}
+
 /** Tells the agent how to write the path, so that the check can read it. */
 function guidance({ root, blocked, line }) {
   const quoted = listed(blocked.map(({ words }) => words), (text) => `"${text}"`).join(' and ');
@@ -278,11 +341,8 @@ function guidance({ root, blocked, line }) {
   return [
     `Blocked: the hook cannot tell which files ${quoted} deletes, and no part of the command line ran.`,
     `Your worktree is ${root}.`,
-    unclear.some(([name]) => name === 'rm') && `Write the full path, for example: rm -rf "${root}/dist". `
-      + 'A variable also works in a line of simple commands joined with ";", "&&", or a new line, '
-      + 'when the line uses its name only to set and to read it, '
-      + `for example: D="${root}/dist" && rm -rf "$D". `
-      + 'Do not use a relative path after "cd", braces, or a pattern that starts with "."; name each file.',
+    ...['rm', 'find'].filter((call) => unclear.some(([name]) => name === call))
+      .map((call) => pathAdvice(root, call)),
     git && `Name the directory that you mean, for example: git -C "${root}" ${shown([git.subcommand, ...git.args].join(' '))}`,
     line.hidesTargets && 'Name each target directly, with no "xargs", "GIT_DIR=", or "GIT_WORK_TREE=" in the line.',
     blocked.some(({ moved }) => moved) && 'Run the delete and "ln" or "mv" in separate command lines, and keep their order.',

@@ -373,3 +373,90 @@ for (const [place, directory] of [['the main checkout', main], ['a submodule', s
 test('reads glob characters in the working directory as plain text', () => {
   assertAsks(runIn(join(worktree, 'app/[id]'), 'rm -rf */dist'));
 });
+
+const findPasses = [
+  "find dist -name '*.map' -delete",
+  'find dist -delete',
+  'find -H dist -delete',
+  'find -O3 -D exec dist app -delete',
+  "find . -name '*.pyc' -delete",
+  "find -name '*.pyc' -delete",
+  'find . -type d -name __pycache__ -exec rm -rf {} +',
+  `find ${worktree} -type d -empty -delete`,
+  "find . -name '*.orig' -exec /bin/rm {} \\;",
+  'D=dist; find "$D" -delete',
+  'for d in dist app; do find "$d" -delete; done',
+  'find outside -delete',
+  'find dist -exec rm -f {} \';\'',
+  `find ${main} -name x`,
+  `find ${main} -exec grep -l foo {} \\;`,
+  `find ${main} -name '-delete'`,
+  `find -L ${main} -exec grep -l rm {} +`,
+];
+for (const command of findPasses) {
+  test(`passes a find in a linked worktree: ${command}`, () => assert.deepEqual(runIn(worktree, command), PASS));
+}
+
+const findAsked = [
+  `find ${main} -name x -delete`,
+  `find dist ${main} -delete`,
+  `find ${main} -exec rm {} \\;`,
+  `find ${main} -execdir rm -f {} ';'`,
+  `find ${main} -exec sudo /bin/rm {} +`,
+  `find -P -O3 -D exec ${main} -delete`,
+  'find .. -name x -delete',
+  'find outside/ -name x -delete',
+  'find -H outside -name x -delete',
+  'find -L . -name x -delete',
+  'find dist -follow -delete',
+  'find . -delete',
+  'find -delete',
+  'find . -type f -delete',
+  'find . -mindepth 1 -delete',
+  "find . ! -name '.git' -delete",
+  "find . -not -path './.git/*' -delete",
+  'find . -delete -name x',
+  'find . -name .git -prune -o -exec rm -rf {} +',
+  'find .git -name x -delete',
+  `find dist -exec rm {} \\; ; rm -rf ${main}/x`,
+  `find dist -exec rm {} ';' ; rm -rf ${main}/x`,
+];
+for (const command of findAsked) {
+  test(`asks for a find in a linked worktree: ${command}`, () => assertAsks(runIn(worktree, command)));
+}
+
+const findDenied = [
+  'find $UNKNOWN -delete',
+  'find "$UNKNOWN" -exec rm -rf {} +',
+  `cd ${main} && find . -name x -exec rm -rf {} +`,
+  'mv build fresh && find fresh -delete',
+];
+for (const command of findDenied) {
+  test(`denies a find in a linked worktree: ${command}`, () => assertDenies(runIn(worktree, command)));
+}
+
+for (const [place, directory] of [['the main checkout', main], ['no repository', sandbox]]) {
+  test(`asks for a find that deletes in ${place}`, () => {
+    assert.deepEqual(runIn(directory, 'find dist -name x -delete'),
+      { ...PASS, stdout: claudeConfirm(`"find dist -name x -delete" can ${FILES}.`) });
+  });
+}
+
+const findAdvice = `Write the full path, for example: find "${root}/dist" -name "*.log" -delete. A variable also works `
+  + 'in a line of simple commands joined with ";", "&&", or a new line, when the line uses its name only to set and '
+  + `to read it, for example: D="${root}/dist" && find "$D" -name "*.log" -delete. Do not use a relative start path `
+  + 'after "cd", or a start path with braces or a pattern that starts with ".".';
+
+test('gives find guidance with examples that pass', () => {
+  const result = runIn(worktree, 'find $DIR -delete');
+  assert.deepEqual(result, { ...PASS, stdout: claudeDeny(blocked('find $DIR -delete', findAdvice)) });
+  assert.deepEqual(runIn(worktree, `find "${root}/dist" -name "*.log" -delete`), PASS);
+  assert.deepEqual(runIn(worktree, `D="${root}/dist" && find "$D" -name "*.log" -delete`), PASS);
+});
+
+test('gives both path advices for an unclear rm and find', () => {
+  assert.deepEqual(runIn(worktree, 'rm -rf $A; find $B -delete'), {
+    ...PASS,
+    stdout: claudeDeny(blocked('rm -rf $A" and "find $B -delete', `${rmAdvice} ${findAdvice}`)),
+  });
+});
