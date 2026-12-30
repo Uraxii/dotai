@@ -1,6 +1,6 @@
 # Shell smells in script files: which guidance to build
 
-The user selects the guidance from this file. Nothing is built.
+The user selected the guidance from this file. Nothing is built. The short list is in `shell-smell-inventory.md`.
 
 - **Scope:** script files that an agent creates or changes. Not the commands that an agent runs in its shell tool.
 - **Recommended: 16 rules**, for Bash and sh, and for PowerShell. **Only if you use the shell: 8 rules**, for zsh, fish, and xonsh. **Leave out: 10.**
@@ -106,8 +106,8 @@ Each file has one short example for each type of work in a script: start of a sc
 
 This changes the main plan, which has one file for each shell.
 
-## Decisions for the user
+## Decided by the user
 
-1. Build the 16 recommended rules? Remove or add some?
-2. Build the 8 rules for zsh, fish, and xonsh too? Recommended: not now.
-3. Reference files: Bash and PowerShell only (recommended), or all five?
+- Build the 16 recommended rules for Bash, sh, and PowerShell. Not the 8 rules for zsh, fish, and xonsh.
+- Build two reference files, for Bash and PowerShell.
+- No linter for the shell rules, and no Opengrep in this work.
