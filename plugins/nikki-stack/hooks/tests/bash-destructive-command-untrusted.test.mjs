@@ -7,7 +7,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, test } from 'node:test';
-import { run } from '../logic/bash-destructive-command.mjs';
+import { run } from '../guard/bash-destructive-command.mjs';
 import { claudeCall, PASS, runHook } from './hook-process.mjs';
 
 const sandbox = mkdtempSync(join(tmpdir(), 'nikki-stack-untrusted-'));

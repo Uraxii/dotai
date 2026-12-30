@@ -25,7 +25,7 @@ export function runHook(harness, input, { env, event = 'pre-tool', hookId = 'bas
 function copyWithLogic(runFunction, profiles = ['standard']) {
   const root = mkdtempSync(join(tmpdir(), 'nikki-stack-'));
   cpSync(`${PLUGIN_ROOT}/hooks`, `${root}/hooks`, { recursive: true });
-  writeFileSync(`${root}/hooks/logic/test-logic.mjs`, `export const profiles = ${JSON.stringify(profiles)};\nexport const run = ${runFunction};\n`);
+  writeFileSync(`${root}/hooks/general/test-logic.mjs`, `export const profiles = ${JSON.stringify(profiles)};\nexport const run = ${runFunction};\n`);
   return root;
 }
 

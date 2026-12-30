@@ -1,8 +1,8 @@
 // Gives the guidelines of a language with its first file, and blocks on each `block` rule that a written file breaks.
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
-import { appliesToPath, languageOf, loadRules } from '../code-quality/rule-files.mjs';
-import { findBrokenRules } from '../code-quality/runners.mjs';
+import { appliesToPath, languageOf, loadRules } from './rule-files.mjs';
+import { findBrokenRules } from './runners.mjs';
 import { readState, writeState } from '../session-state.mjs';
 
 export const profiles = ['standard', 'strict'];

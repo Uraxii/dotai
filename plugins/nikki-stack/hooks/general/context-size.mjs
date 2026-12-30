@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { readState, writeState } from './session-state.mjs';
+import { readState, writeState } from '../session-state.mjs';
 
 const STANDARD_WINDOW_TOKENS = 200_000;
 const LARGE_WINDOW_MODEL = /\[1m\]|^claude-(opus|fable|mythos)-5/;

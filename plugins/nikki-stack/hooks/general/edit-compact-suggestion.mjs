@@ -1,4 +1,4 @@
-import { countReaching, entersTokenBand, readContextUsage } from '../context-size.mjs';
+import { countReaching, entersTokenBand, readContextUsage } from './context-size.mjs';
 
 export const profiles = ['standard', 'strict'];
 

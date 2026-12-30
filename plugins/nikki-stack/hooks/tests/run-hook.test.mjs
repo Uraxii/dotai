@@ -338,3 +338,12 @@ test('gives the result of a check that works, when the logic file declares a fai
   const result = runLogic(guarded(`() => ({ deny: 'No.' })`), 'claude', shellCallInputs.claude('delete x'));
   assert.equal(result.stdout, claudeDeny('No.'));
 });
+
+test('each wired hook ID has a logic file', () => {
+  const wiring = ['claude', 'codex', 'copilot', 'devin'].map((harness) => readFileSync(`${PLUGIN_ROOT}/hooks/${harness}-hooks.json`, 'utf8')).join('');
+  const hookIds = new Set(wiring.match(/(?<= (?:pre-tool|post-tool|prompt|session-start) )[a-z]+:[a-z-]+/g));
+  assert.equal(hookIds.size, 8);
+  for (const hookId of hookIds) {
+    assert.doesNotMatch(runHook('claude', '{}', { hookId }).stderr, /Cannot find module/, hookId);
+  }
+});

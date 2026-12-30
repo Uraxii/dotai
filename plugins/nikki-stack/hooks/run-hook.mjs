@@ -1,4 +1,5 @@
 // Usage: node run-hook.mjs HARNESS EVENT HOOK_ID, with the hook input of the harness on stdin.
+import { existsSync, readdirSync } from 'node:fs';
 import { text } from 'node:stream/consumers';
 import { format } from 'node:util';
 import { Worker } from 'node:worker_threads';
@@ -70,9 +71,17 @@ async function resultOf(hook, url, event) {
   }
 }
 
+/** The logic file of a hook is in the folder of its group. */
+function logicUrl() {
+  const file = `${hookId.replace(':', '-')}.mjs`;
+  const hooksUrl = new URL('./', import.meta.url);
+  const group = readdirSync(hooksUrl).find((name) => existsSync(new URL(`${name}/${file}`, hooksUrl)));
+  return new URL(`${group ?? '.'}/${file}`, hooksUrl);
+}
+
 async function runHook() {
   const input = await text(process.stdin);
-  const url = new URL(`./logic/${hookId.replace(':', '-')}.mjs`, import.meta.url);
+  const url = logicUrl();
   const hook = await import(url);
   if (!isHookOn(hookId, hook.profiles, process.env)) return null;
 

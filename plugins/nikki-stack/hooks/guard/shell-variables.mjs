@@ -1,5 +1,5 @@
 // The values that each word of a command line can have. Only a simple line can set a variable.
-import { shellSegments, simpleCommand, unquote } from './shell-commands.mjs';
+import { shellSegments, simpleCommand, unquote } from '../shell-commands.mjs';
 
 const MAX_VALUES = 16;
 const MAX_VALUE_LENGTH = 4096;

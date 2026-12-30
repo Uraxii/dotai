@@ -1,7 +1,7 @@
 import fs, { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { gitCall, shellCommands, simpleCommand } from '../shell-commands.mjs';
-import { resolvedCommands } from '../shell-variables.mjs';
+import { resolvedCommands } from './shell-variables.mjs';
 
 export const profiles = ['minimal', 'standard', 'strict'];
 
