@@ -22,10 +22,21 @@ The user: "we might need to update what files trigger the standard guidelines, u
 | `fish` | New: `.fish` | `fish` |
 | `xonsh` | New: `.xsh`, `.xonshrc` | `xonsh` |
 
-No present rule uses the language `shell`, so the rename changes nothing for others. The first line is read only if the name has no known extension.
+No present rule uses the language `shell`, so the rename changes nothing for others. The first line is read only if the name has no extension at all. A file such as `deploy.foo` gets no rules, also with a `#!` line.
+
+Keep `.tmux`: tmux plugins use it for Bash scripts. The usual configuration name, `.tmux.conf`, does not match.
+
+The user has not approved this list yet.
 
 **The skill,** so that Claude Code also loads the general rules for these files: `paths` in `skills/principle-code-quality/SKILL.md` has only `**/*.sh` and `**/*.ps1`. Add `**/*.bash`, `**/*.zsh`, `**/*.fish`, `**/*.xsh`, `**/*.psm1`, `**/*.psd1`. Change no other line there.
 
 ## 3. Test
 
 Add to the present hook tests: one file of each shell, and one file with only a `#!` line, get the rules of their shell one time. Run `node --test plugins/nikki-stack/hooks/tests/*.test.mjs`, then the generator.
+
+## 4. Open: two examples to correct
+
+`bash.script.own-folder` and `fish.script.own-folder` use `cd`. A test showed that a relative path from the user, such as `input.txt`, then fails. These replacements passed the same test in Bash and fish 4.10. The user must approve them before `shell-standards.md` changes:
+
+- Bash: `script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"`
+- fish: `set script_dir (path resolve (status dirname))`
