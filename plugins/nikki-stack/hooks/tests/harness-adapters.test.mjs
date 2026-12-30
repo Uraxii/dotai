@@ -102,7 +102,7 @@ for (const [harness, input, tool, stderr = ''] of toolCases) {
   const args = input.tool_input ?? input.toolArgs;
   test(`${harness}: ${name} (${args.command?.split('\n')[0] ?? Object.keys(args)}) becomes the normal event`, posixPaths, () => {
     assert.deepEqual(normalEventOf(harness, input), {
-      event: { type: 'pre-tool', sessionId: 's1', agentId: null, source: null, cwd: '/work', prompt: null, transcriptPath: null, tool: { ...tool, name }, toolInput: args },
+      event: { type: 'pre-tool', sessionId: 's1', agentId: null, agentRole: null, source: null, cwd: '/work', prompt: null, transcriptPath: null, tool: { ...tool, name }, toolInput: args },
       stderr,
       exitCode: 0,
     });
@@ -142,6 +142,7 @@ test('a prompt event has no tool', posixPaths, () => {
     type: 'prompt',
     sessionId: 's1',
     agentId: 'a1',
+    agentRole: null,
     source: null,
     cwd: '/work',
     prompt: 'hi',

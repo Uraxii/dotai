@@ -1,6 +1,8 @@
-import fs, { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import fs, { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { realPath } from '../real-path.mjs';
 import { gitCall, shellCommands, simpleCommand } from '../shell-commands.mjs';
+import { shown } from '../shown-text.mjs';
 import { resolvedCommands } from './shell-variables.mjs';
 
 export const profiles = ['minimal', 'standard', 'strict'];
@@ -126,10 +128,6 @@ function destructiveEffect(words) {
   return rule?.matches(git.args) ? rule.effect : null;
 }
 
-// realpath of the part that exists. `.native` applies `..` after a symlink, as the kernel does.
-const realPath = (path) => (
-  existsSync(path) ? realpathSync.native(path) : join(realPath(dirname(path)), basename(path))
-);
 // Not `resolve`, which removes `..` before the symlinks are known.
 const pathFrom = (directory, path) => (isAbsolute(path) ? path : `${directory}/${path}`);
 
@@ -302,15 +300,6 @@ function commandsToCheck(cwd, commandLine) {
   return { toConfirm: shellCommands(commandLine), blocked: [] };
 }
 
-/** Makes control and format characters visible, and removes the middle of a long text. */
-function shown(text, limit = SHOWN_CHARACTERS_PER_COMMAND.max) {
-  const safe = text.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu,
-    (char) => `<U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}>`);
-  if (safe.length <= limit) return safe;
-  const tail = Math.floor(limit / 4);
-  return `${safe.slice(0, limit - tail)} [... ${safe.length - limit} more characters] ${safe.slice(-tail)}`;
-}
-
 /** One text for each command, so that the start of each one stays visible. */
 function listed(commands, textOf) {
   const { min, max } = SHOWN_CHARACTERS_PER_COMMAND;
@@ -344,7 +333,7 @@ function guidance({ root, blocked, line }) {
     `Your worktree is ${root}.`,
     ...['rm', 'find'].filter((call) => unclear.some(([name]) => name === call))
       .map((call) => pathAdvice(root, call)),
-    git && `Name the directory that you mean, for example: git -C "${root}" ${shown([git.subcommand, ...git.args].join(' '))}`,
+    git && `Name the directory that you mean, for example: git -C "${root}" ${shown([git.subcommand, ...git.args].join(' '), SHOWN_CHARACTERS_PER_COMMAND.max)}`,
     line.hidesTargets && 'Name each target directly, with no "xargs", "GIT_DIR=", or "GIT_WORK_TREE=" in the line.',
     blocked.some(({ moved }) => moved) && 'Run the delete and "ln" or "mv" in separate command lines, and keep their order.',
   ].filter(Boolean).join(' ');
@@ -361,7 +350,7 @@ function canDestroy(commandLine) {
   return deletes || usesGit || /\b(drop|delete|truncate)\b/i.test(text);
 }
 
-const unchecked = (commandLine, why) => ({ confirm: `${why} Read it before you approve it: "${shown(commandLine)}"` });
+const unchecked = (commandLine, why) => ({ confirm: `${why} Read it before you approve it: "${shown(commandLine, SHOWN_CHARACTERS_PER_COMMAND.max)}"` });
 
 /** The result when the check fails or takes too long, so that the line does not pass. */
 export const onFailure = ({ tool }) => (canDestroy(tool.command)
@@ -378,6 +367,6 @@ export function run({ tool, cwd }) {
   const warnings = listed(destructive, (text, words) => warning(text, destructiveEffect(words)));
   const usesSqlClient = commands.flat().some((word) => SQL_CLIENTS.has(word));
   const sql = usesSqlClient && DESTRUCTIVE_SQL.exec(tool.command)?.[0];
-  if (sql) warnings.push(warning(shown(sql), 'permanently delete data from the database'));
+  if (sql) warnings.push(warning(shown(sql, SHOWN_CHARACTERS_PER_COMMAND.max), 'permanently delete data from the database'));
   return warnings.length ? { confirm: warnings.join(' ') } : null;
 }

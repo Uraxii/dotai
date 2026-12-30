@@ -1,6 +1,8 @@
 import { resolve } from 'node:path';
 import { fileChangesInPatch } from './patch-file-changes.mjs';
 
+const PLUGIN_PREFIX = 'nikki-stack:';
+
 const NATIVE_EVENT_NAMES = {
   'session-start': 'SessionStart',
   prompt: 'UserPromptSubmit',
@@ -84,7 +86,14 @@ function readTool(tools, name, args, cwd) {
   return { ...tool, name };
 }
 
-function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs }) {
+/** The role of a subagent of this plugin, or null. Codex and Copilot name the agent files with no plugin prefix. */
+function pluginRole(agentId, agentType, { bare = false, builtIns = [] } = {}) {
+  if (!agentId || typeof agentType !== 'string') return null;
+  if (agentType.startsWith(PLUGIN_PREFIX)) return agentType.slice(PLUGIN_PREFIX.length);
+  return bare && !agentType.includes(':') && !builtIns.includes(agentType) ? agentType : null;
+}
+
+function normalEvent({ type, sessionId, agentId, agentRole, source, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs }) {
   if (!Object.hasOwn(NATIVE_EVENT_NAMES, type)) throw new Error(`unknown event ${type}`);
   const cwd = resolve(inputCwd ?? '');
   const hasTool = type !== 'session-start' && type !== 'prompt';
@@ -92,6 +101,7 @@ function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, 
     type,
     sessionId: sessionId ?? null,
     agentId: agentId ?? null,
+    agentRole: agentRole ?? null,
     source: source ?? null,
     cwd,
     prompt: prompt ?? null,
@@ -101,10 +111,11 @@ function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, 
   };
 }
 
-const snakeCaseEventReader = (tools, cwdOf) => (type, input) => normalEvent({
+const snakeCaseEventReader = (tools, cwdOf, roleOf = () => null) => (type, input) => normalEvent({
   type,
   sessionId: input.session_id,
   agentId: input.agent_id,
+  agentRole: roleOf(input),
   source: input.source,
   cwd: cwdOf(input),
   prompt: input.prompt,
@@ -145,17 +156,20 @@ const confirmAsDeny = (result) => (result.confirm
 
 export const adapters = {
   claude: {
-    readEvent: snakeCaseEventReader(claudeTools, (input) => input.cwd),
+    readEvent: snakeCaseEventReader(claudeTools, (input) => input.cwd,
+      (input) => pluginRole(input.agent_id, input.agent_type)),
     formatResult: formatClaudeResult,
   },
   codex: {
-    readEvent: snakeCaseEventReader(codexTools, (input) => input.cwd),
+    readEvent: snakeCaseEventReader(codexTools, (input) => input.cwd,
+      (input) => pluginRole(input.agent_id, input.agent_type, { bare: true, builtIns: ['explorer'] })),
     formatResult: (type, result) => formatClaudeResult(type, confirmAsDeny(result)),
   },
   copilot: {
     readEvent: (type, input) => normalEvent({
       type,
       sessionId: input.sessionId,
+      agentRole: pluginRole(input.agentId, input.agentType, { bare: true }),
       source: input.source,
       cwd: input.cwd,
       prompt: input.prompt,

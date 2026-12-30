@@ -168,6 +168,8 @@ for (const [harness, [shellTools, editTools, otherEvents]] of Object.entries(wir
     }));
     assert.deepEqual(wired, [
       ...SHELL_HOOKS.map((hookId) => ['pre-tool', shellTools, hookId]),
+      // Devin gives no role, so the hook has no effect there.
+      ...(harness === 'devin' ? [] : [['pre-tool', editTools, 'pipeline:agent-folder']]),
       ...EDIT_HOOKS.map((hookId) => ['pre-tool', editTools, hookId]),
       ...otherEvents,
     ]);
@@ -342,7 +344,7 @@ test('gives the result of a check that works, when the logic file declares a fai
 test('each wired hook ID has a logic file', () => {
   const wiring = ['claude', 'codex', 'copilot', 'devin'].map((harness) => readFileSync(`${PLUGIN_ROOT}/hooks/${harness}-hooks.json`, 'utf8')).join('');
   const hookIds = new Set(wiring.match(/(?<= (?:pre-tool|post-tool|prompt|session-start) )[a-z]+:[a-z-]+/g));
-  assert.equal(hookIds.size, 8);
+  assert.equal(hookIds.size, 9);
   for (const hookId of hookIds) {
     assert.doesNotMatch(runHook('claude', '{}', { hookId }).stderr, /Cannot find module/, hookId);
   }

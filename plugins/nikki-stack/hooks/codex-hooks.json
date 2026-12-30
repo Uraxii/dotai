@@ -26,6 +26,11 @@
         "hooks": [
           {
             "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" codex pre-tool pipeline:agent-folder",
+            "timeout": 10
+          },
+          {
+            "type": "command",
             "command": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" codex pre-tool edit:config-protection",
             "timeout": 10
           },

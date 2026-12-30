@@ -26,6 +26,13 @@
       {
         "type": "command",
         "matcher": "create|edit|str_replace_editor|apply_patch",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool pipeline:agent-folder || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool pipeline:agent-folder; exit 0",
+        "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "matcher": "create|edit|str_replace_editor|apply_patch",
         "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool edit:config-protection || exit 0",
         "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool edit:config-protection; exit 0",
         "timeoutSec": 10
