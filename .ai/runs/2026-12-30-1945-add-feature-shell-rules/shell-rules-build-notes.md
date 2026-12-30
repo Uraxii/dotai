@@ -1,64 +1,31 @@
-# Build notes for the shell guidelines
+# Build notes for the shell standards
 
-This file is for the agent that builds items 5 and 6. Nothing is built. The facts are from the branch `claude/guard-guidance` at `7e0cde5c`, and from tests on 2026-12-30. **[T]** = tested here.
+The user accepted `shell-standards.md`. Build only from that file. All other shell files in this folder are background.
 
-The 32 guidelines are in `shell-guideline-inventory.md`. Their sources are in `shell-guidance-recommendations.md`.
+## 1. The rules
 
-## Decisions of the user
+One file for each rule in `skills/principle-code-quality/guidelines/`, in the form of the present files. The file name is the ID with `-`: `bash-script-order.md`. `severity: warn`, `enabled: true`, empty `detectors:`, and the languages `bash`, `zsh`, `powershell`, `fish`, or `xonsh`.
 
-- The rules are for script files that an agent creates or changes, not for commands in the shell tool.
-- They are guidance. Nothing blocks.
-- No linter: "I think what we can do is just detect the file names. And or the file types that are being worked on, and then issue guidance like we're doing for the rest of them."
-- The 16 rules for Bash, sh, and PowerShell, two reference files, and no Opengrep: "That is fine. With no open grep."
-- Later, also the 8 rules for zsh, fish, and xonsh: "okay. Let's support those."
-- **No reference files:** "the reference files themselves need to be broken into individual guidelines. [...] the guidelines are what are given on certain file types". So item 6 is now part 2 of the inventory, with 8 guidelines. The user accepted them. The user also thinks that there are too few guidelines, so more can come after the user selects references from `shell-references.md`.
+Do not change an existing rule file. No linter, no new hook.
 
-**Dropped with Opengrep:** its checks for the other languages (item 5a), the check at session start, and its official skill (item 8). The research on Opengrep and the other linters is in the commits `8da946a3` and `7a1ca299` of this branch.
+## 2. The files that trigger the rules
 
-## Item 5: the shell rules
+The user: "we might need to update what files trigger the standard guidelines, um, and like we might need to add uh, support for PowerShell, script, fish, conch files, and so on." ("conch" is xonsh.)
 
-**Trigger:** a read, a write, or an edit of a script file, the same as for the other languages. No shell tool call is a trigger. The hook, its wiring, and the one-time record do this now, so the shell rules need no new hook.
+**The hook,** for all harnesses:
 
-**How the hook finds the shell of a file:** `languageOf` in `rule-files.mjs` does this now.
+| Language | `hooks/code-quality/languages.json` | First line, in `SHEBANG_LANGUAGES` of `rule-files.mjs` |
+|---|---|---|
+| `bash` | Rename the present `shell` to `bash`. Remove `.zsh` and `.zsh-theme`. Add `.bashrc`, `.bash_profile`, `.bash_aliases`, `.profile` | `sh`, `bash`, `dash`, `ksh` |
+| `zsh` | New: `.zsh`, `.zsh-theme`, `.zshrc`, `.zshenv`, `.zprofile` | `zsh` |
+| `powershell` | Present now: `.ps1`, `.psd1`, `.psm1` | `pwsh`, `powershell` |
+| `fish` | New: `.fish` | `fish` |
+| `xonsh` | New: `.xsh`, `.xonshrc` | `xonsh` |
 
-1. The extension, from `languages.json`.
-2. If the name has no extension: the first line, such as `#!/usr/bin/env bash`. The hook reads the file for this.
+No present rule uses the language `shell`, so the rename changes nothing for others. The first line is read only if the name has no known extension.
 
-The extension comes first. Thus a `.sh` file with `#!/bin/sh` or `#!/usr/bin/env zsh` gets the Bash rules. For `sh`, the text of the rules gives the POSIX form.
+**The skill,** so that Claude Code also loads the general rules for these files: `paths` in `skills/principle-code-quality/SKILL.md` has only `**/*.sh` and `**/*.ps1`. Add `**/*.bash`, `**/*.zsh`, `**/*.fish`, `**/*.xsh`, `**/*.psm1`, `**/*.psd1`. Change no other line there.
 
-**Limit:** if the agent makes the script with a heredoc in a shell command, no file tool runs, so the hook sees nothing. The rules come at the next read or edit of a script. Build nothing for this.
+## 3. Test
 
-**Files that change**
-
-| File | Change |
-|---|---|
-| `skills/principle-code-quality/guidelines/` | 32 new rules, in the form that orchestrator A defines. Leave `detectors:` empty. `shell.error.hidden` has the languages `bash, powershell, zsh, fish, xonsh`. Its example is for Bash, so check that the text is clear for the others. Part 2 of the inventory names the languages of each guideline |
-| `hooks/code-quality/languages.json` | `shell` becomes `bash`. Move `.zsh` and `.zsh-theme` to `zsh`. Add `fish` (`.fish`) and `xonsh` (`.xsh`). No rule uses `shell` now |
-| `hooks/code-quality/rule-files.mjs` | `SHEBANG_LANGUAGES` has only `python` and `node`. Add `sh`, `bash`, and `dash` as `bash`, `pwsh` as `powershell`, and `zsh`, `fish`, and `xonsh` as their own |
-| `hooks/tests/` | A test that a file of each shell, and a file with only a `#!` line get their rules one time |
-
-No new hook, no runner, and no change to the wiring of the harnesses.
-
-**In each harness, from the adapters and the wiring**
-
-| | Claude Code | Codex | Copilot CLI | Devin |
-|---|---|---|---|---|
-| Guidance after a file | Read and edit | Edit only | Read and edit | Read and edit |
-| One time for each agent | Yes | Yes | One time for each session: the adapter does not read `agentId` | One time for each session: no agent ID is documented |
-
-**Traps**
-
-- One message has a limit of 9,000 characters. A rule that does not fit comes with the next read or edit of that language.
-- Hook tests before the work: 178 pass, 0 fail.
-
-## Tests of the examples
-
-- **Shells for the tests [T]**, all outside the repository: `MISE_DATA_DIR=<temporary folder> mise install powershell conda:zsh conda:fish`, and `uv pip install --target <temporary folder> xonsh`. PowerShell needed `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`.
-- Mark the examples for Bash 3.2 and PowerShell 5.1 as "not tested". They cannot run here.
-
-## Do not build
-
-- Reference files.
-- A linter, a custom check, or Opengrep.
-- Guidance or a block for commands in the shell tool.
-- Changes to the guard.
+Add to the present hook tests: one file of each shell, and one file with only a `#!` line, get the rules of their shell one time. Run `node --test plugins/nikki-stack/hooks/tests/*.test.mjs`, then the generator.
