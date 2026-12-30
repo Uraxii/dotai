@@ -5,8 +5,8 @@ export const profiles = ['standard', 'strict'];
 
 // Files that a workflow tells the agent to write.
 const EXCLUDED_PATHS = [
-  /\/\.ai\/runs\/[^/]+\/(request|decisions|tasks)\.md$/,
-  /\/\.ai\/runs\/[^/]+\/[^/]+\/output-[^/]+\.md$/,
+  /\/\.ai\/pipelines\/[^/]+\/(request|decisions|tasks)\.md$/,
+  /\/\.ai\/pipelines\/[^/]+\/[^/]+\/output-[^/]+\.md$/,
   /\/\.ai\/\.handoffs\/handoff_[^/]+\.md$/,
 ];
 
