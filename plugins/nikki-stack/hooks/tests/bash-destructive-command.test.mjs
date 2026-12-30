@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { claudeCall, claudeConfirm, hookRunner, PASS } from './hook-process.mjs';
+import { claudeCall, claudeConfirm, claudeDeny, hookRunner, PASS } from './hook-process.mjs';
 
 const runCommand = (command) => hookRunner('bash:destructive-command')(claudeCall('Bash', { command }));
 
@@ -62,6 +62,15 @@ mkdirSync(join(worktree, 'app'));
 mkdirSync(submodule);
 writeFileSync(join(submodule, '.git'), 'gitdir: ../../main/.git/worktrees/worktree/modules/submodule\n');
 symlinkSync(main, join(worktree, 'outside'));
+for (const directory of ['packages/one', 'dist', 'deep/one', 'chain/b', 'app/[id]/pkg']) {
+  mkdirSync(join(worktree, directory), { recursive: true });
+}
+writeFileSync(join(worktree, 'packages/README'), '');
+symlinkSync(main, join(worktree, 'dist/outward'));
+symlinkSync(main, join(worktree, 'deep/one/linked'));
+symlinkSync('b', join(worktree, 'chain/a'));
+symlinkSync(main, join(worktree, 'chain/b/out'));
+symlinkSync(main, join(worktree, 'app/[id]/linked'));
 
 function runIn(cwd, command, { tool = 'Bash', harness } = {}) {
   return hookRunner('bash:destructive-command')({ ...claudeCall(tool, { command }), cwd }, harness);
@@ -83,6 +92,11 @@ const allowedInWorktree = [
   'cd app && rm -rf dist',
   'cd app && rm -rf dist && git reset --hard',
   'bash -c "cd app && rm -rf dist"',
+  'rm -rf packages/*/dist',
+  'rm -rf packages/*/*/dist',
+  'rm -rf packages/**/dist',
+  `rm -rf ${worktree}/packages/*/dist`,
+  'rm -rf dist/*',
 ];
 for (const command of allowedInWorktree) {
   test(`passes in a linked worktree: ${command}`, () => assert.deepEqual(runIn(worktree, command), PASS));
@@ -100,13 +114,48 @@ const stillAsked = [
   'rm -rf .',
   `rm -rf ${worktree}`,
   'rm -rf .git',
-  'rm -rf .*',
   'rm -rf ..',
   'rm -rf ../main',
   `rm -rf dist ${main}`,
   'rm -rf outside/',
   'rm -rf outside/notes',
   'rm -rf outside/../notes',
+  `git -C ${main} reset --hard`,
+  `git --git-dir=${main}/.git reset --hard`,
+  `git --work-tree ${main} checkout -- .`,
+  'git switch --discard-changes main',
+  'git branch -D old',
+  'git stash drop',
+  'git stash clear',
+  'git reflog expire --all',
+  'git update-ref -d refs/heads/old',
+  'git push --force origin feature',
+  'psql -c "DROP TABLE users"',
+  'git reset --hard && git stash drop',
+  'rm -rf */dist',
+  'rm -rf */',
+  'rm -rf **/dist',
+  'rm -rf o?tside/notes',
+  'rm -rf [o]utside/notes',
+  `rm -rf ${worktree}/*/dist`,
+  'rm -rf deep/*/*/dist',
+  'rm -rf chain/a*/out/notes',
+  'rm -rf packages/*/../../dist',
+];
+const assertAsks = (result) => assert.match(result.stdout, /"permissionDecision":"ask"/);
+for (const command of stillAsked) {
+  test(`asks in a linked worktree: ${command}`, () => assertAsks(runIn(worktree, command)));
+}
+
+const deniedInWorktree = [
+  'cd app && npm test && cd .. && rm -rf dist',
+  'cd app && cd .. && git reset --hard',
+  'rm -rf $DIR',
+  'git -C $DIR reset --hard',
+  'cd app && cd .. && git -C app reset --hard',
+  'ls | xargs rm -rf dist && git stash drop',
+  'rm -rf $DIR && psql -c "DROP TABLE users"',
+  'rm -rf .*',
   'rm -rf $BUILD_DIR',
   'rm -rf `pwd`',
   'rm -rf ~/notes',
@@ -125,24 +174,75 @@ const stillAsked = [
   'cd /tm* && rm -rf dist',
   'cd submodule && git reset --hard',
   'cd outside && git clean -fd',
-  `git -C ${main} reset --hard`,
-  `git --git-dir=${main}/.git reset --hard`,
-  `git --work-tree ${main} checkout -- .`,
   `GIT_DIR=${main}/.git git reset --hard`,
-  'git switch --discard-changes main',
-  'git branch -D old',
-  'git stash drop',
-  'git stash clear',
-  'git reflog expire --all',
-  'git update-ref -d refs/heads/old',
-  'git push --force origin feature',
-  'psql -c "DROP TABLE users"',
-  'git reset --hard && git stash drop',
 ];
-const assertAsks = (result) => assert.match(result.stdout, /"permissionDecision":"ask"/);
-for (const command of stillAsked) {
+const assertDenies = (result) => assert.match(result.stdout, /"permissionDecision":"deny"/);
+for (const command of deniedInWorktree) {
+  test(`denies in a linked worktree: ${command}`, () => assertDenies(runIn(worktree, command)));
+}
+
+const clearPaths = [
+  `cd app && npm test && cd .. && rm -rf ${worktree}/dist`,
+  `cd ${main} && rm -rf ${worktree}/dist`,
+  `cd $HOME && rm -rf ${worktree}/dist`,
+  `git -C ${worktree} reset --hard`,
+  `cd app && cd .. && git -C ${worktree}/app clean -fd`,
+];
+for (const command of clearPaths) {
+  test(`passes a full path in a linked worktree: ${command}`, () => assert.deepEqual(runIn(worktree, command), PASS));
+}
+
+const askedForFullPath = [
+  `cd app && rm -rf ${main}`,
+  `cd app && cd .. && rm -rf ${main}/dist`,
+  `cd app && cd .. && git -C ${main} reset --hard`,
+  `git -C ${submodule} reset --hard`,
+  `git -C ${worktree}/outside reset --hard`,
+  `git -C ${worktree} -C ${main} reset --hard`,
+  `git -C ${worktree} -c core.bare=false reset --hard`,
+  `git -C ${worktree} stash drop`,
+  'git -C app reset --hard',
+];
+for (const command of askedForFullPath) {
   test(`asks in a linked worktree: ${command}`, () => assertAsks(runIn(worktree, command)));
 }
+
+for (const command of ['cd app && npm test && cd .. && rm -rf dist', 'rm -rf $DIR', 'cd app && cd .. && git reset --hard']) {
+  test(`asks in the main checkout: ${command}`, () => assertAsks(runIn(main, command)));
+}
+
+const root = realpathSync(worktree);
+const blocked = (command, advice) => `Blocked: the hook cannot tell which files "${command}" deletes, `
+  + `and no part of the command line ran. Your worktree is ${root}. ${advice}`;
+const rmAdvice = `Write the full path, for example "rm -rf ${root}/dist". Do not use a relative path after "cd", `
+  + 'a variable, "~", braces, or a pattern that starts with "."; name each file.';
+const gitAdvice = `Name the directory that you mean, for example "git -C ${root} reset --hard".`;
+const HIDDEN_ADVICE = 'Name each target directly, with no "xargs", "GIT_DIR=", or "GIT_WORK_TREE=" in the line.';
+
+// Each pair is a blocked line, and the same line written as the guidance says.
+const retries = [
+  ['cd app && npm test && cd .. && rm -rf dist', `cd app && npm test && cd .. && rm -rf ${root}/dist`, 'rm -rf dist', rmAdvice],
+  ['rm -rf $DIR', `rm -rf ${root}/dist`, 'rm -rf $DIR', rmAdvice],
+  ['rm -rf ~/dist {a,b}', `rm -rf ${root}/dist ${root}/a ${root}/b`, 'rm -rf ~/dist {a,b}', rmAdvice],
+  ['rm -rf .*', `rm -rf ${root}/.cache`, 'rm -rf .*', rmAdvice],
+  ['cd app && cd .. && git reset --hard', `cd app && cd .. && git -C ${root} reset --hard`, 'git reset --hard', gitAdvice],
+  ['ls | xargs rm -rf', `ls && rm -rf ${root}/dist`, 'rm -rf', `${rmAdvice} ${HIDDEN_ADVICE}`],
+  [`GIT_DIR=${main}/.git git reset --hard`, `git -C ${root} reset --hard`, 'git reset --hard', `${gitAdvice} ${HIDDEN_ADVICE}`],
+];
+for (const [line, retry, command, advice] of retries) {
+  test(`gives guidance that passes on the retry: ${line}`, () => {
+    assert.deepEqual(runIn(worktree, line), { ...PASS, stdout: claudeDeny(blocked(command, advice)) });
+    assert.deepEqual(runIn(worktree, retry), PASS);
+  });
+}
+
+test('gives Codex and Devin the same guidance as a deny', () => {
+  const reason = blocked('rm -rf $DIR', rmAdvice);
+  const codex = runIn(worktree, 'rm -rf $DIR', { harness: 'codex' });
+  assert.deepEqual(codex, { ...PASS, stdout: claudeDeny(reason) });
+  const devin = runIn(worktree, 'rm -rf $DIR', { tool: 'exec', harness: 'devin' });
+  assert.deepEqual(devin, { ...PASS, stdout: `${JSON.stringify({ decision: 'block', reason })}\n` });
+});
 
 test('asks for PowerShell Remove-Item in a linked worktree', () => {
   for (const command of ['Remove-Item -Recurse -Force dist', 'rm -Recurse -Force dist']) {
@@ -156,3 +256,7 @@ for (const [place, directory] of [['the main checkout', main], ['a submodule', s
     assertAsks(runIn(directory, 'git reset --hard'));
   });
 }
+
+test('reads glob characters in the working directory as plain text', () => {
+  assertAsks(runIn(join(worktree, 'app/[id]'), 'rm -rf */dist'));
+});

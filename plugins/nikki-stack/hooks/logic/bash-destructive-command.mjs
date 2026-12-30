@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import fs, { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { gitCall, shellCommands } from '../shell-commands.mjs';
 
@@ -106,38 +106,101 @@ function isStrictlyInside(root, path) {
   return !isAbsolute(fromRoot) && !['', '..', '.git'].includes(fromRoot.split(sep)[0]);
 }
 
-function actsOnlyInWorktree(words, root, directories) {
-  const git = gitCall(words);
-  if (git) return git.globalOptions.length === 0 && destructiveGit[git.subcommand]?.local === true;
-  const [name, ...args] = words;
-  if (name !== 'rm' || args.some((arg) => /^-recurse\b/i.test(arg))) return false;
-  const targets = args.filter((arg) => !arg.startsWith('-'));
-  return targets.length > 0 && targets.every((target) => !UNREADABLE_PATH.test(target)
-    && directories.every((directory) => isStrictlyInside(root, pathFrom(directory, target))));
+/** What bash can match for each directory prefix of `target` that has a glob. */
+function globbedPrefixes(directory, target) {
+  let matches = [isAbsolute(target) ? '/' : directory];
+  let globbed = false;
+  // One segment at a time: `globSync` misses a name after a link that a glob matched.
+  return target.split('/').slice(0, -1).flatMap((segment) => {
+    const isGlob = /[*?[]/.test(segment);
+    globbed ||= isGlob;
+    matches = matches.flatMap((from) => (isGlob
+      // bash without globstar reads `**` as `*`.
+      ? fs.globSync(segment.replace(/\*+/g, '*'), { cwd: from }).map((name) => `${from}/${name}`)
+      : [`${from}/${segment}`]));
+    return globbed ? matches : [];
+  });
 }
 
-/** The commands of the line, without those that act only in the linked worktree of the agent. */
+/** Where an `rm` of a linked worktree deletes: `inside`, `outside`, or `unclear`. */
+function placeOfDelete(args, { root, directories, changesDirectory }) {
+  const reachesOut = (target, directory) => !isStrictlyInside(root, pathFrom(directory, target))
+    || globbedPrefixes(directory, target).some((match) => !isStrictlyInside(root, `${match}/`));
+  const places = args.filter((arg) => !arg.startsWith('-')).map((target) => {
+    if (UNREADABLE_PATH.test(target)) return 'unclear';
+    if (isAbsolute(target)) return reachesOut(target, root) ? 'outside' : 'inside';
+    if (!directories) return 'unclear';
+    if (!directories.some((directory) => reachesOut(target, directory))) return 'inside';
+    return changesDirectory ? 'unclear' : 'outside';
+  });
+  if (places.includes('unclear')) return 'unclear';
+  return places.length > 0 && !places.includes('outside') ? 'inside' : 'outside';
+}
+
+/** Where a local Git command of a linked worktree acts. Of the global options, only one `-C` is known. */
+function placeOfGit([option, path, ...more], { root, directories }) {
+  if (option === undefined) return directories ? 'inside' : 'unclear';
+  if (option !== '-C' || more.length > 0) return 'outside';
+  if (UNREADABLE_PATH.test(path) || /[*?[]/.test(path)) return 'unclear';
+  if (isAbsolute(path)) return linkedWorktree(path) === root ? 'inside' : 'outside';
+  return directories ? 'outside' : 'unclear';
+}
+
+function placeOf(words, line) {
+  const git = gitCall(words);
+  const [name, ...args] = words;
+  const local = git
+    ? destructiveGit[git.subcommand].local
+    : name === 'rm' && !args.some((arg) => /^-recurse\b/i.test(arg));
+  if (!local) return 'outside';
+  if (line.hidesTargets) return 'unclear';
+  return git ? placeOfGit(git.globalOptions, line) : placeOfDelete(args, line);
+}
+
+/** The commands to confirm, and those to write again because their place is not clear. */
 function commandsToCheck(cwd, commandLine) {
   try {
-    const root = !HIDDEN_TARGETS.test(commandLine) && linkedWorktree(cwd);
+    const root = linkedWorktree(cwd);
     if (root) {
       const commands = shellCommands(commandLine.replace(QUIET_REDIRECT, ' '));
       const directories = possibleDirectories(cwd, commands);
-      if (directories?.every((directory) => linkedWorktree(directory) === root)) {
-        return commands.filter((words) => !actsOnlyInWorktree(words, root, directories));
-      }
+      const line = {
+        root,
+        directories: directories?.every((directory) => linkedWorktree(directory) === root) ? directories : null,
+        changesDirectory: commands.some(([name]) => name === 'cd' || name === 'pushd'),
+        hidesTargets: HIDDEN_TARGETS.test(commandLine),
+      };
+      const placed = commands.filter(destructiveEffect).map((words) => [placeOf(words, line), words]);
+      const at = (place) => placed.filter(([found]) => found === place).map(([, words]) => words);
+      return { root, toConfirm: at('outside'), unclear: at('unclear'), hidesTargets: line.hidesTargets };
     }
   } catch {
     // A path that cannot be checked gets the confirmation.
   }
-  return shellCommands(commandLine);
+  return { toConfirm: shellCommands(commandLine), unclear: [] };
+}
+
+/** Tells the agent how to write the path, so that the check can read it. */
+function guidance({ root, unclear, hidesTargets }) {
+  const quoted = unclear.map((words) => `"${words.join(' ')}"`).join(' and ');
+  const git = unclear.map(gitCall).find(Boolean);
+  return [
+    `Blocked: the hook cannot tell which files ${quoted} deletes, and no part of the command line ran.`,
+    `Your worktree is ${root}.`,
+    unclear.some(([name]) => name === 'rm') && `Write the full path, for example "rm -rf ${root}/dist". `
+      + 'Do not use a relative path after "cd", a variable, "~", braces, or a pattern that starts with "."; name each file.',
+    git && `Name the directory that you mean, for example "git -C ${root} ${[git.subcommand, ...git.args].join(' ')}".`,
+    hidesTargets && 'Name each target directly, with no "xargs", "GIT_DIR=", or "GIT_WORK_TREE=" in the line.',
+  ].filter(Boolean).join(' ');
 }
 
 const warning = (command, effect) => `"${command}" can ${effect}.`;
 
 export function run({ tool, cwd }) {
   const commands = shellCommands(tool.command);
-  const warnings = commandsToCheck(cwd, tool.command).flatMap((words) => {
+  const checked = commandsToCheck(cwd, tool.command);
+  if (checked.unclear.length) return { deny: guidance(checked) };
+  const warnings = checked.toConfirm.flatMap((words) => {
     const effect = destructiveEffect(words);
     return effect ? [warning(words.join(' '), effect)] : [];
   });
