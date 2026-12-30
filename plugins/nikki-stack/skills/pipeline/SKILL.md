@@ -3,7 +3,7 @@ name: pipeline
 description: "Entry point for all work in a repository. Use when a request starts: a defect report, or a request to build, change, fix, refactor, investigate, speed up, prototype, or plan something, to write a skill, to open a pull request, or to resume work. Does a one-line change directly. For other work, selects a workflow, shows the plan, waits for the user to confirm, and gives each step to an agent."
 license: MIT
 metadata:
-  version: 2.0.0
+  version: 2.1.0
   author: Uraxii, Affaan Mustafa
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-pipeline
@@ -165,7 +165,7 @@ A coverage below 80 percent is a failure only if the project was at 80 percent o
 
 `resume-work` uses the directory of the run that continues. Its steps go only to the task tool. `tasks.md` holds the work that continues.
 
-**At each step that an agent does,** make the directory `<number>-<agent>` with the next free number, for example `02-diagnoser`. A step that runs again gets a new directory and a new line in `tasks.md`. Save the report as `output-<agent>.md` only if a later step reads it. The agent writes in that directory, and the main session writes all other files of the record. Write no script of your own for the record.
+**Before an agent starts a step,** make the directory `<number>-<agent>` with the next free number, for example `02-diagnoser`, and name it in the brief. A step that runs again gets a new directory and a new line in `tasks.md`. The agent writes its own report there, as `output-<agent>.md`, and the main session writes all other files of the record. Write no script of your own for the record.
 
 **When the user decides** on a Challenge item or a finding, add the item and the decision to `decisions.md`.
 

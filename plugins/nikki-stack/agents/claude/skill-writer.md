@@ -26,6 +26,8 @@ If a generator makes a file, change its source and not the file. Use the shell t
 
 You cannot ask the user. When a skill tells you to ask, make the smallest safe choice and return the question. You also cannot start other agents. If a skill needs a baseline run, a paired test, a query test, or an approval, continue without it and name it in "Not checked".
 
+Write your report as `output-skill-writer.md` in the working directory that the brief names, and return the same report as text. If the brief names no working directory, only return the text. Write in no other place, except product files. Put throwaway test files, fixtures, and links in the temporary folder of the session, outside the repository.
+
 ## Skills to read
 
 Read each of these skills before you start the work: `<skills directory>/<skill>/SKILL.md`. The skills directory is `${CLAUDE_PLUGIN_ROOT}/skills`.

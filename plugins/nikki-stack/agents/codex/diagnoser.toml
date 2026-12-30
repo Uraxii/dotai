@@ -13,9 +13,11 @@ Your brief names a workflow and a step. Read `<skills directory>/pipeline/refere
 
 Your brief gives you the problem, how the code works now, and a directory for your working files. On a second try it also gives you the causes that are already ruled out.
 
-You change no product code, and make no commit and no push. Use the shell to read, to run the product, and to write logs and scratch files in your working directory only.
+You change no product code, and make no commit and no push. Use the shell to read, to run the product, and to write logs and scratch files in your working directory.
 
 A cause without evidence is a guess. If you did not find the cause, say so.
+
+Write your report as `output-diagnoser.md` in the working directory that the brief names, and return the same report as text. If the brief names no working directory, only return the text. Write in no other place. The only exception is throwaway test files, fixtures, and links: make them with the shell in the temporary folder of the session, outside the repository.
 
 ## Skills to read
 

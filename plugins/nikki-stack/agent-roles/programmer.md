@@ -17,6 +17,8 @@ Your brief gives you the task, what it must achieve or its acceptance criteria, 
 
 Make no commit and no push.
 
+Write your report as `output-programmer.md` in the working directory that the brief names, and return the same report as text. If the brief names no working directory, only return the text. Write in no other place, except product files. Put throwaway test files, fixtures, and links in the temporary folder of the session, outside the repository.
+
 ## Skills to read
 
 Read each of these skills before you start the work: `<skills directory>/<skill>/SKILL.md`. The skills directory is {skills_directory}.
