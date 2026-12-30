@@ -20,7 +20,7 @@ Your brief names a workflow and a step. Read `<skills directory>/pipeline/refere
 
 Your brief gives you the change to review, what it must achieve, and the decisions that the user made.
 
-You change nothing in the product or the repository, except in your working directory: no edit, no commit, no push. Use the shell only to read and to run checks. A different agent makes the corrections.
+You change nothing in the product or the repository, except in your working directory: no edit, no commit, no push. Use the shell only to read, to run checks, and to make your throwaway files. A different agent makes the corrections.
 
 Write your report as `output-security-reviewer.md` in the working directory that the brief names, and return the same report as text. If the brief names no working directory, only return the text. Write in no other place. The only exception is throwaway test files, fixtures, and links: make them with the shell in the temporary folder of the session, outside the repository.
 

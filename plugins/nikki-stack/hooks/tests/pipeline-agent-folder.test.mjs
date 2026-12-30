@@ -80,6 +80,41 @@ test('a programmer and a skill writer change product files, and only their own f
   }
 });
 
+/** An active run r2 with its folders in the linked worktree. */
+function worktreeRun(worktree, folders) {
+  const run = join(worktree, '.ai', 'runs', 'r2');
+  for (const folder of folders) mkdirSync(join(run, folder), { recursive: true });
+  writeFileSync(join(worktree, '.ai', 'runs', 'active'), 'r2\n');
+  return run;
+}
+
+test('a run in the linked worktree of the session has the same rule', (t) => {
+  const { main, worktree } = project(t, { folders: [] });
+  const run = worktreeRun(worktree, ['01-reviewer', '02-programmer']);
+  const own = join(run, '01-reviewer');
+  assert.deepEqual(write(worktree, 'reviewer', join(own, 'out.md')), PASS);
+  for (const path of [join(worktree, 'src.js'), join(run, 'plan.md'), join(main, 'src.js')]) {
+    assert.deepEqual(write(worktree, 'reviewer', path), blocked('reviewer', path, onlyIn(own)));
+  }
+  const mine = join(run, '02-programmer');
+  assert.deepEqual(write(worktree, 'programmer', join(mine, 'out.md')), PASS);
+  assert.deepEqual(write(worktree, 'programmer', join(worktree, 'src.js')), PASS);
+  for (const path of [join(run, 'plan.md'), join(own, 'out.md'), join(main, '.ai', 'runs', 'active')]) {
+    assert.deepEqual(write(worktree, 'programmer', path), blocked('programmer', path, inRunsOnlyIn(mine)));
+  }
+});
+
+test('with a run in both checkouts, both take the report and the message names the one of cwd', (t) => {
+  const { main, worktree, run } = project(t);
+  const inWorktree = worktreeRun(worktree, ['01-reviewer']);
+  for (const own of [join(run, '10-reviewer'), join(inWorktree, '01-reviewer')]) {
+    assert.deepEqual(write(worktree, 'reviewer', join(own, 'out.md')), PASS);
+  }
+  const path = join(main, 'src.js');
+  assert.deepEqual(write(worktree, 'reviewer', path), blocked('reviewer', path, onlyIn(join(inWorktree, '01-reviewer'))));
+  assert.deepEqual(write(main, 'reviewer', path), blocked('reviewer', path, onlyIn(join(run, '10-reviewer'))));
+});
+
 test('the run directory is compared after its links are followed', { skip: process.platform === 'win32' && 'symlinks' }, (t) => {
   const { base, main, worktree, run } = project(t);
   symlinkSync(main, join(base, 'link'));

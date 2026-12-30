@@ -2,7 +2,7 @@
 
 Build a capability that does not exist yet.
 
-1. **Explore**, `explorer`: find how the area works now, and which code already does a part of the feature. If the work starts from a kept prototype, also read its `decisions.md` and `prototype/`.
+1. **Explore**, `explorer`: find how the area works now, and which code already does a part of the feature. If the work starts from a kept prototype, also read its `decisions.md` and the code in its `<number>-programmer/` directories.
 2. **Challenge**, `critic`: challenge the request.
 3. **Criteria**, user: agree what done means.
 4. **Design**, `architect`: make one design that meets the criteria. If there is a prototype, it shows the decision, not the code to ship.
