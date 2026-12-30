@@ -13,7 +13,7 @@ These rules hold only what `principle-code-quality/SKILL.md` does not say alread
 - `bash.script.order`: Order a script: options, constants, functions, main code. If it has functions, put the main code in `main` and end with `main "$@"`.
 - `bash.script.size`: Use Bash to run other programs. Past about 100 lines or with complex data, write it in the main language of the project.
 - `bash.script.shared-functions`: Put functions that two scripts use in one `.sh` file that only defines functions, and load it at the top.
-- `bash.script.own-folder`: Find files from the folder of the script, not from the current folder: `cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1`.
+- `bash.script.own-folder`: Find files from the folder of the script, not from the current folder: `script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"`.
 
 ## Bash and sh: Names
 
@@ -217,7 +217,7 @@ These rules hold only what `principle-code-quality/SKILL.md` does not say alread
 - `fish.script.header`: Below that, write a comment that says what the script does, and what it changes or deletes.
 - `fish.script.order`: Order a script: options, constants, functions, main code.
 - `fish.script.size`: Use fish to run other programs. Past about 100 lines or with complex data, write it in the main language of the project.
-- `fish.script.own-folder`: Find files from the folder of the script: `cd (status dirname); or exit 1`.
+- `fish.script.own-folder`: Find files from the folder of the script: `set script_dir (path resolve (status dirname))`.
 
 ## fish: Names
 
