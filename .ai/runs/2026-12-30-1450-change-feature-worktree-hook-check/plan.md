@@ -16,7 +16,7 @@
 | C | Shell research | Research for 5 and 6: which shell smells need guidance, with recommendations. It builds nothing | Stage 1 | Nothing |
 | D | Guard | 2. Guidance files for the guard | Stage 2 | A: the method |
 | E | Log | 4. One log for tool calls and guidance | Stage 2 | A: the field for the guidance IDs. B: the agent role, and the same hook files |
-| F | Code quality | Builds 5. Shell rules. 6. Reference files | Stage 2 | C: complete. A: only if the design changes the form of the guidance files |
+| F | Code quality | Builds 5. Shell rules. 6. Guidelines for script tasks | Stage 2 | C: complete. A: only if the design changes the form of the guidance files |
 | | Main orchestrator | Live test of all items, then the README | Stage 3 | All |
 
 The diagram is in `work-order.png`.
@@ -117,19 +117,19 @@ Not used: the log of ECC itself (`session-activity-tracker.js`). It has 787 line
 
 ## 5. Shell rules
 
-- 24 rules, selected by the user: 9 for Bash and sh, 6 for PowerShell, 8 for zsh, fish, and xonsh, and 1 for all shells. The text is in `shell-smell-inventory.md` on the branch `claude/guard-guidance-shells`.
+- 24 rules, selected by the user: 9 for Bash and sh, 6 for PowerShell, 8 for zsh, fish, and xonsh, and 1 for all shells. The text is in part 1 of `shell-guideline-inventory.md` on the branch `claude/guard-guidance-shells`.
 - Only script files that an agent creates or changes. Not the commands that an agent runs in its shell tool.
 - They are a part of code quality. The present hook finds the shell from the file name, the file type, or the first line, and gives the rules one time.
 - Guidance only. No block, no linter, and no Opengrep.
 
 Done when: an agent that creates a script in one of these shells gets the rules for that shell one time.
 
-## 6. Reference files
+## 6. Guidelines for script tasks
 
-- Two files, for Bash and PowerShell: "for this type of work, write it like this."
-- Tasks in a script file: start of a script, find files, repeat a step for many files, change text, use JSON, handle errors, download a file, use a temporary folder.
+- No reference files. Each task becomes its own guideline, and the hook gives it by file type, the same as the rules in item 5.
+- C proposes 8 guidelines. The user did not select them yet. They are in part 2 of `shell-guideline-inventory.md` on the branch `claude/guard-guidance-shells`.
 
-Done when: each example that can run here is tested, and the others are marked.
+Done when: an agent that creates a script gets these guidelines one time, and each example that can run here is tested.
 
 ## 7. Code changes occur in a worktree
 
