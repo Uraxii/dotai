@@ -13,10 +13,10 @@
 |---|---|---|---|---|
 | A | Guidance method | 1. Hook guidance in the skill that writes skills | Stage 1 | Nothing |
 | B | Pipeline | 3. Each agent writes only in its own folder. 7. Code changes occur in a worktree | Stage 1 | Nothing |
-| C | Shell research | Research for 5 and 6: which shell smells need guidance, with recommendations. It builds nothing | Stage 1 | Nothing |
+| C | Shells | Research for 5, and the build of 5. The user approved the build in the session of C | Stage 1 | Nothing. Its commits merge after A |
 | D | Guard | 2. Guidance files for the guard | Stage 2 | A: the method |
 | E | Log | 4. One log for tool calls and guidance | Stage 2 | A: the field for the guidance IDs. B: the agent role, and the same hook files |
-| F | Code quality | Builds 5. Shell guidelines | Stage 2 | C: the user approves the file types. A: merged, because A changes `rule-files.mjs`, `runners.mjs`, and `edit-code-quality.mjs` |
+| F | Not used | C builds item 5 | | |
 | | Main orchestrator | Live test of all items, then the README | Stage 3 | All |
 
 The diagram is in `work-order.png`.
@@ -127,7 +127,7 @@ Not used: the log of ECC itself (`session-activity-tracker.js`). It has 787 line
 
 ## 5. Shell guidelines
 
-- The only specification is `shell-standards.md` in `.ai/runs/2026-12-30-1945-add-feature-shell-rules/` on the branch `claude/guard-guidance-shells`. All other shell files there are background. The user accepted it. The files to change are in `shell-rules-build-notes.md` in the same folder, and the user has not approved the file types yet.
+- The only specification is `shell-standards.md` in `.ai/runs/2026-12-30-1945-add-feature-shell-rules/` on the branch `claude/guard-guidance-shells`. All other shell files there are background. The user accepted it. The files to change are in `shell-rules-build-notes.md` in the same folder. The user approved the file types.
 - Bash and sh 40, zsh 40, PowerShell 38, fish 25, and xonsh 17. Each has one or two sentences, the same size as the present files. Each shell has its own.
 - A standard for how to write each shell, in simple text, with style and basic security. It guarantees nothing. No lint, no reference file, and no Opengrep.
 - Only script files that an agent creates or changes. Not the commands that an agent runs in its shell tool.
