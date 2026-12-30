@@ -5,6 +5,6 @@ A stage starts only after the user says so. The details are in plan.md.
 - [x] Stage 1: B. Pipeline (items 3 and 7). Merged into claude/guard-guidance. Not tested in Codex, Copilot, and Devin
 - [ ] Stage 1: C. Shells (research and build of item 5). The build is current. Merge only its product commits
 - [ ] Stage 2: D. Guard (item 2). Blocked by: A
-- [ ] Stage 2: E. Log (item 4). Blocked by: A, B
+- [ ] Stage 2: E. Log (item 4). Waits for the user to start it
 - [ ] Stage 2: F, `skip: C builds item 5`
 - [ ] Stage 3: Live test of all items, then the README. Blocked by: all

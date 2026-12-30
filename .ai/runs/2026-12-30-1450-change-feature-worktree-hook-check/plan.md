@@ -14,8 +14,8 @@
 | A | Guidance method | 1. Hook guidance in the skill that writes skills | Stage 1 | Nothing |
 | B | Pipeline | 3. Each agent writes only in its own folder. 7. Code changes occur in a worktree | Stage 1 | Nothing |
 | C | Shells | Research for 5, and the build of 5. The user approved the build in the session of C | Stage 1 | Nothing |
-| D | Guard | 2. Guidance files for the guard | Stage 2 | A: the method |
-| E | Log | 4. One log for tool calls and guidance | Stage 2 | A: the field for the guidance IDs. B: the agent role, and the same hook files |
+| D | Guard | 2. Guidance files for the guard | Stage 2 | A: the skill. Item 2 is the test of that skill |
+| E | Log | 4. One log for tool calls and guidance | Stage 2 | B: merged. The field name `guidanceIds` is known |
 | F | Not used | C builds item 5 | | |
 | | Main orchestrator | Live test of all items, then the README | Stage 3 | All |
 
@@ -65,15 +65,14 @@ The skill `principle-write-a-skill` already says when to use a hook. It does not
 
 Done when: an agent that has only this skill writes a correct guidance file for the guard. Item 2 is that test. If item 2 or 4 changes the method, that orchestrator corrects the skill too.
 
-### Contract of A for D, E, and F
+### What A gives to D and E
 
-Reported by A at 21:41 UTC, and changed at 22:58 UTC. A corrects its design, because the user told it not to touch the code-quality skill or other skills. `give-guidance.mjs`, the file form, and `guidanceIds` stay. The place of the file reader for hooks outside code quality changes. A sends the final names after the user approves the design again.
+Reported by A at 23:01 UTC. This replaces the earlier contract.
 
-- **Guidance file:** one Markdown file for each guidance. Keys: `id`, `severity` (`warn` or `block`), `enabled`, `detectors` (list of `checker:code`, can be empty). Optional: `languages`, `paths`, `exclude`, `pattern`. The file name is the ID with `-` for each `.`. The code-quality files stay in their skill.
-- **Checkers:** `ruff`, `eslint`, `shellcheck`, `code_quality`, `text`, `opengrep`, `command`. A hit `checker:code` leads to the guidance file that lists it.
-- **D:** `stopThenAsk(event, name, rules, commandHits)` in `hooks/give-guidance.mjs`. A command hit is `{ detector, effect }`. It stops one time for each session, agent, and guidance file, and then asks. It asks immediately if the file is missing, broken, or off. Wrap `run` in `askIfFails`.
-- **E:** `guidanceIds`, which the harness does not get. E adds the Copilot agent ID to the adapter. A does not change the adapter.
-- **C:** the shell guidelines use the present form of the code-quality files. A changes nothing there.
+- A changes only files in `skills/principle-write-a-skill/`, and the skill names no other skill. There is no new shared code in `hooks/`: no `give-guidance.mjs`, and no `guidanceIds` in the present hooks.
+- **The form that the skill teaches:** one Markdown file for each guidance, with the keys `id`, `severity`, `enabled`, and `detectors`. A hook returns the IDs of its guidance in the array `guidanceIds`.
+- **D and E** copy what they need from the starter in the skill, when it is ready, or write their own. The user approves the files that they change in `hooks/` in their own sessions.
+- **C** uses the present form of the code-quality files.
 
 ## 2. Guidance files for the guard
 
