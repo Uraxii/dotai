@@ -117,12 +117,12 @@ Not used: the log of ECC itself (`session-activity-tracker.js`). It has 787 line
 
 ## 5. Shell rules
 
-- 16 rules, selected by the user: 9 for Bash and sh, 6 for PowerShell, 1 for all shells. The text is in `shell-smell-inventory.md` on the branch `claude/guard-guidance-shells`.
+- 24 rules, selected by the user: 9 for Bash and sh, 6 for PowerShell, 8 for zsh, fish, and xonsh, and 1 for all shells. The text is in `shell-smell-inventory.md` on the branch `claude/guard-guidance-shells`.
 - Only script files that an agent creates or changes. Not the commands that an agent runs in its shell tool.
 - They are a part of code quality. The present hook finds the shell from the file name, the file type, or the first line, and gives the rules one time.
 - Guidance only. No block, no linter, and no Opengrep.
 
-Done when: an agent that creates a Bash or PowerShell script gets the rules for that shell one time.
+Done when: an agent that creates a script in one of these shells gets the rules for that shell one time.
 
 ## 6. Reference files
 
