@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | A | Guidance method | 1. Hook guidance in the skill that writes skills | Stage 1 | Nothing |
 | B | Pipeline | 3. Each agent writes only in its own folder. 7. Code changes occur in a worktree | Stage 1 | Nothing |
-| C | Shells | Research for 5, and the build of 5. The user approved the build in the session of C | Stage 1 | Nothing. Its commits merge after A |
+| C | Shells | Research for 5, and the build of 5. The user approved the build in the session of C | Stage 1 | Nothing |
 | D | Guard | 2. Guidance files for the guard | Stage 2 | A: the method |
 | E | Log | 4. One log for tool calls and guidance | Stage 2 | A: the field for the guidance IDs. B: the agent role, and the same hook files |
 | F | Not used | C builds item 5 | | |
@@ -67,13 +67,13 @@ Done when: an agent that has only this skill writes a correct guidance file for 
 
 ### Contract of A for D, E, and F
 
-Reported by A at 21:41 UTC. The names are final, the code is not merged yet.
+Reported by A at 21:41 UTC, and changed at 22:58 UTC. A corrects its design, because the user told it not to touch the code-quality skill or other skills. `give-guidance.mjs`, the file form, and `guidanceIds` stay. The place of the file reader for hooks outside code quality changes. A sends the final names after the user approves the design again.
 
 - **Guidance file:** one Markdown file for each guidance. Keys: `id`, `severity` (`warn` or `block`), `enabled`, `detectors` (list of `checker:code`, can be empty). Optional: `languages`, `paths`, `exclude`, `pattern`. The file name is the ID with `-` for each `.`. The code-quality files stay in their skill.
 - **Checkers:** `ruff`, `eslint`, `shellcheck`, `code_quality`, `text`, `opengrep`, `command`. A hit `checker:code` leads to the guidance file that lists it.
 - **D:** `stopThenAsk(event, name, rules, commandHits)` in `hooks/give-guidance.mjs`. A command hit is `{ detector, effect }`. It stops one time for each session, agent, and guidance file, and then asks. It asks immediately if the file is missing, broken, or off. Wrap `run` in `askIfFails`.
 - **E:** `guidanceIds`, which the harness does not get. E adds the Copilot agent ID to the adapter. A does not change the adapter.
-- **F:** `warn` files in the code-quality guidelines. F also changes `SHEBANG_LANGUAGES` in `rule-files.mjs`. The contract says `languages: shell`, but the decision is one language for each shell (`bash`, `powershell`, `zsh`, `fish`, `xonsh`). The build notes of C apply.
+- **C:** the shell guidelines use the present form of the code-quality files. A changes nothing there.
 
 ## 2. Guidance files for the guard
 
@@ -114,7 +114,7 @@ Goal: the user can see when an agent got guidance, and which guidance. The tool 
 
 - **Bring back `tool:run-journal`** (removed in `4eb1bbc`). It writes one line for each tool call, with the time, the session, the tool, the target, and the result. It hides passwords and tokens.
 - **Add the guidance.** `run-hook.mjs` starts each hook, so it writes the guidance line. Thus one place covers all hooks and all harnesses. The log hook cannot do this, because it runs after a tool call, and a blocked call never gets there.
-- Each hook returns the IDs of its guidance in the array `guidanceIds`. Read it in `run-hook.mjs` directly after `hook.run(event)`. For a present hook with its text in the code, log the hook ID.
+- Each hook returns the IDs of its guidance in the array `guidanceIds`. Read it in `run-hook.mjs` directly after `hook.run(event)`. For a present hook with its text in the code, and for the code-quality hook, log the hook ID.
 - E adds the agent ID and role to `harness-adapters.mjs` itself, because B adds no hook (reported by B, its design is not approved yet). The active run is then in `.ai/pipelines/active`.
 - Each line also gets the agent ID and role. They are empty if the harness does not give them.
 - A guidance line has the hook, the guidance IDs, and if the guidance blocked the action. It has no command and no file text.
