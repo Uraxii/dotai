@@ -6,25 +6,40 @@ const ASSIGNMENT_OPTION_OR_NUMBER = /^(\w+=|-|\d+\w?$)/;
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
 const GIT_OPTIONS_WITH_VALUE = new Set(['-c', '-C', '--git-dir', '--work-tree', '--namespace']);
 
-const unquote = (word) => word.replace(
+export const unquote = (word) => word.replace(
   /'([^']*)'|"((?:\\[\s\S]|[^"\\])*)"|\\([\s\S])/g,
   (match, single, double, escaped) => single ?? double ?? escaped,
 );
 
+/** The words as written, with their quotes, and the separators before them. */
+export function shellSegments(commandLine) {
+  const segments = [{ words: [], separator: '' }];
+  for (const [, word, separator] of commandLine.replace(/\\\n/g, ' ').replace(HEREDOC, '$3').matchAll(TOKEN)) {
+    if (word) segments.at(-1).words.push(word);
+    if (!separator) continue;
+    if (segments.at(-1).words.length) segments.push({ words: [], separator });
+    else segments.at(-1).separator += separator;
+  }
+  return segments;
+}
+
+/** The command that unquoted words run: where it starts, and the script that a shell gets with `-c`. */
+export function simpleCommand(words) {
+  const start = words.findIndex((word) => !PREFIXES.has(word) && !ASSIGNMENT_OPTION_OR_NUMBER.test(word));
+  if (start === -1) return null;
+  const name = words[start].split('/').pop();
+  const args = words.slice(start + 1);
+  const script = args.findIndex((arg) => /^-\w*c$/.test(arg)) + 1;
+  return { start, command: [name, ...args], scriptAt: SHELLS.has(name) && args[script] ? script + 1 : 0 };
+}
+
 /** `sudo git push && ls` gives `[['git', 'push'], ['ls']]`. Heredoc text and comments are not in the result. */
 export function shellCommands(commandLine) {
-  const commands = [[]];
-  for (const [, word, separator] of commandLine.replace(/\\\n/g, ' ').replace(HEREDOC, '$3').matchAll(TOKEN)) {
-    if (word) commands.at(-1).push(unquote(word));
-    if (separator) commands.push([]);
-  }
-  return commands.flatMap((words) => {
-    const start = words.findIndex((word) => !PREFIXES.has(word) && !ASSIGNMENT_OPTION_OR_NUMBER.test(word));
-    if (start === -1) return [];
-    const name = words[start].split('/').pop();
-    const args = words.slice(start + 1);
-    const script = SHELLS.has(name) && args[args.findIndex((arg) => /^-\w*c$/.test(arg)) + 1];
-    return script ? [[name, ...args], ...shellCommands(script)] : [[name, ...args]];
+  return shellSegments(commandLine).flatMap(({ words }) => {
+    const found = simpleCommand(words.map(unquote));
+    if (!found) return [];
+    const { command, scriptAt } = found;
+    return scriptAt ? [command, ...shellCommands(command[scriptAt])] : [command];
   });
 }
 

@@ -1,6 +1,7 @@
 import fs, { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { gitCall, shellCommands } from '../shell-commands.mjs';
+import { resolvedCommands } from '../shell-variables.mjs';
 
 export const profiles = ['minimal', 'standard', 'strict'];
 
@@ -11,8 +12,8 @@ const LINKED_GITDIR = /^gitdir: .*[/\\]worktrees[/\\][^/\\]+\s*$/;
 // xargs and these variables give a command targets that its words do not show.
 const HIDDEN_TARGETS = /\bxargs\b|\bGIT_(DIR|WORK_TREE)=/;
 const QUIET_REDIRECT = /(?<=\s)(\d|&)?>{1,2}\s*(&\d|\/dev\/null)/g;
-// Also a pattern such as `.*`, which can match `.git` or `..`.
-const UNREADABLE_PATH = /[$`~{]|(^|\/)\.[^/]*[*?[]/;
+// A pattern such as `.*` can match `.git` or `..`.
+const HIDDEN_PATTERN = /(^|\/)\.[^/]*[*?[]/;
 const MAX_DIRECTORY_CHANGES = 8;
 
 const has = (args, ...options) => args.some((arg) => options.includes(arg));
@@ -87,13 +88,15 @@ function linkedWorktree(directory) {
 
 /** Each directory that a command of the line can run in, or null if one cannot be read. */
 function possibleDirectories(cwd, commands) {
-  const changes = commands.filter(([name]) => name === 'cd' || name === 'pushd');
+  const changes = commands.filter(({ words: [name] }) => name === 'cd' || name === 'pushd');
   if (changes.length > MAX_DIRECTORY_CHANGES) return null;
   let directories = [cwd];
-  for (const [, ...args] of changes) {
-    const target = args.find((arg) => !arg.startsWith('-'));
-    if (!target || UNREADABLE_PATH.test(target) || /[*?[]/.test(target)) return null;
-    directories = [...new Set([...directories, ...directories.map((from) => pathFrom(from, target))])];
+  for (const { words, values } of changes) {
+    const targets = values[words.findIndex((word, index) => index > 0 && !word.startsWith('-'))];
+    // `cd` with an empty word that is not quoted goes to the home directory.
+    if (!targets || targets.some((target) => !target || /[*?[]/.test(target))) return null;
+    const next = targets.flatMap((target) => directories.map((from) => pathFrom(from, target)));
+    directories = [...new Set([...directories, ...next])];
   }
   return directories;
 }
@@ -123,11 +126,13 @@ function globbedPrefixes(directory, target) {
 }
 
 /** Where an `rm` of a linked worktree deletes: `inside`, `outside`, or `unclear`. */
-function placeOfDelete(args, { root, directories, changesDirectory }) {
+function placeOfDelete({ words, values }, { root, directories, changesDirectory }) {
   const reachesOut = (target, directory) => !isStrictlyInside(root, pathFrom(directory, target))
     || globbedPrefixes(directory, target).some((match) => !isStrictlyInside(root, `${match}/`));
-  const places = args.filter((arg) => !arg.startsWith('-')).map((target) => {
-    if (UNREADABLE_PATH.test(target)) return 'unclear';
+  const targets = values.flatMap((found, index) => (index && !words[index].startsWith('-') ? found ?? [null] : []));
+  const places = targets.map((target) => {
+    if (target === null || HIDDEN_PATTERN.test(target)) return 'unclear';
+    if (!target) return 'outside';
     if (isAbsolute(target)) return reachesOut(target, root) ? 'outside' : 'inside';
     if (!directories) return 'unclear';
     if (!directories.some((directory) => reachesOut(target, directory))) return 'inside';
@@ -138,23 +143,23 @@ function placeOfDelete(args, { root, directories, changesDirectory }) {
 }
 
 /** Where a local Git command of a linked worktree acts. Of the global options, only one `-C` is known. */
-function placeOfGit([option, path, ...more], { root, directories }) {
+function placeOfGit([option, , ...more], paths, { root, directories }) {
   if (option === undefined) return directories ? 'inside' : 'unclear';
   if (option !== '-C' || more.length > 0) return 'outside';
-  if (UNREADABLE_PATH.test(path) || /[*?[]/.test(path)) return 'unclear';
-  if (isAbsolute(path)) return linkedWorktree(path) === root ? 'inside' : 'outside';
-  return directories ? 'outside' : 'unclear';
+  if (!paths || paths.some((path) => /[*?[]/.test(path))) return 'unclear';
+  if (paths.every((path) => isAbsolute(path) && linkedWorktree(path) === root)) return 'inside';
+  return directories || paths.every(isAbsolute) ? 'outside' : 'unclear';
 }
 
-function placeOf(words, line) {
-  const git = gitCall(words);
-  const [name, ...args] = words;
+function placeOf(command, line) {
+  const git = gitCall(command.words);
+  const [name, ...args] = command.words;
   const local = git
     ? destructiveGit[git.subcommand].local
     : name === 'rm' && !args.some((arg) => /^-recurse\b/i.test(arg));
   if (!local) return 'outside';
   if (line.hidesTargets) return 'unclear';
-  return git ? placeOfGit(git.globalOptions, line) : placeOfDelete(args, line);
+  return git ? placeOfGit(git.globalOptions, command.values[2], line) : placeOfDelete(command, line);
 }
 
 /** The commands to confirm, and those to write again because their place is not clear. */
@@ -162,15 +167,16 @@ function commandsToCheck(cwd, commandLine) {
   try {
     const root = linkedWorktree(cwd);
     if (root) {
-      const commands = shellCommands(commandLine.replace(QUIET_REDIRECT, ' '));
+      const commands = resolvedCommands(commandLine.replace(QUIET_REDIRECT, ' '), { cwd, home: process.env.HOME });
       const directories = possibleDirectories(cwd, commands);
       const line = {
         root,
         directories: directories?.every((directory) => linkedWorktree(directory) === root) ? directories : null,
-        changesDirectory: commands.some(([name]) => name === 'cd' || name === 'pushd'),
+        changesDirectory: commands.some(({ words: [name] }) => name === 'cd' || name === 'pushd'),
         hidesTargets: HIDDEN_TARGETS.test(commandLine),
       };
-      const placed = commands.filter(destructiveEffect).map((words) => [placeOf(words, line), words]);
+      const destructive = commands.filter(({ words }) => destructiveEffect(words));
+      const placed = destructive.map((command) => [placeOf(command, line), command.words]);
       const at = (place) => placed.filter(([found]) => found === place).map(([, words]) => words);
       return { root, toConfirm: at('outside'), unclear: at('unclear'), hidesTargets: line.hidesTargets };
     }
@@ -187,9 +193,10 @@ function guidance({ root, unclear, hidesTargets }) {
   return [
     `Blocked: the hook cannot tell which files ${quoted} deletes, and no part of the command line ran.`,
     `Your worktree is ${root}.`,
-    unclear.some(([name]) => name === 'rm') && `Write the full path, for example "rm -rf ${root}/dist". `
-      + 'Do not use a relative path after "cd", a variable, "~", braces, or a pattern that starts with "."; name each file.',
-    git && `Name the directory that you mean, for example "git -C ${root} ${[git.subcommand, ...git.args].join(' ')}".`,
+    unclear.some(([name]) => name === 'rm') && `Write the full path, for example: rm -rf "${root}/dist". `
+      + 'A variable works if the same command line first sets it to a literal value. '
+      + 'Do not use a relative path after "cd", braces, or a pattern that starts with "."; name each file.',
+    git && `Name the directory that you mean, for example: git -C "${root}" ${[git.subcommand, ...git.args].join(' ')}`,
     hidesTargets && 'Name each target directly, with no "xargs", "GIT_DIR=", or "GIT_WORK_TREE=" in the line.',
   ].filter(Boolean).join(' ');
 }

@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { claudeCall, claudeConfirm, claudeDeny, hookRunner, PASS } from './hook-process.mjs';
+import { claudeCall, claudeConfirm, claudeDeny, hookRunner, PASS, runHook } from './hook-process.mjs';
 
 const runCommand = (command) => hookRunner('bash:destructive-command')(claudeCall('Bash', { command }));
 
@@ -73,7 +73,10 @@ symlinkSync(main, join(worktree, 'chain/b/out'));
 symlinkSync(main, join(worktree, 'app/[id]/linked'));
 
 function runIn(cwd, command, { tool = 'Bash', harness } = {}) {
-  return hookRunner('bash:destructive-command')({ ...claudeCall(tool, { command }), cwd }, harness);
+  return runHook(harness ?? 'claude', { ...claudeCall(tool, { command }), cwd }, {
+    hookId: 'bash:destructive-command',
+    env: { HOME: join(sandbox, 'home') },
+  });
 }
 
 const allowedInWorktree = [
@@ -158,7 +161,6 @@ const deniedInWorktree = [
   'rm -rf .*',
   'rm -rf $BUILD_DIR',
   'rm -rf `pwd`',
-  'rm -rf ~/notes',
   'rm -rf {dist,../main}',
   'ls | xargs rm -rf',
   'ls | xargs rm -rf 2>/dev/null',
@@ -211,12 +213,93 @@ for (const command of ['cd app && npm test && cd .. && rm -rf dist', 'rm -rf $DI
   test(`asks in the main checkout: ${command}`, () => assertAsks(runIn(main, command)));
 }
 
+const followed = [
+  'OUT=dist; rm -rf "$OUT"',
+  'OUT=dist; rm -rf ${OUT}',
+  'export OUT=dist && rm -rf "$OUT"',
+  'A=packages; B="$A/one"; rm -rf "$B"',
+  'for d in dist app/dist; do rm -rf "$d"; done',
+  'OUT=dist; rm -rf "${OUT:-build}"',
+  'OUT=dist; rm -rf "${OUT:?}"',
+  'rm -rf "$PWD/dist"',
+  'D=app; cd "$D" && rm -rf dist',
+  `D=${worktree}; git -C "$D" reset --hard`,
+  'git -C "$PWD" clean -fd',
+  "rm -rf '$OUT'",
+  'set -euo pipefail\nOUT=dist\nrm -rf "$OUT"/*',
+  'OUT=dist; OUT=../main rm -rf "$OUT"',
+];
+for (const command of followed) {
+  test(`follows a variable in a linked worktree: ${command}`, () => assert.deepEqual(runIn(worktree, command), PASS));
+}
+
+const followedOutside = [
+  'OUT=; rm -rf "$OUT"',
+  'OUT=; rm -rf "$OUT/"',
+  'OUT=../main; rm -rf "$OUT"',
+  'OUT=dist; OUT=../main; rm -rf "$OUT"',
+  'D=../main; E=$D; rm -rf $E',
+  'for d in dist ../main; do rm -rf "$d"; done',
+  'OUT=dist; rm -rf "${OUT:-../main}"',
+  'OUT=dist; rm -rf "$OUT/../.."',
+  'rm -rf ~/notes',
+  'rm -rf ~',
+  'rm -rf "$HOME/notes"',
+  `D=${main}; git -C "$D" reset --hard`,
+  `for D in ${worktree} ${main}; do git -C "$D" reset --hard; done`,
+];
+for (const command of followedOutside) {
+  test(`asks for the value of a variable: ${command}`, () => assertAsks(runIn(worktree, command)));
+}
+
+const notFollowed = [
+  'rm -rf "$DIR/"',
+  'OUT=dist rm -rf "$OUT"',
+  'rm -rf "$OUT"; OUT=dist',
+  'OUT=$(pwd); rm -rf "$OUT"',
+  'OUT=`pwd`; rm -rf "$OUT"',
+  'OUT=dist; read OUT; rm -rf "$OUT"',
+  'OUT=dist; eval "$X"; rm -rf "$OUT"',
+  'OUT=dist; source env.sh; rm -rf "$OUT"',
+  'OUT=dist; unset OUT; rm -rf "$OUT/"',
+  'rm -rf "$1"',
+  'A=(dist); rm -rf "${A[0]}"',
+  'OUT=dist; rm -rf "${OUT%/*}"',
+  'OUT=dist; rm -rf $OUT:h',
+  'if true; then OUT=dist; fi; rm -rf "$OUT"',
+  '(OUT=dist); rm -rf "$OUT"',
+  'OUT=dist | cat; rm -rf "$OUT"',
+  'false && OUT=dist; rm -rf "$OUT"',
+  'OUT=dist; for i in 1 2; do rm -rf "$OUT"; OUT=/etc; done',
+  'OUT="a b"; rm -rf $OUT',
+  'OUT="*"; rm -rf $OUT',
+  'cd app && rm -rf "$PWD/dist"',
+  'set OUT dist; rm -rf $OUT',
+  '$OUT = "dist"; rm -rf $OUT',
+  `export OUT=dist; bash -c 'rm -rf "$OUT"'`,
+  'bash -c "OUT=dist; rm -rf $OUT/"',
+];
+for (const command of notFollowed) {
+  test(`denies a value that is not known: ${command}`, () => assertDenies(runIn(worktree, command)));
+}
+
+test('gives an example that passes for a worktree path with spaces', () => {
+  const spaced = join(sandbox, 'work tree');
+  git('-C', main, 'worktree', 'add', '--quiet', '--detach', spaced);
+  const reason = JSON.parse(runIn(spaced, 'rm -rf $DIR').stdout).hookSpecificOutput.permissionDecisionReason;
+  const [, example] = reason.match(/for example: (rm -rf "[^"]+")/);
+  assert.deepEqual(runIn(spaced, example), PASS);
+});
+
+test('follows no variable in the main checkout', () => assertAsks(runIn(main, 'OUT=dist; rm -rf "$OUT"')));
+
 const root = realpathSync(worktree);
 const blocked = (command, advice) => `Blocked: the hook cannot tell which files "${command}" deletes, `
   + `and no part of the command line ran. Your worktree is ${root}. ${advice}`;
-const rmAdvice = `Write the full path, for example "rm -rf ${root}/dist". Do not use a relative path after "cd", `
-  + 'a variable, "~", braces, or a pattern that starts with "."; name each file.';
-const gitAdvice = `Name the directory that you mean, for example "git -C ${root} reset --hard".`;
+const rmAdvice = `Write the full path, for example: rm -rf "${root}/dist". A variable works if the same command line `
+  + 'first sets it to a literal value. Do not use a relative path after "cd", braces, or a pattern that starts '
+  + 'with "."; name each file.';
+const gitAdvice = `Name the directory that you mean, for example: git -C "${root}" reset --hard`;
 const HIDDEN_ADVICE = 'Name each target directly, with no "xargs", "GIT_DIR=", or "GIT_WORK_TREE=" in the line.';
 
 // Each pair is a blocked line, and the same line written as the guidance says.
