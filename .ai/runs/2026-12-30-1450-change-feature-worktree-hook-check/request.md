@@ -1,0 +1,1 @@
+"Really, I just want to make it to where it's unlikely that an agent will accidentally delete files that I need. [...] I like the hook where it needs to ask for it, but I just need a thing that basically checks if it's running in its own work tree, then let it do what it needs to."
