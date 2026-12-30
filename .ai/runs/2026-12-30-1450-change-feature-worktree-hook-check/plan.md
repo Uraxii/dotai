@@ -115,21 +115,22 @@ Not used: the log of ECC itself (`session-activity-tracker.js`). It has 787 line
 ## 5. Shell rules and Opengrep
 
 - Shells: Bash and sh (3.2, and 5.1 or later), PowerShell (5.1 and 7), fish (3.6 or later), zsh, xonsh.
-- Content: code smells, and commands that are easy to read and approve.
-- They are a part of code quality. An agent gets only the rules for the shell that it uses, one time.
-- Code smells do not block. Opengrep detects, and the linked rule gives the guidance. A long program inside a command gets guidance too: put it in a file.
+- Only script files that an agent creates or changes. Not the commands that an agent runs in its shell tool.
+- Content: code smells in script files.
+- They are a part of code quality. An agent gets only the rules for the shell of the script file, one time.
+- Code smells do not block. Opengrep detects, and the linked rule gives the guidance.
 - The link: the `detectors` line of the guidance file names the Opengrep rule ID (recommended, not confirmed by the user).
 - Opengrep is a general checker for the code-quality hooks, in each language that it supports, and not only for shells. Its findings help to give the correct guidance.
 - Opengrep is required. A check at session start gives the install command if it is missing. The agent asks the user before it installs. The hook installs nothing.
 
 Done when: each shell has its rules, and a session without Opengrep gives the guidance.
 
-Limit: Opengrep does not list PowerShell, fish, zsh, or xonsh. Its Bash support is not tested yet.
+Limit: Opengrep does not list PowerShell, fish, zsh, or xonsh. For Bash, it can check only a few rules reliably (tested by C with version 2.2.0).
 
 ## 6. Reference files
 
 - One file for each shell: "for this type of work, write it like this."
-- Tasks: find files, repeat a step for many files, change text, use JSON, run checks, handle errors, download a file, use a temporary folder, run a longer program.
+- Tasks: find files, repeat a step for many files, change text, use JSON, run checks, handle errors, download a file, use a temporary folder. Only for script files.
 
 Done when: each example that can run here is tested, and the others are marked.
 
