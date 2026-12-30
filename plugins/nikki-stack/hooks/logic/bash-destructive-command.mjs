@@ -8,13 +8,24 @@ export const profiles = ['minimal', 'standard', 'strict'];
 const SHARED_BRANCH = /^(.*:)?(refs\/heads\/)?(main|master|develop|trunk)$/;
 const SQL_CLIENTS = new Set(['psql', 'mysql', 'mariadb', 'sqlite3', 'sqlcmd', 'duckdb']);
 const DESTRUCTIVE_SQL = /\b(drop\s+(table|database|schema)|delete\s+from|truncate\s+\w+|alter\s+table\b[^;]*?\bdrop\s+column)\b/i;
-const LINKED_GITDIR = /^gitdir: .*[/\\]worktrees[/\\][^/\\]+\s*$/;
+const LINKED_GITDIR = /^gitdir: (.*[/\\]worktrees[/\\][^/\\\r\n]+)\s*$/;
 // xargs and these variables give a command targets that its words do not show.
 const HIDDEN_TARGETS = /\bxargs\b|\bGIT_(DIR|WORK_TREE)=/;
 const QUIET_REDIRECT = /(?<=\s)(\d|&)?>{1,2}\s*(&\d|\/dev\/null)/g;
 // A pattern such as `.*` can match `.git` or `..`.
 const HIDDEN_PATTERN = /(^|\/)\.[^/]*[*?[]/;
 const MAX_DIRECTORY_CHANGES = 8;
+// Bounds on the work for one command line. Above them the user is asked.
+const MAX_COMMAND_LENGTH = 50_000;
+const MAX_GLOB_MATCHES = 2000;
+const MAX_PATH_CHECKS = 2000;
+// How much of the commands of a line a message shows.
+const SHOWN_CHARACTERS = 2000;
+const SHOWN_CHARACTERS_PER_COMMAND = { min: 80, max: 400 };
+const MAX_SHOWN_COMMANDS = 60;
+// These paths name a process, and the shell that runs the line is not the process of this check.
+const PROCESS_PATH = /\/proc\/(self|thread-self|\d+)(\/|$)/;
+const LOOP_OR_FUNCTION = /\b(for|while|until|repeat|foreach|function)\b|\(\s*\)/;
 
 const has = (args, ...options) => args.some((arg) => options.includes(arg));
 const hasFlag = (args, letters) => args.some((arg) => new RegExp(`^-\\w*[${letters}]`).test(arg));
@@ -62,10 +73,12 @@ function isRecursiveForceDelete([name, ...args]) {
   return /^(remove-item|rm|ri|rd|rmdir|del)$/i.test(name) && /-recurse\b/i.test(args) && /-force\b/i.test(args);
 }
 
+const ruleOf = ({ subcommand }) => (Object.hasOwn(destructiveGit, subcommand) ? destructiveGit[subcommand] : null);
+
 function destructiveEffect(words) {
   const git = gitCall(words);
   if (!git) return isRecursiveForceDelete(words) ? 'permanently delete files and directories' : null;
-  const rule = destructiveGit[git.subcommand];
+  const rule = ruleOf(git);
   return rule?.matches(git.args) ? rule.effect : null;
 }
 
@@ -77,13 +90,20 @@ const realPath = (path) => (
 const pathFrom = (directory, path) => (isAbsolute(path) ? path : `${directory}/${path}`);
 
 function linkedWorktree(directory) {
+  if (PROCESS_PATH.test(directory)) return null;
   let root = realPath(directory);
   while (!existsSync(join(root, '.git'))) {
     if (root === dirname(root)) return null;
     root = dirname(root);
   }
   const link = join(root, '.git');
-  return statSync(link).isFile() && LINKED_GITDIR.test(readFileSync(link, 'utf8')) ? root : null;
+  if (!statSync(link).isFile()) return null;
+  const gitdir = LINKED_GITDIR.exec(readFileSync(link, 'utf8'))?.[1];
+  if (!gitdir) return null;
+  // Git writes the path back to the `.git` file. Without it, any directory could claim to be a worktree.
+  const admin = realPath(pathFrom(root, gitdir));
+  const back = pathFrom(admin, readFileSync(`${admin}/gitdir`, 'utf8').trim());
+  return realPath(back) === link ? root : null;
 }
 
 /** Each directory that a command of the line can run in, or null if one cannot be read. */
@@ -109,26 +129,41 @@ function isStrictlyInside(root, path) {
   return !isAbsolute(fromRoot) && !['', '..', '.git'].includes(fromRoot.split(sep)[0]);
 }
 
+function spend(budget, name) {
+  budget[name] -= 1;
+  if (budget[name] < 0) throw new Error(`too many ${name} to check`);
+}
+
 /** What bash can match for each directory prefix of `target` that has a glob. */
-function globbedPrefixes(directory, target) {
+function globbedPrefixes(directory, target, budget) {
   let matches = [isAbsolute(target) ? '/' : directory];
   let globbed = false;
   // One segment at a time: `globSync` misses a name after a link that a glob matched.
   return target.split('/').slice(0, -1).flatMap((segment) => {
     const isGlob = /[*?[]/.test(segment);
     globbed ||= isGlob;
-    matches = matches.flatMap((from) => (isGlob
+    // `globSync` expands braces, and bash does not expand the quoted braces that are left here.
+    if (isGlob && /[{}]/.test(segment)) throw new Error('cannot check braces in a pattern');
+    matches = matches.flatMap((from) => {
+      if (!isGlob) return [`${from}/${segment}`];
       // bash without globstar reads `**` as `*`.
-      ? fs.globSync(segment.replace(/\*+/g, '*'), { cwd: from }).map((name) => `${from}/${name}`)
-      : [`${from}/${segment}`]));
+      return fs.globSync(segment.replace(/\*+/g, '*'), { cwd: from }).map((name) => {
+        spend(budget, 'matches');
+        return `${from}/${name}`;
+      });
+    });
     return globbed ? matches : [];
   });
 }
 
 /** Where an `rm` of a linked worktree deletes: `inside`, `outside`, or `unclear`. */
-function placeOfDelete({ words, values }, { root, directories, changesDirectory }) {
-  const reachesOut = (target, directory) => !isStrictlyInside(root, pathFrom(directory, target))
-    || globbedPrefixes(directory, target).some((match) => !isStrictlyInside(root, `${match}/`));
+function placeOfDelete({ words, values }, { root, directories, changesDirectory, budget }) {
+  const reachesOut = (target, directory) => {
+    spend(budget, 'paths');
+    const path = pathFrom(directory, target);
+    return PROCESS_PATH.test(path) || !isStrictlyInside(root, path)
+      || globbedPrefixes(directory, target, budget).some((match) => !isStrictlyInside(root, `${match}/`));
+  };
   const targets = values.flatMap((found, index) => (index && !words[index].startsWith('-') ? found ?? [null] : []));
   const places = targets.map((target) => {
     if (target === null || HIDDEN_PATTERN.test(target)) return 'unclear';
@@ -155,11 +190,20 @@ function placeOf(command, line) {
   const git = gitCall(command.words);
   const [name, ...args] = command.words;
   const local = git
-    ? destructiveGit[git.subcommand].local
+    ? ruleOf(git).local
     : name === 'rm' && !args.some((arg) => /^-recurse\b/i.test(arg));
   if (!local) return 'outside';
-  if (line.hidesTargets) return 'unclear';
+  if (line.hidesTargets || line.changesFiles) return 'unclear';
   return git ? placeOfGit(git.globalOptions, command.values[2], line) : placeOfDelete(command, line);
+}
+
+/** `ln` or `mv` in the line can change where a path leads after this check. */
+const changesFiles = (commands) => commands.some(({ words }) => words.some((word) => /(^|[/`])(ln|mv)$/.test(word)));
+
+/** True if the line can change the directory in a way that `possibleDirectories` does not see. */
+function hidesDirectory(commandLine, commands, changesDirectory) {
+  if (/cdpath/i.test(commandLine) || commands.some(({ words: [name] }) => ['eval', 'source', '.'].includes(name))) return true;
+  return changesDirectory && LOOP_OR_FUNCTION.test(commandLine);
 }
 
 /** The commands to confirm, and those to write again because their place is not clear. */
@@ -168,17 +212,21 @@ function commandsToCheck(cwd, commandLine) {
     const root = linkedWorktree(cwd);
     if (root) {
       const commands = resolvedCommands(commandLine.replace(QUIET_REDIRECT, ' '), { cwd, home: process.env.HOME });
-      const directories = possibleDirectories(cwd, commands);
+      const changesDirectory = commands.some(({ words: [name] }) => name === 'cd' || name === 'pushd');
+      const directories = hidesDirectory(commandLine, commands, changesDirectory)
+        ? null : possibleDirectories(cwd, commands);
       const line = {
         root,
         directories: directories?.every((directory) => linkedWorktree(directory) === root) ? directories : null,
-        changesDirectory: commands.some(({ words: [name] }) => name === 'cd' || name === 'pushd'),
+        changesDirectory,
         hidesTargets: HIDDEN_TARGETS.test(commandLine),
+        changesFiles: changesFiles(commands),
+        budget: { matches: MAX_GLOB_MATCHES, paths: MAX_PATH_CHECKS },
       };
       const destructive = commands.filter(({ words }) => destructiveEffect(words));
       const placed = destructive.map((command) => [placeOf(command, line), command.words]);
       const at = (place) => placed.filter(([found]) => found === place).map(([, words]) => words);
-      return { root, toConfirm: at('outside'), unclear: at('unclear'), hidesTargets: line.hidesTargets };
+      return { root, toConfirm: at('outside'), unclear: at('unclear'), line };
     }
   } catch {
     // A path that cannot be checked gets the confirmation.
@@ -186,33 +234,70 @@ function commandsToCheck(cwd, commandLine) {
   return { toConfirm: shellCommands(commandLine), unclear: [] };
 }
 
+/** Makes control and format characters visible, and removes the middle of a long text. */
+function shown(text, limit = SHOWN_CHARACTERS_PER_COMMAND.max) {
+  const safe = text.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu,
+    (char) => `<U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}>`);
+  if (safe.length <= limit) return safe;
+  const tail = Math.floor(limit / 4);
+  return `${safe.slice(0, limit - tail)} [... ${safe.length - limit} more characters] ${safe.slice(-tail)}`;
+}
+
+/** One text for each command, so that the start of each one stays visible. */
+function listed(commands, textOf) {
+  const { min, max } = SHOWN_CHARACTERS_PER_COMMAND;
+  const limit = Math.min(max, Math.max(min, Math.floor(SHOWN_CHARACTERS / commands.length)));
+  const texts = commands.slice(0, MAX_SHOWN_COMMANDS).map((words) => textOf(shown(words.join(' '), limit), words));
+  const more = commands.length - texts.length;
+  return more > 0 ? [...texts, `The line has ${more} more destructive commands.`] : texts;
+}
+
 /** Tells the agent how to write the path, so that the check can read it. */
-function guidance({ root, unclear, hidesTargets }) {
-  const quoted = unclear.map((words) => `"${words.join(' ')}"`).join(' and ');
+function guidance({ root, unclear, line }) {
+  const quoted = listed(unclear, (text) => `"${text}"`).join(' and ');
   const git = unclear.map(gitCall).find(Boolean);
   return [
     `Blocked: the hook cannot tell which files ${quoted} deletes, and no part of the command line ran.`,
     `Your worktree is ${root}.`,
     unclear.some(([name]) => name === 'rm') && `Write the full path, for example: rm -rf "${root}/dist". `
-      + 'A variable works if the same command line first sets it to a literal value. '
+      + 'A variable also works in a line of simple commands joined with ";", "&&", or a new line, '
+      + 'when the line uses its name only to set and to read it, '
+      + `for example: D="${root}/dist" && rm -rf "$D". `
       + 'Do not use a relative path after "cd", braces, or a pattern that starts with "."; name each file.',
-    git && `Name the directory that you mean, for example: git -C "${root}" ${[git.subcommand, ...git.args].join(' ')}`,
-    hidesTargets && 'Name each target directly, with no "xargs", "GIT_DIR=", or "GIT_WORK_TREE=" in the line.',
+    git && `Name the directory that you mean, for example: git -C "${root}" ${shown([git.subcommand, ...git.args].join(' '))}`,
+    line.hidesTargets && 'Name each target directly, with no "xargs", "GIT_DIR=", or "GIT_WORK_TREE=" in the line.',
+    line.changesFiles && 'Run "ln" and "mv" in a command line of their own, before the delete.',
   ].filter(Boolean).join(' ');
 }
 
 const warning = (command, effect) => `"${command}" can ${effect}.`;
 
+// A cheap test, in linear time, for a line that can destroy something.
+function canDestroy(commandLine) {
+  const text = commandLine.replace(/[\\'"]/g, '');
+  const deletes = /\b(rm|ri|rd|rmdir|del|remove-item)\b/i.test(text) && text.includes('-');
+  const usesGit = /\bgit\b/.test(text)
+    && Object.keys(destructiveGit).some((name) => new RegExp(`\\b${name}\\b`).test(text));
+  return deletes || usesGit || /\b(drop|delete|truncate)\b/i.test(text);
+}
+
+const unchecked = (commandLine, why) => ({ confirm: `${why} Read it before you approve it: "${shown(commandLine)}"` });
+
+/** The result when the check fails or takes too long, so that the line does not pass. */
+export const onFailure = ({ tool }) => (canDestroy(tool.command)
+  ? unchecked(tool.command, 'The check of this command failed or took too long.') : null);
+
 export function run({ tool, cwd }) {
+  if (tool.command.length > MAX_COMMAND_LENGTH) {
+    return canDestroy(tool.command) ? unchecked(tool.command, 'This command is too long to check.') : null;
+  }
   const commands = shellCommands(tool.command);
   const checked = commandsToCheck(cwd, tool.command);
   if (checked.unclear.length) return { deny: guidance(checked) };
-  const warnings = checked.toConfirm.flatMap((words) => {
-    const effect = destructiveEffect(words);
-    return effect ? [warning(words.join(' '), effect)] : [];
-  });
+  const destructive = checked.toConfirm.filter((words) => destructiveEffect(words));
+  const warnings = listed(destructive, (text, words) => warning(text, destructiveEffect(words)));
   const usesSqlClient = commands.flat().some((word) => SQL_CLIENTS.has(word));
   const sql = usesSqlClient && DESTRUCTIVE_SQL.exec(tool.command)?.[0];
-  if (sql) warnings.push(warning(sql, 'permanently delete data from the database'));
+  if (sql) warnings.push(warning(shown(sql), 'permanently delete data from the database'));
   return warnings.length ? { confirm: warnings.join(' ') } : null;
 }

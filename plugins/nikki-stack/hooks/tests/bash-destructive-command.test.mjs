@@ -219,7 +219,6 @@ const followed = [
   'export OUT=dist && rm -rf "$OUT"',
   'A=packages; B="$A/one"; rm -rf "$B"',
   'for d in dist app/dist; do rm -rf "$d"; done',
-  'OUT=dist; rm -rf "${OUT:-build}"',
   'OUT=dist; rm -rf "${OUT:?}"',
   'rm -rf "$PWD/dist"',
   'D=app; cd "$D" && rm -rf dist',
@@ -240,7 +239,6 @@ const followedOutside = [
   'OUT=dist; OUT=../main; rm -rf "$OUT"',
   'D=../main; E=$D; rm -rf $E',
   'for d in dist ../main; do rm -rf "$d"; done',
-  'OUT=dist; rm -rf "${OUT:-../main}"',
   'OUT=dist; rm -rf "$OUT/../.."',
   'rm -rf ~/notes',
   'rm -rf ~',
@@ -274,6 +272,8 @@ const notFollowed = [
   'OUT="a b"; rm -rf $OUT',
   'OUT="*"; rm -rf $OUT',
   'cd app && rm -rf "$PWD/dist"',
+  'OUT=dist; rm -rf "${OUT:-build}"',
+  'OUT=dist; rm -rf "${OUT:-../main}"',
   'set OUT dist; rm -rf $OUT',
   '$OUT = "dist"; rm -rf $OUT',
   `export OUT=dist; bash -c 'rm -rf "$OUT"'`,
@@ -291,13 +291,20 @@ test('gives an example that passes for a worktree path with spaces', () => {
   assert.deepEqual(runIn(spaced, example), PASS);
 });
 
+test('gives a variable example that passes', () => {
+  const reason = JSON.parse(runIn(worktree, 'rm -rf $DIR').stdout).hookSpecificOutput.permissionDecisionReason;
+  const [, example] = reason.match(/for example: (D="[^"]+" && rm -rf "\$D")/);
+  assert.deepEqual(runIn(worktree, example), PASS);
+});
+
 test('follows no variable in the main checkout', () => assertAsks(runIn(main, 'OUT=dist; rm -rf "$OUT"')));
 
 const root = realpathSync(worktree);
 const blocked = (command, advice) => `Blocked: the hook cannot tell which files "${command}" deletes, `
   + `and no part of the command line ran. Your worktree is ${root}. ${advice}`;
-const rmAdvice = `Write the full path, for example: rm -rf "${root}/dist". A variable works if the same command line `
-  + 'first sets it to a literal value. Do not use a relative path after "cd", braces, or a pattern that starts '
+const rmAdvice = `Write the full path, for example: rm -rf "${root}/dist". A variable also works in a line of `
+  + 'simple commands joined with ";", "&&", or a new line, when the line uses its name only to set and to read it, '
+  + `for example: D="${root}/dist" && rm -rf "$D". Do not use a relative path after "cd", braces, or a pattern that starts `
   + 'with "."; name each file.';
 const gitAdvice = `Name the directory that you mean, for example: git -C "${root}" reset --hard`;
 const HIDDEN_ADVICE = 'Name each target directly, with no "xargs", "GIT_DIR=", or "GIT_WORK_TREE=" in the line.';

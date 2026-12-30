@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { outcome, PASS, PLUGIN_ROOT, runHook, runLogic, startLogic } from './hook-process.mjs';
+import { claudeConfirm, claudeDeny, outcome, PASS, PLUGIN_ROOT, runHook, runLogic, startLogic } from './hook-process.mjs';
 
 const shellCallInputs = {
   claude: (command) => ({
@@ -307,3 +307,32 @@ for (const event of ['PreToolUse', 'pretool', 'constructor']) {
     });
   });
 }
+
+// A logic file that declares `onFailure` gets that result when its check fails or takes too long.
+const guarded = (check) => `${check};
+export const onFailure = ({ tool }) => (tool.command.startsWith('delete') ? { confirm: 'The check failed.' } : null)`;
+const failingChecks = {
+  throws: `() => { throw new Error('boom'); }`,
+  'never returns': '() => { for (;;); }',
+  'runs a regular expression with no end': `() => /^(a+)+$/.test('${'a'.repeat(40)}!')`,
+  'returns a result with no text': `() => ({ deny: '' })`,
+  'ends the process': '() => process.exit(3)',
+};
+for (const [name, check] of Object.entries(failingChecks)) {
+  test(`gives the declared result when the check ${name}`, () => {
+    const result = runLogic(guarded(check), 'claude', shellCallInputs.claude('delete x'), { timeout: 9000 });
+    assert.equal(result.stdout, claudeConfirm('The check failed.'));
+    assert.match(result.stderr, /nikki-stack: hook test:logic failed: /);
+    assert.equal(result.exitCode, 0);
+  });
+}
+
+test('gives no result for a failed check of a command that the logic file does not name', () => {
+  const result = runLogic(guarded(failingChecks.throws), 'claude', shellCallInputs.claude('ls'));
+  assert.equal(result.stdout, '');
+});
+
+test('gives the result of a check that works, when the logic file declares a failure result', () => {
+  const result = runLogic(guarded(`() => ({ deny: 'No.' })`), 'claude', shellCallInputs.claude('delete x'));
+  assert.equal(result.stdout, claudeDeny('No.'));
+});
