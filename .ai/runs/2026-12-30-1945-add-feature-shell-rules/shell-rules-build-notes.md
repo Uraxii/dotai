@@ -11,7 +11,7 @@ The 32 guidelines are in `shell-guideline-inventory.md`. Their sources are in `s
 - No linter: "I think what we can do is just detect the file names. And or the file types that are being worked on, and then issue guidance like we're doing for the rest of them."
 - The 16 rules for Bash, sh, and PowerShell, two reference files, and no Opengrep: "That is fine. With no open grep."
 - Later, also the 8 rules for zsh, fish, and xonsh: "okay. Let's support those."
-- **No reference files:** "the reference files themselves need to be broken into individual guidelines. [...] the guidelines are what are given on certain file types". So item 6 is now part 2 of the inventory, with 8 guidelines. **The user did not examine that part yet.**
+- **No reference files:** "the reference files themselves need to be broken into individual guidelines. [...] the guidelines are what are given on certain file types". So item 6 is now part 2 of the inventory, with 8 guidelines. The user accepted them. The user also thinks that there are too few guidelines, so more can come after the user selects references from `shell-references.md`.
 
 **Dropped with Opengrep:** its checks for the other languages (item 5a), the check at session start, and its official skill (item 8). The research on Opengrep and the other linters is in the commits `8da946a3` and `7a1ca299` of this branch.
 

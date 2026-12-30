@@ -3,7 +3,7 @@
 **32 guidelines, not built yet.** Each one becomes one file in `guidelines/`.
 
 - **Part 1: 24 guidelines about smells.** The user selected these on 2026-12-30.
-- **Part 2: 8 guidelines about script tasks.** They replace the reference files. The user asked for them, and did not examine the list yet.
+- **Part 2: 8 guidelines about script tasks.** They replace the reference files. The user accepted them.
 
 - They are for script files that an agent creates or changes.
 - The agent gets the rules of a shell one time, when it first reads or edits a file of that shell. No rule blocks.
