@@ -2,7 +2,7 @@ Main orchestrator: this session. Branch: claude/guard-guidance, from develop. On
 A stage starts only after the user says so. The details are in plan.md.
 
 - [ ] Stage 1: A. Guidance method (item 1)
-- [ ] Stage 1: B. Pipeline (items 3 and 7)
+- [x] Stage 1: B. Pipeline (items 3 and 7). Merged into claude/guard-guidance. Not tested in Codex, Copilot, and Devin
 - [ ] Stage 1: C. Shell research (recommendations for items 5 and 6, no build)
 - [ ] Stage 2: D. Guard (item 2). Blocked by: A
 - [ ] Stage 2: E. Log (item 4). Blocked by: A, B
