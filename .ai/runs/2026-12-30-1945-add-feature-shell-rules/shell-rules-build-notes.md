@@ -2,14 +2,15 @@
 
 This file is for the agent that builds items 5 and 6. Nothing is built. The facts are from the branch `claude/guard-guidance` at `7e0cde5c`, and from tests on 2026-12-30. **[T]** = tested here.
 
-The 16 rules are in `shell-smell-inventory.md`. Their sources are in `shell-guidance-recommendations.md`.
+The 24 rules are in `shell-smell-inventory.md`. Their sources are in `shell-guidance-recommendations.md`.
 
 ## Decisions of the user
 
 - The rules are for script files that an agent creates or changes, not for commands in the shell tool.
 - They are guidance. Nothing blocks.
 - No linter: "I think what we can do is just detect the file names. And or the file types that are being worked on, and then issue guidance like we're doing for the rest of them."
-- The 16 rules, two reference files, and no Opengrep: "That is fine. With no open grep."
+- The 16 rules for Bash, sh, and PowerShell, two reference files, and no Opengrep: "That is fine. With no open grep."
+- Later, also the 8 rules for zsh, fish, and xonsh: "okay. Let's support those." The user did not ask for reference files for these shells.
 
 **Dropped with Opengrep:** its checks for the other languages (item 5a), the check at session start, and its official skill (item 8). The research on Opengrep and the other linters is in the commits `8da946a3` and `7a1ca299` of this branch.
 
@@ -30,10 +31,10 @@ The extension comes first. Thus a `.sh` file with `#!/bin/sh` or `#!/usr/bin/env
 
 | File | Change |
 |---|---|
-| `skills/principle-code-quality/guidelines/` | 16 new rules, in the form that orchestrator A defines. Leave `detectors:` empty. The rule for all shells has the languages `bash, powershell` |
-| `hooks/code-quality/languages.json` | `shell` becomes `bash`. Move `.zsh` and `.zsh-theme` to `zsh`, so that these files do not get the Bash rules. No rule uses `shell` now |
-| `hooks/code-quality/rule-files.mjs` | `SHEBANG_LANGUAGES` has only `python` and `node`. Add `sh`, `bash`, and `dash` as `bash`, and `pwsh` as `powershell` |
-| `hooks/tests/` | A test that a `.sh` file, a `.ps1` file, and a file with only a `#!` line get their rules one time |
+| `skills/principle-code-quality/guidelines/` | 24 new rules, in the form that orchestrator A defines. Leave `detectors:` empty. The rule for all shells has the languages `bash, powershell, zsh, fish, xonsh`. Its example is for Bash, so check that the text is clear for the others |
+| `hooks/code-quality/languages.json` | `shell` becomes `bash`. Move `.zsh` and `.zsh-theme` to `zsh`. Add `fish` (`.fish`) and `xonsh` (`.xsh`). No rule uses `shell` now |
+| `hooks/code-quality/rule-files.mjs` | `SHEBANG_LANGUAGES` has only `python` and `node`. Add `sh`, `bash`, and `dash` as `bash`, `pwsh` as `powershell`, and `zsh`, `fish`, and `xonsh` as their own |
+| `hooks/tests/` | A test that a file of each shell, and a file with only a `#!` line get their rules one time |
 
 No new hook, no runner, and no change to the wiring of the harnesses.
 
@@ -53,12 +54,12 @@ No new hook, no runner, and no change to the wiring of the harnesses.
 
 - Place: `skills/principle-code-quality/references/`. The rule text gives the full path, so that the agent can read the file in each harness.
 - The recommendation is two files, Bash and PowerShell, with only the work that occurs in a script. See the other file.
-- **Shells for the tests [T]**, all outside the repository: `MISE_DATA_DIR=<temporary folder> mise install shellcheck powershell`. PowerShell needed `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`.
+- **Shells for the tests [T]**, all outside the repository: `MISE_DATA_DIR=<temporary folder> mise install powershell conda:zsh conda:fish`, and `uv pip install --target <temporary folder> xonsh`. PowerShell needed `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`.
 - Mark the examples for Bash 3.2 and PowerShell 5.1 as "not tested". They cannot run here.
 
 ## Do not build
 
-- Rules or files for zsh, fish, and xonsh.
+- Reference files for zsh, fish, and xonsh.
 - A linter, a custom check, or Opengrep.
 - Guidance or a block for commands in the shell tool.
 - Changes to the guard.

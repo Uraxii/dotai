@@ -3,7 +3,7 @@
 The user selected the guidance from this file. Nothing is built. The short list is in `shell-smell-inventory.md`.
 
 - **Scope:** script files that an agent creates or changes. Not the commands that an agent runs in its shell tool.
-- **Recommended: 16 rules**, for Bash and sh, and for PowerShell. **Only if you use the shell: 8 rules**, for zsh, fish, and xonsh. **Leave out: 10.**
+- **Selected: 24 rules.** 16 for Bash, sh, and PowerShell, and 8 for zsh, fish, and xonsh. **Left out: 10.**
 - All rules are guidance. No rule blocks, and no linter checks them. The hook finds the type of the file and sends the rules of that shell one time, as for the other languages. The user decided this.
 - In each table, the most valuable rule is first.
 
@@ -68,9 +68,9 @@ Tested with 7.7.1. The facts about 5.1 come from the documentation.
 | `ps.version.windows-powershell` | 5.1 has no `&&`, `??`, or ternary, and other encodings. **Not tested here** | `npm ci && npm test` | `npm ci; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; npm test` | If the script must run in Windows PowerShell 5.1, do not use `&&`, `??`, or a ternary. In 5.1, `>` writes UTF-16 and `-Encoding utf8` adds a BOM. For UTF-8 with no BOM, use `[IO.File]::WriteAllText($fullPath, $text)`. Keep the script itself in ASCII | [about_Pipeline_Chain_Operators](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_pipeline_chain_operators), [about_Character_Encoding](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_character_encoding) |
 | `ps.comparison.greater-than` | `>` writes a file. Tested: the file `9` was made | `if ($n > 9)` | `if ($n -gt 9)` | Compare with `-gt`, `-lt`, and `-eq`. `>` writes to a file and can overwrite it | PSScriptAnalyzer [PossibleIncorrectUsageOfRedirectionOperator](https://github.com/PowerShell/PSScriptAnalyzer/blob/main/docs/Rules/PossibleIncorrectUsageOfRedirectionOperator.md) |
 
-## zsh, fish, and xonsh: only if you use them
+## zsh, fish, and xonsh: build 8
 
-Recommendation: do not build these now. The smells are real, and all were tested, but scripts in these shells are rare. A rule costs nothing for an agent that does not open such a file, so they are cheap to add if you want them.
+The recommendation was not to build these now, because scripts in these shells are rare. The user decided to support them. All were tested.
 
 | ID | What goes wrong | Bad | Good | Guidance text | Source |
 |---|---|---|---|---|---|
@@ -108,6 +108,6 @@ This changes the main plan, which has one file for each shell.
 
 ## Decided by the user
 
-- Build the 16 recommended rules for Bash, sh, and PowerShell. Not the 8 rules for zsh, fish, and xonsh.
+- Build all 24 rules: the 16 for Bash, sh, and PowerShell, and the 8 for zsh, fish, and xonsh.
 - Build two reference files, for Bash and PowerShell.
 - No linter for the shell rules, and no Opengrep in this work.
