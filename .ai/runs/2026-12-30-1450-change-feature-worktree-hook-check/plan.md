@@ -58,6 +58,7 @@ The skill `principle-write-a-skill` already says when to use a hook. It does not
 - **The guidance file:** a template with metadata such as `id` and `enabled`, and how to write the text: name the safer method, and say what to do if the agent still needs the action.
 - **How to deliver it:** which event, one time for each agent and session, the field with the guidance IDs for the log, and what occurs when a file is missing.
 - **The harnesses:** what Claude Code, Codex, Copilot, and Devin can do, and the fallback. The facts are in `harness-facts.md`.
+- **Node and the harness adapter:** hooks are written in Node. The logic is written one time, and an adapter translates it for each harness. The skill has a template for the adapter.
 - **Good and bad examples.** The code-quality rules and the Markdown guidance exist now, so they are the first examples.
 - The step **Write** in the workflow `author-skill` names the file for work on hook guidance.
 
@@ -116,6 +117,7 @@ Not used: the log of ECC itself (`session-activity-tracker.js`). It has 787 line
 - Content: code smells, and commands that are easy to read and approve.
 - They are a part of code quality. An agent gets only the rules for the shell that it uses, one time.
 - Block only a long program inside a command. The guidance then says to put it in a file.
+- Opengrep is a general checker for the code-quality hooks, in each language that it supports, and not only for shells. Its findings help to give the correct guidance.
 - Opengrep is required. A check at session start gives the install command if it is missing. The agent asks the user before it installs. The hook installs nothing.
 
 Done when: each shell has its rules, and a session without Opengrep gives the guidance.
