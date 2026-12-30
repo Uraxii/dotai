@@ -137,7 +137,9 @@ Done when: an agent that creates a script in one of these shells gets the rules 
 ## 6. Guidelines for script tasks
 
 - No reference files. Each task becomes its own guideline, and the hook gives it by file type, the same as the rules in item 5.
-- 8 guidelines, accepted by the user. More can come: C looks for them after the user selects the references. Open question: do the three for temporary folders keep the automatic delete? They are in part 2 of `shell-guideline-inventory.md` on the branch `claude/guard-guidance-shells`.
+- 8 guidelines, accepted by the user. The user also accepted the 43 candidates with their corrections, and wants a dry run in scripts and guidelines for style. C makes the final inventory.
+- A script can delete its own temporary folder, but C tests this first. `set -e` is not required.
+- The 8 guidelines are in part 2 of `shell-guideline-inventory.md` on the branch `claude/guard-guidance-shells`.
 
 Done when: an agent that creates a script gets these guidelines one time, and each example that can run here is tested.
 
