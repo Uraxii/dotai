@@ -1,6 +1,8 @@
 # Candidates for more shell guidelines
 
-**31 candidates.** The user did not select them yet, and they are not in `shell-guideline-inventory.md`. All are recommended. In each table, the most valuable one is first.
+**43 candidates: 31 in part A, and 12 for hardening in part B.** The user did not select them yet, and they are not in `shell-guideline-inventory.md`. All are recommended. In each table, the most valuable one is first. Part C has the changes to accepted guidelines, and the decisions.
+
+# Part A: general
 
 **Where they come from**
 
@@ -58,15 +60,43 @@
 
 I found no more for fish and xonsh alone. They get the shared ones.
 
+# Part B: hardening (12)
+
+The user asked for this. One agent researched and tested the first table, and a second one the PowerShell table. Each guideline says when it applies, so that small scripts do not get unnecessary code.
+
+## Bash, sh, zsh, fish, xonsh (7)
+
+| Guidance that the agent gets | Good | What it prevents | When it applies | Languages | ID | Source | Tested |
+|---|---|---|---|---|---|---|---|
+| Before a recursive delete, move, or `chmod` of a path that is not fixed, resolve the real path. Continue only if it is inside the expected folder, and use the resolved path | `target=$(CDPATH= cd -- "$1" && pwd -P) \|\| exit 1`, then `case $target in "$root"/?*) ... ;; *) exit 1 ;; esac` | A delete of the wrong folder through `..`, a link, or a wrong argument | The path comes from an argument, a file, or the environment. Not for a fixed path | bash, sh, zsh, fish, xonsh | `shell.delete.prove-scope` | [CWE-22](https://cwe.mitre.org/data/definitions/22.html) | yes, all five |
+| Do not load a settings file with `source` or `.` if others can write it. Read it line by line, and accept only known names | `while IFS='=' read -r key value; do case $key in NAME) name=$value ;; esac; done < app.env` | A setting that runs a command, or that changes `PATH` | The file is not in the same trusted repository | bash, sh, zsh, fish, xonsh | `shell.config.no-source` | [Bash Hackers Wiki](https://flokoe.github.io/bash-hackers-wiki/howto/conffile/), community | yes, not xonsh |
+| Do not use `curl --insecure`, and do not pipe a download into a shell. Save it, compare it with a checksum in the script, then run it | `echo "$sum  i.sh" \| sha256sum -c - && sh i.sh` | Changed or incomplete code that runs | The script runs or installs the download. Not for data | bash, sh, zsh, fish, xonsh | `shell.download.verify` | [CWE-494](https://cwe.mitre.org/data/definitions/494.html), [curl](https://curl.se/docs/manpage.html) | yes |
+| Stop only the processes that the script started. Save the ID with `$!`, then use `kill "$pid"`. Do not use `pkill -f` or `killall` | `node server.js & pid=$!` | A command that stops a different project, or the script itself | The script stops a process | bash, sh, zsh, fish, xonsh | `shell.process.kill-own` | [pgrep manual](https://man7.org/linux/man-pages/man1/pgrep.1.html) | bash |
+| If an argument selects an environment, a mode, or a target, accept only the known values, and stop at others. The dangerous value is never the default | `case ${1:-} in dev\|prod) ;; *) echo "usage: x dev\|prod" >&2; exit 2 ;; esac` | `dve` that selects production | The possible values are a short list | bash, sh, zsh, fish, xonsh | `shell.input.allowed-values` | [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html) | yes, all five |
+| Create a file with private data under `umask 077`, not with `chmod` after it. Never use `chmod 777` | `(umask 077; printf '%s\n' "$key" > key)` | Other users who read the file before `chmod` | Keys, tokens, and private data | bash, sh, zsh, fish, xonsh | `shell.file.private-mode` | [CWE-732](https://cwe.mitre.org/data/definitions/732.html), [Apple](https://developer.apple.com/library/archive/documentation/OpenSource/Conceptual/ShellScripting/ShellScriptSecurity/ShellScriptSecurity.html) | yes, all five |
+| For a script that runs as root, on a schedule, or for a long time: use `sudo` for one command only, set a fixed `PATH`, take a lock if two runs change the same state, and replace the script with `mv`, not with `cp` | `flock -n 9 \|\| exit 1`. `main "$@"; exit` on the last line | A small defect with root rights, a false program, lost changes, and a run that mixes two versions of the script | Only these scripts. Not for a normal script | bash, sh, zsh, fish, xonsh | `shell.operation.root-or-scheduled` | [Apple](https://developer.apple.com/library/archive/documentation/OpenSource/Conceptual/ShellScripting/ShellScriptSecurity/ShellScriptSecurity.html), [flock](https://man7.org/linux/man-pages/man1/flock.1.html), [Kyoto University incident](https://thestack.technology/supercomputer-files-deleted-kyoto-university-hpe/) | yes, `sudo` only in part |
+
+## PowerShell (5)
+
+| Guidance that the agent gets | Good | What it prevents | When it applies | Languages | ID | Source | Tested |
+|---|---|---|---|---|---|---|---|
+| Before a recursive delete of a path from outside, resolve it with `Resolve-Path`, and require that it starts with the allowed folder and a separator. Refuse links: examine `.LinkType` of the item and its parents | `if (-not $full.StartsWith($root, 'Ordinal')) { throw "outside: $full" }`, with a separator at the end of `$root` | A delete of `dist2`, of the root folder, or of a folder behind a link | The path comes from a parameter, a file, or the environment | powershell | `ps.delete.inside-root` | [CWE-22](https://cwe.mitre.org/data/definitions/22.html), [CWE-59](https://cwe.mitre.org/data/definitions/59.html) | yes, with `-WhatIf` |
+| Send a token with `-Authentication Bearer -Token $secure`, not with `-Headers`. For a key in its own header, use `https://` and `-MaximumRedirection 0` | `irm $url -Authentication Bearer -Token $secure` | A key that goes to a different server after a redirect, or without encryption | A request with a secret. Not in 5.1 | powershell | `ps.secret.web-request` | [Invoke-WebRequest](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/invoke-webrequest). The redirect: only our test | yes |
+| Give `[Parameter(Mandatory)]` and `[ValidateSet()]` to a parameter that selects a target. Do not use `$env:` as its default, because defaults are not validated | `[Parameter(Mandatory)][ValidateSet('dev','prod')][string]$Target` | An empty or unexpected target | The value selects an environment, a host, or something to delete | powershell | `ps.parameter.validate` | [about_Functions_Advanced_Parameters](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_functions_advanced_parameters) | yes |
+| Accept a password as `[PSCredential]`, not as `[string]`. Do not save a secret with `Export-Clixml` or `ConvertFrom-SecureString` on Linux or macOS: they do not encrypt there | `param([Parameter(Mandatory)][PSCredential]$Credential)` | A readable password in a file that looks encrypted | The script takes or saves a password | powershell | `ps.secret.credential` | [ConvertFrom-SecureString](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/convertfrom-securestring) | yes |
+| Do not pipe a download into `Invoke-Expression`, and do not use `-SkipCertificateCheck`. Save the file, compare `Get-FileHash` with a checksum in the script, then run it | `if ((Get-FileHash -LiteralPath $file).Hash -ne $sha256) { throw 'wrong checksum' }` | Changed or false code that runs | The script runs or installs the download | powershell | `ps.download.verify` | [CWE-494](https://cwe.mitre.org/data/definitions/494.html), [Get-FileHash](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-filehash) | yes |
+
+# Part C: changes and decisions
+
 ## Number of guidelines for each shell
 
 | Shell | Accepted now | With all candidates and changes |
 |---|---|---|
-| Bash, sh | 15 | 44 |
-| zsh | 9 | 43 |
-| PowerShell | 10 | 31 |
-| fish | 9 | 27 |
-| xonsh | 5 | 18 |
+| Bash, sh | 15 | 51 |
+| zsh | 9 | 50 |
+| PowerShell | 10 | 36 |
+| fish | 9 | 34 |
+| xonsh | 5 | 25 |
 
 For comparison: TypeScript and GDScript have 36, Python 30, C# 28, and JavaScript 19. One message to the agent holds 9,000 characters. The rest comes with the next read or edit.
 
@@ -75,7 +105,10 @@ For comparison: TypeScript and GDScript have 36, Python 30, C# 28, and JavaScrip
 | Guideline | Change | Reason |
 |---|---|---|
 | `bash.temporary.folder` | In sh, also use `trap 'exit 130' INT` and `trap 'exit 143' TERM` | In dash, the `EXIT` trap did not run when the script was stopped from outside. Tested by a researcher |
-| `shell.download.http-status` | Add `--max-time`, and check the checksum of a program before the script runs it | A server that does not answer stops the script for a long time |
+| `shell.download.http-status` | Add `--max-time` | A server that does not answer stops the script for a long time |
+| `bash.file.read-and-write-same` | Copy the file first: `cp -p f f.tmp`, then write to `f.tmp`, then move it. **Important** | The present text can make a private file readable for others, and removes the execute permission of a script. Tested |
+| `ps.temporary.folder` | In PowerShell 7, use `[IO.Directory]::CreateTempSubdirectory()` | Other users can read the folder of the present text. Tested |
+| `bash.loop.file-list` | Add `find ... -print0 \| xargs -0` | With no `-0`, a name with a space becomes two names. Tested |
 | `ps.status.native-command` | Save `$LASTEXITCODE` immediately | The next program replaces it. Tested |
 | `bash.version.portable` | In Bash 3.2, an empty `"${a[@]}"` stops the script with `set -u`. Use `${a[@]+"${a[@]}"}` | Two projects had this defect. Not tested here |
 | 6 of the 9 Bash guidelines | Also give them for zsh | The same failures occur in zsh. Tested. Not these three: `bash.variable.quote`, `bash.version.portable`, and `bash.loop.pipe-subshell`, because zsh works differently there |
@@ -87,6 +120,22 @@ These `all.*` files are not for shells now. Add the shells to their `languages` 
 
 - `all.comment.no-commented-out-code`, `all.function.max-lines`, `all.nesting.max-depth`, `all.naming.no-filler-words`, `all.literal.no-magic-numbers`, `all.string.second-language`: for all five shells.
 - `all.error.no-broad-catch`: for PowerShell and xonsh.
+
+## Changes to the candidates of part A
+
+- `shell.input.no-code`: also for `ssh host "cmd '$x'"`, `[scriptblock]::Create`, `ExpandString`, and `pwsh -Command`. Quotes around the value are not sufficient. Tested, with a simulation for `ssh`.
+- `shell.secret.exposure`: `curl -H "Authorization: ..."` shows the token in the list of processes. Give the header on stdin: `curl -H @-`. In PowerShell, `Start-Transcript` and `-Debug` can record a secret. Tested.
+- `shell.file.complete-result`: keep the permissions of the old file, as in `bash.file.read-and-write-same`.
+- `ps.delete.what-if`: native programs and .NET methods ignore `-WhatIf`. Put them inside `if ($PSCmdlet.ShouldProcess(...))`. Tested.
+- `bash.path.leading-dash`: also for native programs in PowerShell. Tested.
+- `bash.number.compare`: check a value from outside with `bash.number.validate` first.
+
+## A decision about the delete of temporary folders
+
+`bash.temporary.folder`, `fish.temporary.folder`, and `ps.temporary.folder` delete the folder at the end of the script.
+
+- **Recommendation of this session: keep it,** only for the folder that the script made with a new, unique name. No file of the user can be in it before the script starts. Without the delete, folders with private data stay on the disk.
+- **Recommendation of the main orchestrator: remove it,** because the goal of the user is that an agent does not delete necessary files by accident.
 
 ## A decision about `set -euo pipefail`
 
@@ -103,4 +152,6 @@ It is the most common rule in agent instructions, and ECMWF recommends it. Debia
 | `IFS=$'\n\t'` at the start | It hides missing quotes and does not correct them |
 | `sed -i ''` | It fails on Linux |
 | `Start-Process -ArgumentList` with spaces, JSON timestamps in PowerShell, version numbers sorted as text | Rare in scripts |
+| A lock, a dry run, a retry, or logs in each script | Over-engineering. Two sources also say this |
+| `#Requires` in each PowerShell script | Weak. It helps only with a real dependency |
 | Shorter functions, names, and format rules of the style guides | Style, or in the `all.*` files above |

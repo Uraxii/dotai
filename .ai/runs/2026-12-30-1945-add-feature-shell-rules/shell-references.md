@@ -43,6 +43,6 @@ Three researchers found and judged these references on 2026-12-30. They opened e
 
 ## No guidance found
 
-Google SRE (the chapters that were read), POSIX (it defines the language only), OWASP (its cheat sheets), and searches for NIST, NSA, CIS, DISA, and the UK government. This does not prove that none exists.
+Google SRE (the chapters that were read), POSIX (it defines the language only), and searches for NIST, NSA, CIS, DISA, and the UK government. This does not prove that none exists.
 
 **Not opened, because the site did not permit it or did not answer:** Fedora Defensive Coding Guide, MIT SIPB "Writing Safe Shell Scripts", SEI CERT, GNU Coding Standards, NASA ocean data shell guide. The Fedora guide is the most promising one.
