@@ -124,7 +124,8 @@ Not used: the log of ECC itself (`session-activity-tracker.js`). It has 787 line
 - Code smells do not block. Opengrep detects, and the linked rule gives the guidance.
 - The link: the `detectors` line of the guidance file names the Opengrep rule ID (recommended, not confirmed by the user).
 - Opengrep is a general checker for the code-quality hooks, in each language that it supports, and not only for shells. Its findings help to give the correct guidance.
-- Bash and sh: ShellCheck is the checker, not Opengrep (user, in the session of C). For PowerShell, PSScriptAnalyzer is recommended, not decided. Open question: is Opengrep still required for the other languages, or optional?
+- **Shell rules have no linter** (user, in the session of C, replaces ShellCheck). The present hook finds the shell from the file name, the file type, or the first line, and gives the rules one time.
+- **Open question:** does Opengrep stay for the other languages (the checker, the session check, and item 8)? The points about Opengrep below and above apply only if the user keeps it.
 - Opengrep is required. A check at session start gives the install command if it is missing. The agent asks the user before it installs. The hook installs nothing.
 
 Done when: each shell has its rules, and a session without Opengrep gives the guidance.
