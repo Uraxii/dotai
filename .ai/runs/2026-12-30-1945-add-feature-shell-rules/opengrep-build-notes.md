@@ -1,4 +1,4 @@
-# Build notes for orchestrator F: Opengrep, shell rules, reference files
+# Build notes for orchestrator F: linters, shell rules, reference files
 
 This file is for the agent that builds items 5, 5a, 6, and 8. Nothing is built. All facts are from the branch `claude/guard-guidance` at `7e0cde5c`, and from tests on 2026-12-30. **[T]** = tested here. **[N]** = not tested.
 
@@ -11,6 +11,8 @@ The list of the rules is in `shell-guidance-recommendations.md`. Build only the 
 - Opengrep is required. The hook does not install it: it gives guidance, and the agent asks the user first.
 - A path or text from an agent is untrusted input.
 - **The shell guidance is for script files that an agent creates or changes.** It is not for commands in the shell tool. The block and the guidance for a long program inside a command are out.
+- **ShellCheck checks Bash and sh, not Opengrep.** The user, on the recommendation to use ShellCheck for Bash and sh and to keep Opengrep for the other languages: "That's perfectly fine. Um, we can keep open grep as an option. But that's fine if we don't have a good way to use it. We can just drop it for these checks." Ask the user if "option" also changes the earlier decision that Opengrep is required.
+- **Open:** PSScriptAnalyzer for PowerShell. Recommended: yes. See "Linters for the shells".
 - **Open:** the form of the link. See the next section.
 
 ## The link between a rule and its detection
@@ -58,122 +60,75 @@ I found no reason to put the detection rule in the guidance file. Reasons agains
 
 Left out after a test: `cs.field.no-public` (343 hits, most of them properties), `cs.string.interpolation` (also finds a format with a culture), `gd.comment.no-body-comments` (661 hits in one project). `ts.typing.no-any` has an ESLint detector now.
 
-### Shell rules with a detector
+## Linters for the shells
 
-These four rules pass `opengrep test` with the sample below **[T]**. In 248 real scripts: 32 hits for `local-assign`, 3 for `empty-variable`, 0 for the others. I read the 35 hits and found no wrong one.
+A finding gives guidance and does not block. The link is the same as for the other linters, for example `detectors: shellcheck:SC2155`. If a linter is missing, the agent still gets the guidance text.
 
-```yaml
-rules:
-- id: bash.loop.file-list
-  languages: [bash]
-  severity: WARNING
-  message: See the guidance with this ID.
-  pattern-regex: '(?m)^[ \t]*for\s+\w+\s+in\s+[^;\n]*?(\$\(|`)\s*(ls|find)(?![\w-])'
-- id: bash.status.local-assign
-  languages: [bash]
-  severity: WARNING
-  message: See the guidance with this ID.
-  pattern-regex: '(?m)(^|[;{&|)]|\b(then|do|else)\b)[ \t]*(local|declare|export|readonly|typeset)\s[^;#&|\n]*?\w=("[^"\n]*?)?(?<!\\)(\$\((?!\()|`)'
-- id: bash.file.read-and-write-same
-  languages: [bash]
-  severity: WARNING
-  message: See the guidance with this ID.
-  pattern-regex: '(?m)(^|[;&|({])[ \t]*((cat|sort|uniq|head|tail)|(sed|awk|grep|cut|jq)\s[^;&|<>\n]*?[^\s;&|<>])\s([^;&|<>\n]*\s)?("?[\w./$-]*[A-Za-z][\w./$-]*"?)(\s*\|[^;&\n>]*)?\s*>\s*\6[ \t]*$'
-- id: bash.delete.empty-variable
-  languages: [bash]
-  severity: WARNING
-  message: See the guidance with this ID.
-  pattern-regex: '(?m)^[^#\n]*\brm\s+(-[\w-]+\s+)*(-\w*[rR]\w*|--recursive)\s+(-[\w-]+\s+)*"?\$(\w+|\{\w+\})"?/'
+### ShellCheck, for Bash and sh: decided
+
+| Subject | Fact |
+|---|---|
+| Coverage | 8 of the 9 recommended smells. `bash.version.portable` is only in part. Not `bash.status.pipe` **[T]**. The codes are in the other file |
+| Compared with Opengrep | Opengrep found 4 of 9, with text searches. Those four rules are dropped |
+| Speed and size | 0.02 s for a small script. 8 MB **[T]** |
+| Output | `-f json1`. Exit code 1 when there are findings, so read the JSON **[T]** |
+| Wrong hit | SC2094 on `grep version setup.py > version` **[T]** |
+| zsh and fish | Not supported. Give it only `bash` files. A `.sh` file with a zsh `#!` line gives only the error SC1071 **[T]** |
+| Codes | Use only the codes that a guidance file names. The other findings are out of scope |
+
+### PSScriptAnalyzer, for PowerShell: recommended
+
+It is the linter of the PowerShell team, with 75 rules. My search found no different one that is maintained.
+
+| Subject | Fact |
+|---|---|
+| Built-in rules | 1 of the 6 recommended smells by default, and a second one with `PSUseCompatibleSyntax` for 5.1 **[T]** |
+| Custom rules | 3 more with the prototype below, so 5 of 6. Not `ps.status.native-command` **[T]** |
+| Wrong hits | None in one small correct sample. The prototype has no larger test **[N]** |
+| Speed | About 0.6 s for each file, with the start of PowerShell **[T]** |
+| Needs | `pwsh` or `powershell`, and the module `PSScriptAnalyzer` from the PowerShell Gallery. Windows PowerShell 5.1 was not tested **[N]** |
+| Rule of `AGENTS.md` | A hook part can use a different language if the project has its toolchain. A project with `.ps1` files normally has PowerShell |
+| Custom rules and built-in rules together | `-CustomRulePath <file> -IncludeDefaultRules` **[T]** |
+
+The prototype, for the builder. It is not product code:
+
+```powershell
+using namespace System.Management.Automation.Language
+using namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Generic
+function New-Finding($Ast, $Rule) {
+    [DiagnosticRecord]@{ Message = $Rule; Extent = $Ast.Extent; RuleName = $Rule; Severity = 'Warning' }
+}
+function Get-Command2($Ast) { $Ast.FindAll({ $args[0] -is [CommandAst] }, $true) }
+function Measure-VariablePath {
+    [OutputType([DiagnosticRecord[]])] param([Parameter(Mandatory)][ScriptBlockAst]$ScriptBlockAst)
+    if ($ScriptBlockAst.Parent) { return }
+    foreach ($c in Get-Command2 $ScriptBlockAst) {
+        if ($c.GetCommandName() -notmatch '^(Get-Content|Remove-Item|Copy-Item|Move-Item|Test-Path|Get-Item)$') { continue }
+        $e = $c.CommandElements
+        $hasLiteral = $e | Where-Object { $_ -is [CommandParameterAst] -and $_.ParameterName -like 'Lit*' }
+        $hasVariable = $e | Where-Object { $_ -is [VariableExpressionAst] }
+        if ($hasVariable -and -not $hasLiteral) { New-Finding $c 'ps.path.literal' }
+    }
+}
+function Measure-TryWithoutStop {
+    [OutputType([DiagnosticRecord[]])] param([Parameter(Mandatory)][ScriptBlockAst]$ScriptBlockAst)
+    if ($ScriptBlockAst.Parent) { return }
+    if ($ScriptBlockAst.Extent.Text -match '(?m)^\s*\$ErrorActionPreference\s*=\s*.Stop') { return }
+    foreach ($t in $ScriptBlockAst.FindAll({ $args[0] -is [TryStatementAst] }, $true)) {
+        foreach ($c in Get-Command2 $t.Body) {
+            if ($c.GetCommandName() -match '^\w+-\w+$' -and $c.Extent.Text -notmatch '-ErrorAction|-EA') { New-Finding $c 'ps.error.action-stop' }
+        }
+    }
+}
+function Measure-DeleteEmptyVariable {
+    [OutputType([DiagnosticRecord[]])] param([Parameter(Mandatory)][ScriptBlockAst]$ScriptBlockAst)
+    if ($ScriptBlockAst.Parent) { return }
+    foreach ($c in Get-Command2 $ScriptBlockAst) {
+        if ($c.GetCommandName() -eq 'Remove-Item' -and $c.Extent.Text -match '-Rec' -and $c.Extent.Text -match '"\$[\w:]+[\\/]') { New-Finding $c 'ps.variable.undefined' }
+    }
+}
+Export-ModuleMember -Function Measure-*
 ```
-
-The sample, for the test of the rule file. It has the wrong hits of the earlier versions as `ok:` cases:
-
-```bash
-#!/bin/bash
-# Sample text for a scanner. Nobody runs this file.
-# ruleid: bash.loop.file-list
-for f in $(ls); do echo "$f"; done
-# ruleid: bash.loop.file-list
-for f in $(find . -name '*.x'); do echo "$f"; done
-# ruleid: bash.loop.file-list
-for f in `ls /tmp`; do echo "$f"; done
-# ok: bash.loop.file-list
-for f in *; do x=$(ls "$f"); done
-# ok: bash.loop.file-list
-for f in $(lsblk); do echo "$f"; done
-# ruleid: bash.status.local-assign
-local a=$(date)
-# ruleid: bash.status.local-assign
-local b="$(date)"
-# ruleid: bash.status.local-assign
-export Z="pre-$(date)"
-# ruleid: bash.status.local-assign
-local a=1 b=$(date)
-# ruleid: bash.status.local-assign
-x=1; local q=$(date)
-# ruleid: bash.status.local-assign
-local -r c=$(date)
-# ok: bash.status.local-assign
-local d=$((1 + 1))
-# ok: bash.status.local-assign
-local e; e=$(date)
-# ok: bash.status.local-assign
-echo "export y=$(date)"
-# ruleid: bash.file.read-and-write-same
-sort f > f
-# ruleid: bash.file.read-and-write-same
-grep a f | sort > f
-# ruleid: bash.file.read-and-write-same
-sed s/a/b/ "$x" > "$x"
-# ruleid: bash.file.read-and-write-same
-cat f | tr a b > f
-# ok: bash.file.read-and-write-same
-sort f > g
-# ok: bash.file.read-and-write-same
-echo data > data
-# ok: bash.file.read-and-write-same
-mkdir out && echo out > out
-# ok: bash.file.read-and-write-same
-test -f lock || echo lock > lock
-# ok: bash.file.read-and-write-same
-sort f >> f.log
-# ruleid: bash.delete.empty-variable
-rm -rf "$dir/"*
-# ruleid: bash.delete.empty-variable
-rm -r -f "${dir}/cache"
-# ok: bash.delete.empty-variable
-rm -rf "${dir:?}/cache"
-# ok: bash.delete.empty-variable
-rm -f "$dir/one-file"
-# ok: bash.file.read-and-write-same
-grep version setup.py > version
-# ok: bash.file.read-and-write-same
-grep -r TODO src > TODO
-# ok: bash.file.read-and-write-same
-tr x y < input > y
-# ok: bash.file.read-and-write-same
-cat a | grep foo > foo
-# ok: bash.status.local-assign
-export LC_ALL=C && files=$(date)
-# ok: bash.status.local-assign
-local x && out=$(date)
-# ok: bash.status.local-assign
-export PS1="\u \$(git_branch) "
-# ok: bash.loop.file-list
-for f in $(find-python-bins); do echo "$f"; done
-case $1 in
-  # ruleid: bash.status.local-assign
-  a) local x=$(date) ;;
-esac
-# ruleid: bash.status.local-assign
-if true; then local y=$(date); fi
-```
-
-**Limits**
-
-- They are text searches, so they also match text in a heredoc or a string **[T]**. The loop pattern with `pattern-inside` was removed: it also matched `$(ls ...)` in the body of a loop **[T]**.
-- `file-list` reads only the line of `for`. `read-and-write-same` knows only the common text tools.
-- `empty-variable` finds only a recursive delete, with the variable at the start of the path.
 
 ## Opengrep 2.2.0: facts and traps
 
@@ -224,7 +179,7 @@ The extension comes first. Thus a `.sh` file with `#!/bin/sh` or `#!/usr/bin/env
 | `skills/principle-code-quality/guidelines/` | The new rules, in the form that orchestrator A defines |
 | `hooks/code-quality/languages.json` | `shell` becomes `bash`, and `.zsh` and `.zsh-theme` go to `zsh`. Add `fish` (`.fish`) and `xonsh` (`.xsh`) only if the user selects their rules. No rule uses `shell` now |
 | `hooks/code-quality/rule-files.mjs` | `SHEBANG_LANGUAGES` has only `python` and `node`. Add `sh`, `bash`, and `dash` as `bash`, and `pwsh` as `powershell`. Add `zsh`, `fish`, and `xonsh` if the user selects their rules |
-| `hooks/code-quality/runners.mjs`, new `opengrep-rules.yaml` | The runner. It has `LINTERS_BY_LANGUAGE`, which a test reads |
+| `hooks/code-quality/runners.mjs`, new `opengrep-rules.yaml` | The runners for ShellCheck, for Opengrep, and for PSScriptAnalyzer if the user selects it. It has `LINTERS_BY_LANGUAGE`, which a test reads |
 | `hooks/logic/edit-code-quality.mjs` | Send the findings (item 5a) |
 | New `hooks/logic/session-opengrep-check.mjs` | A separate hook ID, so that the user can turn off only this check |
 | `hooks/claude-hooks.json`, `codex-hooks.json`, `copilot-hooks.json`, `devin-hooks.json` | Add the session check. No other change. B, D, and E can also change these files |
@@ -264,7 +219,8 @@ The extension comes first. Thus a `.sh` file with `#!/bin/sh` or `#!/usr/bin/env
 ## Do not build
 
 - A pattern for each rule. Many rules need judgment.
-- Runs of Ruff or ESLint for the `warn` rules, ShellCheck, or a hook that installs a tool.
+- Runs of Ruff or ESLint for the `warn` rules, or a hook that installs a tool.
+- Opengrep rules for Bash. ShellCheck replaces them.
 - Rules about logs in scripts: item 4 replaced them.
 - Guidance or a block for commands in the shell tool.
 - Changes to the guard.
