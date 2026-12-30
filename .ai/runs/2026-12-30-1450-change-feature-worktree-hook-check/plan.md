@@ -13,9 +13,10 @@
 |---|---|---|---|---|
 | A | Guidance method | 1. Hook guidance in the skill that writes skills | Stage 1 | Nothing |
 | B | Pipeline | 3. Each agent writes only in its own folder. 7. Code changes occur in a worktree | Stage 1 | Nothing |
-| C | Shells | 8. The official Opengrep skill. 5. Shell rules and Opengrep. 6. Reference files | Stage 1 | A, before it writes the rules. Research, item 8, and the Opengrep test start at once |
+| C | Shell research | Research for 5 and 6: which shell smells need guidance, with recommendations. It builds nothing | Stage 1 | Nothing |
 | D | Guard | 2. Guidance files for the guard | Stage 2 | A: the method |
 | E | Log | 4. One log for tool calls and guidance | Stage 2 | A: the field for the guidance IDs. B: the agent role, and the same hook files |
+| F | Code quality | Builds 8. The official Opengrep skill. 5. Opengrep as the general checker, and the shell rules. 6. Reference files | Stage 2 | A: the method. C: the recommendations, after the user selects from them |
 | | Main orchestrator | Live test of all items, then the README | Stage 3 | All |
 
 The diagram is in `work-order.png`.
@@ -116,7 +117,8 @@ Not used: the log of ECC itself (`session-activity-tracker.js`). It has 787 line
 - Shells: Bash and sh (3.2, and 5.1 or later), PowerShell (5.1 and 7), fish (3.6 or later), zsh, xonsh.
 - Content: code smells, and commands that are easy to read and approve.
 - They are a part of code quality. An agent gets only the rules for the shell that it uses, one time.
-- Block only a long program inside a command. The guidance then says to put it in a file.
+- Code smells do not block. Opengrep detects, and the linked rule gives the guidance. A long program inside a command gets guidance too: put it in a file.
+- The link: the `detectors` line of the guidance file names the Opengrep rule ID (recommended, not confirmed by the user).
 - Opengrep is a general checker for the code-quality hooks, in each language that it supports, and not only for shells. Its findings help to give the correct guidance.
 - Opengrep is required. A check at session start gives the install command if it is missing. The agent asks the user before it installs. The hook installs nothing.
 
