@@ -112,7 +112,7 @@ Limits: this checks the file tools, not Bash commands. Devin gives no role to th
 
 ## 4. One log for tool calls and guidance
 
-> Simpler, by the user: no hook gives `guidanceIds`, so the log has only the hook ID. This replaces the text about guidance IDs below.
+> Simpler, by the user: no hook gives `guidanceIds`, so the log has only the hook ID. There is also no agent role and no Copilot change: the log has the agent ID only where the event already has it. This replaces the text below where it is different.
 
 Goal: the user can see when an agent got guidance, and which guidance. The tool calls are in the same file.
 
