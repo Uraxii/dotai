@@ -14,7 +14,7 @@
 | A | Guidance method | 1. Hook guidance in the skill that writes skills | Stage 1 | Nothing |
 | B | Pipeline | 3. Each agent writes only in its own folder. 7. Code changes occur in a worktree | Stage 1 | Nothing |
 | C | Shells | Research for 5, and the build of 5. The user approved the build in the session of C | Stage 1 | Nothing |
-| D | Guard | 2. Guidance files for the guard | Stage 2 | A: the skill. Item 2 is the test of that skill |
+| D | Guard | 2. Guidance files for the guard | Stage 2 | A: merged. Item 2 is the test of that skill |
 | E | Log | 4. One log for tool calls and guidance | Stage 2 | B: merged. The field name `guidanceIds` is known |
 | F | Not used | C builds item 5 | | |
 | | Main orchestrator | Live test of all items, then the README | Stage 3 | All |
@@ -67,12 +67,13 @@ Done when: an agent that has only this skill writes a correct guidance file for 
 
 ### What A gives to D and E
 
-Reported by A at 23:01 UTC. This replaces the earlier contract.
+A is merged. This replaces each earlier contract.
 
-- A changes only files in `skills/principle-write-a-skill/`, and the skill names no other skill. There is no new shared code in `hooks/`: no `give-guidance.mjs`, and no `guidanceIds` in the present hooks.
-- **The form that the skill teaches:** one Markdown file for each guidance, with the keys `id`, `severity`, `enabled`, and `detectors`. A hook returns the IDs of its guidance in the array `guidanceIds`.
-- **D and E** copy what they need from the starter in the skill, when it is ready, or write their own. The user approves the files that they change in `hooks/` in their own sessions.
-- **C** uses the present form of the code-quality files.
+- There is no new shared code in `hooks/`. The code is in `skills/principle-write-a-skill/assets/hook-starter/hooks/`. The steps are in `references/build-a-hook.md`, and the checks are in `references/hook-checks.md`.
+- **D:** copy `give-guidance.mjs`, `guidance-files.mjs`, and `plugin-name.mjs` (set the name to `nikki-stack`), as "Add a hook to a plugin" says. Use `stopThenAsk` and `askIfFails`.
+- **E:** the results of these functions have `guidanceIds`. The present hooks do not have the field, so log their hook ID.
+- The user approves the files that D and E change in `hooks/` in their own sessions. No present code-quality file changes.
+- The first word of a new hook ID is the word that the plugin uses now, for example `bash:`.
 
 ## 2. Guidance files for the guard
 
@@ -81,7 +82,7 @@ Goal: an agent learns the safer method when it uses a risky command. The user is
 - **The rules do not change.** The guard stops the same commands as the original.
 - **First time:** the guard blocks the command and gives the guidance for that type of command.
 - **The same command again,** from the same agent in the same session: the guard asks the user, as in the original. Codex and Devin cannot ask, so the guard blocks, and the agent must ask the user.
-- **The files** are in `hooks/guidance/<hook ID with ->/`, with the metadata of the contract below. They are not a part of code quality.
+- **The files** are in `hooks/guidance/<hook ID with ->/`, with the metadata that the skill `principle-write-a-skill` teaches. They are not a part of code quality.
 - **A file that is off, missing, or broken:** the guard asks the user immediately. The command never passes because of a file.
 
 | File | Commands | Guidance (first proposal) |
