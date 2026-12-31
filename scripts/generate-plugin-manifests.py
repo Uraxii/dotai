@@ -42,7 +42,7 @@ FIRST_RELEASE = "1.0.0"
 PLUGIN_TABLE_START = "<!-- dotai:plugins:start -->"
 PLUGIN_TABLE_END = "<!-- dotai:plugins:end -->"
 # Plugins whose README.md a person writes; the generator leaves it alone.
-HAND_WRITTEN_READMES = {"ox-vibesec", "pstack", "shunt"}
+HAND_WRITTEN_READMES = {"nikki-stack", "ox-vibesec", "pstack", "shunt"}
 HOOK_WIRING_PATHS = {
     "claude": Path("hooks/claude-hooks.json"),
     "codex": Path("hooks/codex-hooks.json"),
