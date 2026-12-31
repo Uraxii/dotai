@@ -76,6 +76,34 @@ test('the guidelines that do not fit in one message come with the next one', (t)
   assert.equal(third, '');
 });
 
+const SHELL_FILES = [
+  { prefix: 'bash', count: 40, extensions: ['a.sh', 'a.bash', 'a.tmux'], dotfiles: ['.bashrc', '.bash_profile', '.bash_aliases', '.profile'], programs: ['sh', 'bash', 'dash', 'ksh'] },
+  { prefix: 'zsh', count: 40, extensions: ['a.zsh', 'a.zsh-theme'], dotfiles: ['.zshrc', '.zshenv', '.zprofile'], programs: ['zsh'] },
+  { prefix: 'ps', count: 38, extensions: ['a.ps1', 'a.psm1', 'a.psd1'], dotfiles: [], programs: ['pwsh', 'powershell'] },
+  { prefix: 'fish', count: 25, extensions: ['a.fish'], dotfiles: [], programs: ['fish'] },
+  { prefix: 'xonsh', count: 17, extensions: ['a.xsh'], dotfiles: ['.xonshrc'], programs: ['xonsh'] },
+];
+
+for (const { prefix, count, extensions, dotfiles, programs } of SHELL_FILES) {
+  test(`a ${prefix} file gets all its shell rules in one message, one time, and no other rules`, (t) => {
+    const scripts = Object.fromEntries(programs.map((program) => [`bin/run-${program}`, `#!/usr/bin/env ${program}\n`]));
+    const names = [...extensions, ...dotfiles, ...Object.keys(scripts)];
+    const { after } = startProject(t, { ...Object.fromEntries([...extensions, ...dotfiles].map((name) => [name, ''])), ...scripts });
+    for (const name of names) {
+      const text = after('Read', name, { agent: name.replaceAll(/\W/g, '-') });
+      const prefixes = idsIn(text).map((id) => id.split('.')[0]);
+      assert.deepEqual([name, prefixes.length, [...new Set(prefixes)]], [name, count, [prefix]]);
+      assert.ok(text.length <= 9000, `${name}: ${text.length} characters`);
+      assert.equal(after('Read', name, { agent: name.replaceAll(/\W/g, '-') }), '', name);
+    }
+  });
+}
+
+test('the extension of a file wins over its `#!` line', (t) => {
+  const { after } = startProject(t, { 'a.sh': '#!/usr/bin/env zsh\n' });
+  assert.deepEqual([...new Set(idsIn(after('Read', 'a.sh')).map((id) => id.split('.')[0]))], ['bash']);
+});
+
 test('a rule does not apply to a file that its metadata excludes', (t) => {
   const { after } = startProject(t, { 'tests/a.py': '', 'a.py': '' });
   assert.ok(!after('Read', 'tests/a.py').includes('[py.logging.no-print]'));
