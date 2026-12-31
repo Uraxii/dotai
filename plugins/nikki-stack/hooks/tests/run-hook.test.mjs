@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { outcome, PASS, PLUGIN_ROOT, runHook, runLogic, startLogic } from './hook-process.mjs';
+import { childEnv, outcome, PASS, PLUGIN_ROOT, runHook, runLogic, startLogic } from './hook-process.mjs';
 
 const shellCallInputs = {
   claude: (command) => ({
@@ -106,7 +106,8 @@ for (const harness of ['claude', 'codex', 'copilot', 'devin']) {
     const outcomes = wiredCommands(harness, 'bash:destructive-command').map((command) => outcome(spawnSync('sh', ['-c', command], {
       input: JSON.stringify(shellCallInputs[harness]('git reset --hard')),
       encoding: 'utf8',
-      env: { PATH: process.env.PATH, [rootVariable]: PLUGIN_ROOT },
+      cwd: childEnv().TMPDIR,
+      env: childEnv({ [rootVariable]: PLUGIN_ROOT }),
     })));
     assert.deepEqual(outcomes, [{ ...PASS, stdout: hardResetOutputs[harness] }]);
   });
@@ -147,16 +148,18 @@ test('a confirm request after the tool ran is an error, not an output', () => {
 const SHELL_HOOKS = ['bash:destructive-command', 'bash:skip-git-hooks', 'any:user-rules'];
 const EDIT_HOOKS = ['edit:config-protection', 'edit:markdown-guidance', 'edit:compact-suggestion', 'any:user-rules'];
 const AFTER_TOOL = ['post-tool', '', 'tool:loop-and-scope'];
+const JOURNAL = ['post-tool', '', 'tool:run-journal'];
+const JOURNAL_FAILURE = ['post-tool-failure', '', 'tool:run-journal'];
 const USER_RULES = ['prompt', '', 'any:user-rules'];
 const CODE_QUALITY = {
   sessionStart: ['session-start', '', 'edit:code-quality'],
   afterTool: (tools) => ['post-tool', tools, 'edit:code-quality'],
 };
 const wiredHookTable = {
-  claude: ['Bash|PowerShell', 'Write|Edit|MultiEdit|NotebookEdit', [AFTER_TOOL, CODE_QUALITY.afterTool('Read|Write|Edit|MultiEdit|NotebookEdit'), USER_RULES, CODE_QUALITY.sessionStart]],
-  codex: ['^Bash$', '^apply_patch$', [AFTER_TOOL, CODE_QUALITY.afterTool('^apply_patch$'), USER_RULES, CODE_QUALITY.sessionStart]],
-  copilot: ['bash|powershell', 'create|edit|str_replace_editor|apply_patch', [AFTER_TOOL, CODE_QUALITY.afterTool('view|create|edit|str_replace_editor|apply_patch'), USER_RULES, CODE_QUALITY.sessionStart]],
-  devin: ['^(exec|shell_command)$', '^(write|edit|notebook_edit|apply_patch)$', [AFTER_TOOL, CODE_QUALITY.afterTool('^(read|write|edit|notebook_edit|apply_patch)$'), USER_RULES, CODE_QUALITY.sessionStart]],
+  claude: ['Bash|PowerShell', 'Write|Edit|MultiEdit|NotebookEdit', [AFTER_TOOL, JOURNAL, CODE_QUALITY.afterTool('Read|Write|Edit|MultiEdit|NotebookEdit'), JOURNAL_FAILURE, USER_RULES, CODE_QUALITY.sessionStart]],
+  codex: ['^Bash$', '^apply_patch$', [AFTER_TOOL, JOURNAL, CODE_QUALITY.afterTool('^apply_patch$'), USER_RULES, CODE_QUALITY.sessionStart]],
+  copilot: ['bash|powershell', 'create|edit|str_replace_editor|apply_patch', [AFTER_TOOL, JOURNAL, CODE_QUALITY.afterTool('view|create|edit|str_replace_editor|apply_patch'), JOURNAL_FAILURE, USER_RULES, CODE_QUALITY.sessionStart]],
+  devin: ['^(exec|shell_command)$', '^(write|edit|notebook_edit|apply_patch)$', [AFTER_TOOL, JOURNAL, CODE_QUALITY.afterTool('^(read|write|edit|notebook_edit|apply_patch)$'), USER_RULES, CODE_QUALITY.sessionStart]],
 };
 for (const [harness, [shellTools, editTools, otherEvents]] of Object.entries(wiredHookTable)) {
   test(`${harness}: each hook is wired to its event and its tools`, () => {

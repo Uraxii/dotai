@@ -3,6 +3,7 @@ import { text } from 'node:stream/consumers';
 import { format } from 'node:util';
 import { adapters } from './harness-adapters.mjs';
 import { isHookOn } from './hook-switches.mjs';
+import { writeLogLine } from './run-log.mjs';
 
 // The wiring gives each hook 10 seconds. After that, the harness discards the output.
 const TIME_LIMIT_MS = 8000;
@@ -27,6 +28,18 @@ function checkResult(result) {
   }
 }
 
+// A question to the user gets no line. The tool did not run only for a block before it.
+function logGuidance({ event, result, formatted }) {
+  const decision = formatted.permissionDecision ?? formatted.hookSpecificOutput?.permissionDecision;
+  if (decision === 'ask') return;
+  const blocked = eventType === 'pre-tool' && Boolean(result.deny ?? result.confirm);
+  try {
+    writeLogLine(event, { hook: hookId, blocked });
+  } catch (error) {
+    notice(`cannot write the log: ${error.message}`);
+  }
+}
+
 async function runHook() {
   const input = await text(process.stdin);
   const hook = await import(new URL(`./logic/${hookId.replace(':', '-')}.mjs`, import.meta.url));
@@ -40,7 +53,7 @@ async function runHook() {
   const result = await hook.run(event);
   if (result === null || result === undefined) return null;
   checkResult(result);
-  return `${JSON.stringify(adapter.formatResult(eventType, result))}\n`;
+  return { event, result, formatted: adapter.formatResult(eventType, result) };
 }
 
 let finished = false;
@@ -56,10 +69,15 @@ setTimeout(() => {
   process.exit();
 }, TIME_LIMIT_MS).unref();
 
-runHook().then((output) => {
+runHook().then((guidance) => {
   finished = true;
   // The hook logic can leave a timer or a socket open, which keeps Node running until the harness stops it.
-  if (output) writeStdout(output, () => process.exit());
+  if (!guidance) return;
+  // The log line comes after the result, so the log cannot change the result.
+  writeStdout(`${JSON.stringify(guidance.formatted)}\n`, (error) => {
+    if (!error) logGuidance(guidance);
+    process.exit();
+  });
 }, (error) => {
   finished = true;
   reportFailure(error);

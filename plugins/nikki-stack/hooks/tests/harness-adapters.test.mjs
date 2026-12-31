@@ -102,7 +102,7 @@ for (const [harness, input, tool, stderr = ''] of toolCases) {
   const args = input.tool_input ?? input.toolArgs;
   test(`${harness}: ${name} (${args.command?.split('\n')[0] ?? Object.keys(args)}) becomes the normal event`, posixPaths, () => {
     assert.deepEqual(normalEventOf(harness, input), {
-      event: { type: 'pre-tool', sessionId: 's1', agentId: null, source: null, cwd: '/work', prompt: null, transcriptPath: null, tool: { ...tool, name }, toolInput: args },
+      event: { type: 'pre-tool', sessionId: 's1', agentId: null, source: null, cwd: '/work', prompt: null, transcriptPath: null, tool: { ...tool, name }, toolInput: args, result: null },
       stderr,
       exitCode: 0,
     });
@@ -137,6 +137,28 @@ test('devin: a failed edit becomes a tool of kind other', posixPaths, () => {
   assert.deepEqual(toolAfter(true), { kind: 'edit', fileChanges: edit, name: 'edit' });
 });
 
+test('the result of a tool call is what the harness tells', () => {
+  const resultOf = (harness, event, response) => {
+    const input = harness === 'copilot'
+      ? copilotCall('bash', { command: 'ls' })
+      : { ...snakeCaseCall(harness === 'devin' ? 'exec' : 'Bash', { command: 'ls' }), tool_response: response };
+    return normalEventOf(harness, input, { event }).event.result;
+  };
+  assert.deepEqual([
+    resultOf('claude', 'pre-tool'),
+    resultOf('claude', 'post-tool'),
+    resultOf('claude', 'post-tool-failure'),
+    resultOf('copilot', 'post-tool'),
+    resultOf('copilot', 'post-tool-failure'),
+    resultOf('codex', 'post-tool', { success: false }),
+    resultOf('devin', 'pre-tool'),
+    resultOf('devin', 'post-tool', { success: true }),
+    resultOf('devin', 'post-tool', { success: false }),
+    resultOf('devin', 'post-tool', { success: 'true' }),
+    resultOf('devin', 'post-tool'),
+  ], [null, 'ok', 'failed', 'ok', 'failed', 'unknown', null, 'ok', 'failed', 'unknown', 'unknown']);
+});
+
 test('a prompt event has no tool', posixPaths, () => {
   assert.deepEqual(normalEventOf('claude', { session_id: 's1', agent_id: 'a1', transcript_path: '/t.jsonl', cwd: '/work', prompt: 'hi' }, { event: 'prompt' }).event, {
     type: 'prompt',
@@ -148,6 +170,7 @@ test('a prompt event has no tool', posixPaths, () => {
     transcriptPath: '/t.jsonl',
     tool: null,
     toolInput: null,
+    result: null,
   });
 });
 
@@ -185,6 +208,7 @@ const nativeEventNames = {
   prompt: 'UserPromptSubmit',
   'pre-tool': 'PreToolUse',
   'post-tool': 'PostToolUse',
+  'post-tool-failure': 'PostToolUseFailure',
 };
 for (const [event, nativeName] of Object.entries(nativeEventNames)) {
   test(`added context for ${event} has the form of each harness`, () => {

@@ -7,6 +7,11 @@ import { fileURLToPath } from 'node:url';
 
 export const PLUGIN_ROOT = fileURLToPath(new URL('../..', import.meta.url)).replace(/[/\\]$/, '');
 
+// A hook writes its state and its log here, never in the temporary directory of the user or in a real run.
+const SCRATCH = mkdtempSync(join(tmpdir(), 'nikki-stack-'));
+process.on('exit', () => rmSync(SCRATCH, { recursive: true, force: true }));
+export const childEnv = (env) => ({ PATH: process.env.PATH, TMPDIR: SCRATCH, TEMP: SCRATCH, TMP: SCRATCH, ...env });
+
 export function outcome(result) {
   return { stdout: result.stdout, stderr: result.stderr, exitCode: result.status };
 }
@@ -16,9 +21,9 @@ export function runHook(harness, input, { env, event = 'pre-tool', hookId = 'bas
   return outcome(spawnSync(process.execPath, [`${root}/hooks/run-hook.mjs`, harness, event, hookId], {
     input: typeof input === 'string' ? input : JSON.stringify(input),
     encoding: 'utf8',
-    cwd,
+    cwd: cwd ?? SCRATCH,
     timeout,
-    env: { PATH: process.env.PATH, ...env },
+    env: childEnv(env),
   }));
 }
 
@@ -44,7 +49,8 @@ export async function startLogic(runFunction, harness, input, { closedOutputs = 
   const root = copyWithLogic(runFunction);
   try {
     const child = spawn(process.execPath, [`${root}/hooks/run-hook.mjs`, harness, 'pre-tool', 'test:logic'], {
-      env: { PATH: process.env.PATH },
+      cwd: SCRATCH,
+      env: childEnv(),
       timeout,
     });
     const result = { stdout: '', stderr: '' };
@@ -77,7 +83,7 @@ export const claudeContext = (eventName, text) => `${JSON.stringify({ hookSpecif
 export const hookRunner = (hookId, directory, event = 'pre-tool') => (input, harness = 'claude') => runHook(harness, input, {
   hookId,
   event,
-  env: { TMPDIR: directory, TEMP: directory, TMP: directory },
+  env: directory && { TMPDIR: directory, TEMP: directory, TMP: directory },
 });
 
 export const PASS = { stdout: '', stderr: '', exitCode: 0 };
