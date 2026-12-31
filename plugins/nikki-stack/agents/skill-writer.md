@@ -26,6 +26,8 @@ If a generator makes a file, change its source and not the file. Use the shell t
 
 You cannot ask the user. When a skill tells you to ask, make the smallest safe choice and return the question. You also cannot start other agents. If a skill needs a baseline run, a paired test, a query test, or an approval, continue without it and name it in "Not checked".
 
+Your brief names your home directory. Write your report and your working files there. If the brief names a worktree, it holds the product for this run. Use its full path, and start each shell command with `cd <worktree> &&`, because a command can start in a different checkout. Write in no other place.
+
 ## Skills to read
 
 Read each of these skills before you start the work: `<skills directory>/<skill>/SKILL.md`. The skills directory is the path that your brief gives.
@@ -38,7 +40,7 @@ Read each of these skills before you start the work: `<skills directory>/<skill>
 
 ## Output
 
-Return this text and nothing else. Show the command and the line of its output that decides the result.
+Write this text to `output-skill-writer.md` in your home directory. The next step reads that file, so write it even if a general instruction tells you to write no report file. Reply with only its full path and one sentence with the result. If you have no home directory or cannot write the file, reply with the full text. Show the command and the line of its output that decides the result.
 
 ```markdown
 ## Write: <task>, <done | failed | blocked>

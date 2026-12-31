@@ -6,7 +6,7 @@ description: >-
 user-invocable: false
 compatibility: The lint scripts need bash.
 metadata:
-  version: 1.4.0
+  version: 1.5.0
   author: Uraxii
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/Uraxii/dotai/tree/f19323e/plugins/skills/skills/skill-quality
@@ -17,6 +17,14 @@ metadata:
 Use when authoring, changing, or reviewing `SKILL.md` or its reference files.
 Find smell. Make smallest repair. Smell = heuristic, never excuse to add
 needless ceremony.
+
+Also covers harness hooks and the guidance that a hook gives. First choose in
+[Text, CLI tool, or hook](#text-cli-tool-or-hook). Then:
+
+- Read `references/build-a-hook.md` when building hook, wiring it, or adding
+  hooks to plugin.
+- Read `references/hook-checks.md` when writing or changing guidance file, or
+  the check that leads to it: text pattern, linter, Opengrep rule.
 
 ## Create a skill
 
@@ -35,6 +43,9 @@ Each check is own script in `scripts/checks/`. Run one alone with
 `scripts/checks/<check>.sh <skill-dir>`. Scripts own: frontmatter, name and
 description length, XML in description, body length, backslash paths, broken
 links, orphan references, playbook shape.
+
+After change to hook starter, also run
+`node --test assets/hook-starter/hooks/tests/*.test.mjs`. Done = `fail 0`.
 
 ## Under-specified guidance
 
@@ -70,6 +81,9 @@ Chooser:
 3. Must apply with no skill loaded, or needs a fact agent cannot see? Hook
    that gives guidance.
 4. Hard to undo or unsafe? Hook that blocks.
+
+Hook chosen? Start from `assets/hook-starter/`, not from zero. One hook for all
+harnesses, in Node.
 
 ## Over-prescribed guidance
 

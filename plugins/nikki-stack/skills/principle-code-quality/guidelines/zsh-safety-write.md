@@ -1,0 +1,9 @@
+---
+id: zsh.safety.write
+languages: zsh
+scope: contextual
+severity: warn
+enabled: true
+detectors:
+---
+Write a file to a temporary name, then `mv` it into place.
