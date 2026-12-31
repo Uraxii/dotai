@@ -6,7 +6,7 @@ Run this when you want to stop now and continue in a new session. You can say wh
 
 The agent stops at a safe point and writes a handoff file with the goal, progress, decisions, and next steps. The default folder is `.ai/.handoffs/`. The reply gives you the branch and the file path for the next session.
 
-**It commits and pushes without asking.** The unfinished work and the handoff go to a throwaway branch on your remote.
+**It commits and pushes without asking.** The unfinished work and the handoff go to a throwaway branch on your remote. Your checkout stays on that branch.
 
 ## Use
 

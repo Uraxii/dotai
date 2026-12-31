@@ -4,7 +4,11 @@
 
 Start here for any work in a repository. Describe what you want. A one-line change is made at once. For anything larger, the skill picks one of [12 workflows](../../README.md#workflows), shows you the plan, and waits for your reply. Agents then explore, build, test, and review. When a workflow reaches a design or a commit, it waits for your approval.
 
-It needs Git and Node. It keeps its records in `.ai/pipelines/`. Code changes are made in a separate Git worktree, which it does not delete.
+**Devin Cloud is different.** There, agents commit and push to the branch of the run before you approve. Your approval then covers the merge or the pull request.
+
+It needs Git and Node. The `pull-request` workflow also needs the GitHub CLI, or a GitHub tool in your agent. It keeps its records in `.ai/pipelines/`.
+
+A one-line change is made in your current checkout. A workflow changes code in a separate Git worktree, which it does not delete. If a checkout already has the branch, it uses that checkout.
 
 ## Use
 

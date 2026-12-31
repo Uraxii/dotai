@@ -6,7 +6,7 @@ Coding rules for any language: size limits, types, comments, names, error handli
 
 There are also [guidelines](guidelines/) for single languages. A hook gives them to the agent when it works on a file in that language. After each write, the hook also checks a few strict rules and tells the agent what to fix.
 
-The strict rules cover Python, JavaScript, and TypeScript. They need Python and Ruff, or ESLint with a config in your project. Without these tools, the hook does not report broken rules.
+The strict rules cover Python, JavaScript, and TypeScript. The Python rules need Python 3.11 or later, and all but one also need Ruff. The one JavaScript and TypeScript rule, no `var`, needs ESLint and a config in your project that sets `no-var` to `error`. If a tool is missing, its rules are not checked, and you get no message.
 
 ## Use
 

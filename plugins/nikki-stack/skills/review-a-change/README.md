@@ -2,7 +2,7 @@
 
 # review-a-change
 
-Reviews a code change for bugs, weak tests, slow code, common security problems, and errors that are silently hidden. By default it reads your uncommitted Git changes, or recent commits if there are none, and the code around them.
+Reviews a code change for bugs, weak tests, slow code, common security problems, and errors that are silently hidden. By default it reads the uncommitted changes that `git diff` shows, or recent commits if there are none, and the code around them. Run `git add` on new files first, or name them in your request.
 
 The agent reports a problem only if it is more than 80% sure. No findings is a valid result. For a deeper security check, use [`review-security`](../review-security/README.md).
 

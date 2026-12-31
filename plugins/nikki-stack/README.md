@@ -10,7 +10,7 @@ Steps: Explore, Diagnose, Build, Verify, Review, Approve the commit.
 Reply "ok" to start, or say what to change.
 ```
 
-After you confirm, agents do the exploring, building, checking, and reviewing. The agent that reviews is never the one that built. The pipeline stops for you to approve a design or a commit. One-line changes skip all of this.
+After you confirm, agents do the exploring, building, checking, and reviewing. The agent that reviews is never the one that built. The pipeline stops for you to approve a design or a commit. On Devin Cloud, agents commit and push to the branch of the run first, and you approve the merge or the pull request. One-line changes skip all of this.
 
 ## Install
 
@@ -45,8 +45,8 @@ devin plugins install Uraxii/dotai#plugins/nikki-stack
 
 Some checks need more tools, and do nothing without them:
 
-- Python code checks: Python and Ruff.
-- JavaScript and TypeScript code checks: ESLint, with a config in your project.
+- Python code checks: Python 3.11 or later, and Ruff.
+- JavaScript and TypeScript code check: ESLint, with a config in your project that sets `no-var` to `error`.
 - The README lint in `principle-write-a-readme`: Python 3.11 or later.
 
 ## Workflows
@@ -66,7 +66,7 @@ Some checks need more tools, and do nothing without them:
 | [`pull-request`](skills/pipeline/references/pull-request.md) | You want a pull request. You do the merge. |
 | [`resume-work`](skills/pipeline/references/resume-work.md) | You continue from a handoff. |
 
-Each run keeps its request, tasks, decisions, and agent reports in `.ai/pipelines/<run>/`. Code changes are made in a separate Git worktree, which stays when the run ends.
+Each run keeps its request, tasks, decisions, and agent reports in `.ai/pipelines/<run>/`. A run changes code in a separate Git worktree, which stays when the run ends.
 
 To stop and continue in a new session, run the `handoff` skill. It commits the unfinished work to a throwaway branch and pushes that branch, without asking you first.
 

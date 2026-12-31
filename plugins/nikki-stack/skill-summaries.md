@@ -20,13 +20,17 @@ Run this when you want to stop now and continue in a new session. You can say wh
 
 The agent stops at a safe point and writes a handoff file with the goal, progress, decisions, and next steps. The default folder is `.ai/.handoffs/`. The reply gives you the branch and the file path for the next session.
 
-**It commits and pushes without asking.** The unfinished work and the handoff go to a throwaway branch on your remote.
+**It commits and pushes without asking.** The unfinished work and the handoff go to a throwaway branch on your remote. Your checkout stays on that branch.
 
 ## pipeline
 
 Start here for any work in a repository. Describe what you want. A one-line change is made at once. For anything larger, the skill picks one of [12 workflows](../../README.md#workflows), shows you the plan, and waits for your reply. Agents then explore, build, test, and review. When a workflow reaches a design or a commit, it waits for your approval.
 
-It needs Git and Node. It keeps its records in `.ai/pipelines/`. Code changes are made in a separate Git worktree, which it does not delete.
+**Devin Cloud is different.** There, agents commit and push to the branch of the run before you approve. Your approval then covers the merge or the pull request.
+
+It needs Git and Node. The `pull-request` workflow also needs the GitHub CLI, or a GitHub tool in your agent. It keeps its records in `.ai/pipelines/`.
+
+A one-line change is made in your current checkout. A workflow changes code in a separate Git worktree, which it does not delete. If a checkout already has the branch, it uses that checkout.
 
 ## principle-acceptance-criteria
 
@@ -58,7 +62,7 @@ Coding rules for any language: size limits, types, comments, names, error handli
 
 There are also [guidelines](guidelines/) for single languages. A hook gives them to the agent when it works on a file in that language. After each write, the hook also checks a few strict rules and tells the agent what to fix.
 
-The strict rules cover Python, JavaScript, and TypeScript. They need Python and Ruff, or ESLint with a config in your project. Without these tools, the hook does not report broken rules.
+The strict rules cover Python, JavaScript, and TypeScript. The Python rules need Python 3.11 or later, and all but one also need Ruff. The one JavaScript and TypeScript rule, no `var`, needs ESLint and a config in your project that sets `no-var` to `error`. If a tool is missing, its rules are not checked, and you get no message.
 
 ## principle-explain-the-number
 
@@ -80,7 +84,7 @@ A review with no findings is a valid result. The agent then says what it checked
 
 ## principle-fix-root-causes
 
-For debugging. The agent reproduces the problem before it looks for a cause. It tests possible causes one at a time until the running code confirms one. Then it fixes that cause and looks for the same mistake elsewhere.
+For debugging. The agent reproduces the problem before it looks for a cause. It tests possible causes one at a time until the running code confirms one. Then it fixes that cause, and finds and fixes the same mistake elsewhere.
 
 It does not hide a crash behind a null check.
 
@@ -182,7 +186,7 @@ It also helps you decide whether a rule belongs in text, a command-line tool, or
 
 ## review-a-change
 
-Reviews a code change for bugs, weak tests, slow code, common security problems, and errors that are silently hidden. By default it reads your uncommitted Git changes, or recent commits if there are none, and the code around them.
+Reviews a code change for bugs, weak tests, slow code, common security problems, and errors that are silently hidden. By default it reads the uncommitted changes that `git diff` shows, or recent commits if there are none, and the code around them. Run `git add` on new files first, or name them in your request.
 
 The agent reports a problem only if it is more than 80% sure. No findings is a valid result. For a deeper security check, use [`review-security`](../review-security/README.md).
 

@@ -2,7 +2,7 @@
 
 # principle-fix-root-causes
 
-For debugging. The agent reproduces the problem before it looks for a cause. It tests possible causes one at a time until the running code confirms one. Then it fixes that cause and looks for the same mistake elsewhere.
+For debugging. The agent reproduces the problem before it looks for a cause. It tests possible causes one at a time until the running code confirms one. Then it fixes that cause, and finds and fixes the same mistake elsewhere.
 
 It does not hide a crash behind a null check.
 
