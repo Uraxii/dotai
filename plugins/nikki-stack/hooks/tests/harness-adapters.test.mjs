@@ -156,7 +156,28 @@ test('the result of a tool call is what the harness tells', () => {
     resultOf('devin', 'post-tool', { success: false }),
     resultOf('devin', 'post-tool', { success: 'true' }),
     resultOf('devin', 'post-tool'),
-  ], [null, 'ok', 'failed', 'ok', 'failed', 'unknown', null, 'ok', 'failed', 'unknown', 'unknown']);
+  ], [null, 'ok', 'failed', 'unknown', 'failed', 'unknown', null, 'ok', 'failed', 'unknown', 'unknown']);
+});
+
+test('the result of a Copilot shell call is the exit code in the last line of its text', () => {
+  const resultOf = (textResultForLlm, toolName = 'bash', event = 'post-tool') => normalEventOf('copilot', {
+    ...copilotCall(toolName, { command: 'ls', path: 'f' }),
+    toolResult: { resultType: 'success', textResultForLlm },
+  }, { event }).event.result;
+  const exit = (code) => `<shellId: 0 completed with exit code ${code}>`;
+  assert.deepEqual([
+    resultOf(`\n${exit(0)}`),
+    resultOf(`\n${exit(1)}`),
+    resultOf(`bash: zz: command not found\n${exit(127)}`, 'powershell'),
+    resultOf(`${exit(0)}\n${exit(1)}`),
+    resultOf(`${exit(1)}\n${exit(0)}`),
+    resultOf(`\r\n${exit(-1)}\r\n`),
+    resultOf(`the text ${exit(1)} in a line`),
+    resultOf('no exit line'),
+    resultOf(undefined),
+    resultOf(exit(1), 'view'),
+    resultOf(exit(0), 'bash', 'post-tool-failure'),
+  ], ['ok', 'failed', 'failed', 'failed', 'ok', 'failed', 'unknown', 'unknown', 'unknown', 'ok', 'failed']);
 });
 
 test('a prompt event has no tool', posixPaths, () => {

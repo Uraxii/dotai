@@ -68,7 +68,7 @@ test('reads the result and the agent of each harness', (t) => {
   journal(directory)(call(directory, 'Bash', { command: 'ls' }, { agent_id: 'c1' }), 'codex');
   assert.deepEqual(lines(join(directory, 'nikki-stack')).map(({ agent, target, result }) => [agent, target, result]), [
     [null, 'ls', 'ok'], [null, 'ls', 'failed'], [null, 'ls', 'unknown'],
-    [null, 'ls', 'ok'], [null, 'ls', 'failed'], ['c1', 'ls', 'unknown'],
+    [null, 'ls', 'unknown'], [null, 'ls', 'failed'], ['c1', 'ls', 'unknown'],
   ]);
 });
 

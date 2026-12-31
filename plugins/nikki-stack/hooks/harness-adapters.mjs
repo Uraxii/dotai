@@ -105,6 +105,14 @@ function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, 
 
 // Claude Code and Copilot have their own event for a failed call.
 const resultOfEvent = (type) => ({ 'post-tool': 'ok', 'post-tool-failure': 'failed' })[type];
+// Copilot reports a shell command that fails as a success, so only this line of the result text tells.
+const COPILOT_EXIT_LINE = /^<shellId: [^>\n]+ completed with exit code (-?\d+)>$/gm;
+function copilotResult(type, { toolName, toolResult }) {
+  if (type !== 'post-tool' || copilotTools[toolName] !== shell) return resultOfEvent(type);
+  const code = [...String(toolResult?.textResultForLlm).matchAll(COPILOT_EXIT_LINE)].at(-1)?.[1];
+  if (code === undefined) return 'unknown';
+  return code === '0' ? 'ok' : 'failed';
+}
 // Codex does not tell a hook if a call failed.
 const codexResult = (type) => (type === 'post-tool' ? 'unknown' : undefined);
 function devinResult(type, input) {
@@ -176,7 +184,7 @@ export const adapters = {
       tools: copilotTools,
       toolName: input.toolName,
       toolArgs: copilotToolArgs(input),
-      result: resultOfEvent(type),
+      result: copilotResult(type, input),
     }),
     // Copilot ignores the Claude Code form with no message, and the tool runs. It has no block after a tool call, so a deny is context.
     formatResult: (type, result) => (
