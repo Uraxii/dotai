@@ -71,6 +71,17 @@ The file extensions in `hooks/code-quality/languages.json` come from [`languages
 - `skills/principle-write-a-skill`: a copy of `plugins/skills/skills/skill-quality` with a new name and four more rules. (c) Uraxii.
 - `skills/principle-write-a-readme`: a copy of `plugins/readme/skills/write-readme` at `3a1f471`, from pull request 274, with a new name. The sentence on an edit hook is cut, because this plugin does not have that hook. (c) Uraxii.
 
+## Copy of secretlint
+
+`hooks/secretlint/secretlint.bundle.mjs` is built from these packages, so that no user must install them. The license texts are in [`hooks/secretlint/licenses-of-bundled-packages.txt`](hooks/secretlint/licenses-of-bundled-packages.txt).
+
+| Package | License |
+| --- | --- |
+| [`@secretlint/core` and `@secretlint/profiler` 15.5.0, `@secretlint/secretlint-rule-preset-recommend` 13.1.0](https://github.com/secretlint/secretlint) | MIT |
+| `@textlint/regexp-string-matcher` 2.0.4, `picomatch` 4.0.7 | MIT |
+| `lodash.sortby`, `lodash.uniq`, `lodash.uniqwith`, and `escape-string-regexp`, as the preset has them inside | MIT |
+| `structured-source` 4.0.0, `boundary` 2.0.0 | BSD-2-Clause |
+
 ## Sources of the workflows
 
 The files are in `skills/pipeline/references/`.

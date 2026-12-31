@@ -4,7 +4,7 @@ import { basename, extname } from 'node:path';
 
 const RULE_DIRECTORY = new URL('../../skills/principle-code-quality/guidelines/', import.meta.url);
 const EXTENSIONS_BY_LANGUAGE = JSON.parse(readFileSync(new URL('./languages.json', import.meta.url), 'utf8'));
-const SHEBANG_LANGUAGES = { python: 'python', node: 'javascript' };
+const SHEBANG_LANGUAGES = { python: 'python', node: 'javascript', sh: 'bash', bash: 'bash', dash: 'bash', ksh: 'bash', zsh: 'zsh', pwsh: 'powershell', powershell: 'powershell', fish: 'fish', xonsh: 'xonsh' };
 
 const commaList = (value = '') => value.split(',').map((item) => item.trim()).filter(Boolean);
 

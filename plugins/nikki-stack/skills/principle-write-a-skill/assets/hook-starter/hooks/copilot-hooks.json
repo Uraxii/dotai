@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "matcher": "bash|powershell",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool example:guard-command || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool example:guard-command; exit 0",
+        "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "matcher": "create|edit|str_replace_editor|apply_patch",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot pre-tool example:stop-edit || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot pre-tool example:stop-edit; exit 0",
+        "timeoutSec": 10
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "matcher": "view|create|edit|str_replace_editor|apply_patch",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot post-tool example:file-rules || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot post-tool example:file-rules; exit 0",
+        "timeoutSec": 10
+      }
+    ],
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot session-start example:file-rules || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot session-start example:file-rules; exit 0",
+        "timeoutSec": 10
+      }
+    ]
+  }
+}

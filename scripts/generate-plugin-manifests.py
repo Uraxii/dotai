@@ -471,7 +471,7 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "nikki-stack",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "hooks": ["claude", "codex", "copilot", "devin"],
         "agents": ["claude", "copilot", "devin", "codex"],
         "copilot_hook_path": "hooks/copilot-hooks.json",
@@ -492,11 +492,21 @@ PLUGINS: list[dict[str, object]] = [
         "long": (
             "The base of a unified development harness for Claude Code, "
             "Codex, Copilot CLI, and Devin. This version has a hook runner and "
-            "seven guard hooks. They ask you to confirm a destructive command, "
+            "guard hooks. They ask you to confirm a destructive command, "
             "or block it where the harness cannot ask. They stop skipped Git "
             "hooks and weaker lint settings, give guidance before a Markdown "
             "write, apply your own hookify rule files, and warn about loops, "
-            "wide changes, and a large context. It has nine agents: explorer, "
+            "wide changes, and a large context. "
+            "The hook tool:run-journal writes each tool call to the log "
+            "`tools.jsonl`, in the folder of the active pipeline run "
+            "(`.ai/pipelines/<run>/`), or in `nikki-stack/` in the temporary "
+            "folder if there is no run. The log also shows when a hook gave "
+            "guidance, and if it blocked the call. The log hides common secrets "
+            "with a copy of secretlint and a few rules of its own, but it cannot "
+            "find all secrets. A `secretlint-disable` comment in a command turns "
+            "this off for the text after it. To turn the log off, put "
+            "tool:run-journal in NIKKI_STACK_DISABLED_HOOKS. "
+            "The plugin has these agents: explorer, "
             "architect, critic, diagnoser, programmer, skill-writer, verifier, "
             "reviewer, and security-reviewer. "
             "It also has the main agent Zakia, which starts "
@@ -505,17 +515,23 @@ PLUGINS: list[dict[str, object]] = [
             "an always-on rule loads it. Codex and Copilot have no main agent. "
             "The plugin has the entry skill pipeline, which shows a plan and waits for you to "
             "confirm it, the skill handoff, which "
-            "you run to hand off to a new session, 25 principle skills, and four skills for exploring, "
+            "you run to hand off to a new session, the principle skills, and skills for exploring, "
             "designing, reviewing, and security review. "
+            "The skill principle-write-a-skill also teaches how to build a hook, "
+            "and has a starter with examples for all four harnesses. "
             "The pipeline skill has 12 workflows, one file for each, and each "
-            "step of a workflow names one agent. The README lint needs Python "
-            "3.11 and the skill lint needs bash. "
+            "step names who does it: an agent, the main session, or you. Each "
+            "agent writes its report in its own folder in the folder of the run, "
+            "and code changes occur in a Git worktree. The README lint needs Python "
+            "3.11 or later, and the skill lint needs bash. "
             "The code-quality hook edit:code-quality gives the rules for "
             "the file type that the agent works on, and tells the agent to "
-            "correct a written file that breaks one of 5 rules. It needs Python and Ruff for the Python "
+            "correct a written file that breaks one of 5 rules. It also gives "
+            "writing standards for scripts in Bash, sh, zsh, PowerShell, fish, "
+            "and xonsh. It needs Python and Ruff for the Python "
             "rules, and ESLint with a project config for the JavaScript and "
             "TypeScript rule. To turn a hook off, put its ID in "
-            "NIKKI_STACK_DISABLED_HOOKS. Hooks need Node on PATH. "
+            "NIKKI_STACK_DISABLED_HOOKS. Hooks need Node 22.18 or later on PATH. "
             "Plugin hooks can fail open in Devin, so a guard hook is advice "
             "there, not a guarantee."
         ),

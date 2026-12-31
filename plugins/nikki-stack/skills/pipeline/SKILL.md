@@ -3,7 +3,7 @@ name: pipeline
 description: "Entry point for all work in a repository. Use when a request starts: a defect report, or a request to build, change, fix, refactor, investigate, speed up, prototype, or plan something, to write a skill, to open a pull request, or to resume work. Does a one-line change directly. For other work, selects a workflow, shows the plan, waits for the user to confirm, and gives each step to an agent."
 license: MIT
 metadata:
-  version: 2.0.0
+  version: 2.1.0
   author: Uraxii, Affaan Mustafa
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-pipeline
@@ -17,8 +17,10 @@ A workflow is a list of steps, and each step has one owner. The workflow file sa
 
 ## Start here
 
+The pipeline directory is `.ai/pipelines/` at the root of the checkout. It has one run directory for each run, and the file `active` with the name of the current run.
+
 - **A chat reply** needs no workflow. Reply.
-- **`.ai/runs/active` exists, and this session did not start that run:** a run is not complete. Tell the user, and use `resume-work` if the request continues it.
+- **The `active` file exists, and this session did not start that run:** a run is not complete. Tell the user, and use `resume-work` if the request continues it.
 - **All other requests:** read only the code that shows the size of the change.
 
 If one line of the product must change, change it now. This also applies when a defect report proves to need one line. Use no workflow, no plan, and no announcement. If the line has logic, also write or change a test for it. The test does not count as a line. Run the tests, and tell the user the result.
@@ -97,12 +99,16 @@ Start a fresh agent for each step, one step at a time. The agent that reviews is
 > Workflow: `fix-defect`, step **Build**.
 > Task: apply the discount to each item, not to the order.
 > Must achieve: the refund and the order show the same amount.
-> Inputs: `.ai/runs/<run>/02-diagnoser/output-diagnoser.md`
+> Inputs: `/repo/.ai/pipelines/<run>/02-diagnoser/output-diagnoser.md`
 > Decisions: the user keeps the rounding as it is.
 > Size: about 4 lines in 2 files. Coverage threshold: 80 percent.
-> Working directory: `.ai/runs/<run>/03-programmer/`
+> Home directory: `/repo/.ai/pipelines/<run>/03-programmer/`
+> Worktree: `/repo/.ai/worktrees/<run>/`. Make your changes here.
+> Cleanup: delete only files that you made. Use `rm <file>` with each file name, then `rmdir <directory>` for an empty directory. Do not use `rm -rf` or `git clean`, because they stop the work to ask the user. If there are too many files to name, leave them and give their directory in your report.
 
 - Use the name of the step, not its number.
+- Copy the cleanup line into each brief. Obey it in the main session too.
+- For an agent that does not change the product, the worktree line ends with "Read and run it. Do not edit it." If the run has no worktree, leave the line out.
 - Give file paths, not pasted files. Give only the earlier outputs that the step needs.
 - Give one task in each brief. Ask for more only when a result leaves a doubt, and name the doubt.
 - Give the `critic` the request in the user's words, or the design. Do not give it the conversation.
@@ -122,7 +128,7 @@ The work stops only for a step that the user owns, for Challenge items, or when 
 
 **Approve the design.** Show the design, the rejected alternatives, the "NOT building" list, and each item of the `critic` with a recommendation. Write no product code until the user approves. If the user wants a change, the `architect` corrects the design, and the user sees it again.
 
-**Approve the commit.** Commit only after the user confirms. Show:
+**Approve the commit.** Commit only after the user confirms, in the worktree of the run. Show:
 
 1. The summary of the change and the commit messages, one commit for each logical change, in the format of the repository.
 2. The base branch that the repository instructions name, a draft title and body for a pull request, and the statement that no pull request opens until the user asks.
@@ -146,11 +152,14 @@ A coverage below 80 percent is a failure only if the project was at 80 percent o
 
 ## The run record
 
-**When the user confirms the plan,** make the run directory `.ai/runs/<name>/` at the root of the repository. `node <skill directory>/scripts/new-run-id.mjs <workflow> <short name>` prints the name. Then write:
+`node <skill directory>/scripts/make-run-directories.mjs` makes the directories. Each command prints the full path.
 
-- `.ai/runs/active`: the name of the run directory and nothing else.
+**When the user confirms the plan,** use `run <workflow> <short name>`. It makes the run directory and writes its name to the `active` file. Then write in the run directory:
+
 - `request.md`: the request in the user's words.
-- `tasks.md`: the task list. Its first lines give the workflow, the tier, and the branch.
+- `tasks.md`: the task list. Its first lines give the workflow, the tier, the branch, and the worktree.
+
+**If the run will change the product,** use `worktree <branch> <base>` before the first agent. For a branch that exists, leave out the base. If a checkout already has that branch, use that checkout as the worktree. A new worktree has only committed files: the first agent that runs the tests installs the dependencies. If the request needs changes that are not committed, ask the user.
 
 **The task list** is in the task tool of the harness, with a copy in `tasks.md`. If there is no task tool, `tasks.md` is the list. Only the main session changes it. The first items are the steps of the plan, with their names copied. The tasks of Split come after them. A step or a task that is not done stays in the list with its reason:
 
@@ -165,10 +174,10 @@ A coverage below 80 percent is a failure only if the project was at 80 percent o
 
 `resume-work` uses the directory of the run that continues. Its steps go only to the task tool. `tasks.md` holds the work that continues.
 
-**At each step that an agent does,** make the directory `<number>-<agent>` with the next free number, for example `02-diagnoser`. A step that runs again gets a new directory and a new line in `tasks.md`. Save the report as `output-<agent>.md` only if a later step reads it. The agent writes in that directory, and the main session writes all other files of the record. Write no script of your own for the record.
+**Before each step that an agent does,** use `agent <agent>`. It makes the home directory, for example `02-diagnoser`. A step that runs again gets a new directory and a new line in `tasks.md`. The agent writes its report there. If it replies with the full text, save the text there. The main session writes all other files of the record. Write no script of your own for the record.
 
 **When the user decides** on a Challenge item or a finding, add the item and the decision to `decisions.md`.
 
-**At the end of the run,** delete `.ai/runs/active`. `resume-work` writes it again if it is missing. An open finding becomes a task in `tasks.md`, or a GitHub Issue if the user asks. Larger planned work that other people must see goes to GitHub Issues.
+**At the end of the run,** delete the `active` file. `resume-work` writes it again if it is missing. Give the path of the worktree. Do not remove it: `git worktree remove` deletes ignored files with no message. The user decides. An open finding becomes a task in `tasks.md`, or a GitHub Issue if the user asks. Larger planned work that other people must see goes to GitHub Issues.
 
 When context fills up, use `principle-guard-the-context-window`.

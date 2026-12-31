@@ -1,6 +1,6 @@
 # Investigate
 
-The user wants an answer and no change. The work is read-only, and each claim cites a file and a line. If the question has more than one meaning, the plan names the meaning that is used.
+The user wants an answer and no change. No product file changes, and each claim cites a file and a line. If the question has more than one meaning, the plan names the meaning that is used.
 
 1. **Explore**, `explorer`: find the code that answers the question. For a "why" question, the main session first runs `git log` or `git blame` on the lines and names the commits in the brief, because the `explorer` has no shell.
 2. **Answer**, main session: open the cited lines that decide the answer, and confirm that they say what the report says. If a claim has no source, run Explore again for that claim, or mark it as inferred. Then write the answer.

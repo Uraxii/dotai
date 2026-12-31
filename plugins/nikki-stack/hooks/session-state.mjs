@@ -3,8 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const directory = join(tmpdir(), 'nikki-stack');
-const statePath = (sessionId, name) => join(directory, `${sessionId}-${name}.json`.replace(/[^\w.-]/g, '_'));
+export const stateDirectory = join(tmpdir(), 'nikki-stack');
+const statePath = (sessionId, name) => join(stateDirectory, `${sessionId}-${name}.json`.replace(/[^\w.-]/g, '_'));
 
 export function readState(sessionId, name, initialValue) {
   try {
@@ -15,6 +15,6 @@ export function readState(sessionId, name, initialValue) {
 }
 
 export function writeState(sessionId, name, value) {
-  mkdirSync(directory, { recursive: true });
+  mkdirSync(stateDirectory, { recursive: true });
   writeFileSync(statePath(sessionId, name), JSON.stringify(value));
 }
