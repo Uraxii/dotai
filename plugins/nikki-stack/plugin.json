@@ -1,6 +1,6 @@
 {
   "name": "nikki-stack",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "One unified development harness. This version has the guard hooks, the agents, the principle skills, the 12 workflows, and a code-quality hook.",
   "author": {
     "name": "Uraxii",
