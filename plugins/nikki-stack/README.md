@@ -10,7 +10,7 @@ Steps: Explore, Diagnose, Build, Verify, Review, Approve the commit.
 Reply "ok" to start, or say what to change.
 ```
 
-After you confirm, a fresh agent does each step, and the agent that reviews is never the one that built. Nothing is committed until you approve it. One-line changes skip all of this.
+After you confirm, agents do the exploring, building, checking, and reviewing. The agent that reviews is never the one that built. The pipeline stops for you to approve a design or a commit. One-line changes skip all of this.
 
 ## Install
 
@@ -66,7 +66,9 @@ Some checks need more tools, and do nothing without them:
 | [`pull-request`](skills/pipeline/references/pull-request.md) | You want a pull request. You do the merge. |
 | [`resume-work`](skills/pipeline/references/resume-work.md) | You continue from a handoff. |
 
-Each run keeps its request, tasks, decisions, and agent reports in `.ai/pipelines/<run>/`. To stop and continue in a new session, run the `handoff` skill.
+Each run keeps its request, tasks, decisions, and agent reports in `.ai/pipelines/<run>/`. Code changes are made in a separate Git worktree, which stays when the run ends.
+
+To stop and continue in a new session, run the `handoff` skill. It commits the unfinished work to a throwaway branch and pushes that branch, without asking you first.
 
 ## Agents
 
@@ -142,7 +144,7 @@ This project uses pnpm. Run `pnpm install`.
 
 ## Skills
 
-Start with [`pipeline`](skills/pipeline/README.md). It loads the others when a step needs them. You can also use each one alone.
+You run [`pipeline`](skills/pipeline/README.md) and [`handoff`](skills/handoff/README.md) yourself. The agent loads the others when they fit the work. They are not in the Claude Code `/` menu, but you can ask for one by name.
 
 **Tasks**
 
@@ -150,7 +152,7 @@ Start with [`pipeline`](skills/pipeline/README.md). It loads the others when a s
 - [`design-a-change`](skills/design-a-change/README.md): design a change before you build it.
 - [`review-a-change`](skills/review-a-change/README.md): review for quality, tests, and hidden failures.
 - [`review-security`](skills/review-security/README.md): review for security problems.
-- [`handoff`](skills/handoff/README.md): save the state for a new session.
+- [`handoff`](skills/handoff/README.md): save the state for a new session, and push it to a throwaway branch.
 - [`principle-write-a-readme`](skills/principle-write-a-readme/README.md): write and lint a README.
 - [`principle-write-a-skill`](skills/principle-write-a-skill/README.md): write or review a skill, or build a hook.
 
@@ -172,7 +174,7 @@ Start with [`pipeline`](skills/pipeline/README.md). It loads the others when a s
 - [`principle-type-system-discipline`](skills/principle-type-system-discipline/README.md): make illegal states impossible to write.
 - [`principle-boundary-discipline`](skills/principle-boundary-discipline/README.md): validate at the edges, and trust the inside.
 - [`principle-make-operations-idempotent`](skills/principle-make-operations-idempotent/README.md): make retries and restarts safe.
-- [`principle-redesign-from-first-principles`](skills/principle-redesign-from-first-principles/README.md): fit a new requirement in, do not bolt it on.
+- [`principle-redesign-from-first-principles`](skills/principle-redesign-from-first-principles/README.md): redesign as if a new requirement was always there.
 
 **Debugging and proof**
 
@@ -186,7 +188,7 @@ Start with [`pipeline`](skills/pipeline/README.md). It loads the others when a s
 **Working method**
 
 - [`principle-sequence-verifiable-units`](skills/principle-sequence-verifiable-units/README.md): split work into steps you can check.
-- [`principle-build-the-lever`](skills/principle-build-the-lever/README.md): script an edit that repeats.
+- [`principle-build-the-lever`](skills/principle-build-the-lever/README.md): script repeated edits, or work that a reviewer must run again.
 - [`principle-guard-the-context-window`](skills/principle-guard-the-context-window/README.md): keep bulk output out of the main session.
 
 ## Contributing
