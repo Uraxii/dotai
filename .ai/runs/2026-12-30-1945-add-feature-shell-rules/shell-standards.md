@@ -13,7 +13,7 @@ These rules hold only what `principle-code-quality/SKILL.md` does not say alread
 - `bash.script.order`: Order a script: options, constants, functions, main code. If it has functions, put the main code in `main` and end with `main "$@"`.
 - `bash.script.size`: Use Bash to run other programs. Past about 100 lines or with complex data, write it in the main language of the project.
 - `bash.script.shared-functions`: Put functions that two scripts use in one `.sh` file that only defines functions, and load it at the top.
-- `bash.script.own-folder`: Find files from the folder of the script, not from the current folder: `script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"`.
+- `bash.script.own-folder`: In Bash, find files from the folder of the script, not from the current folder: `script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"`.
 
 ## Bash and sh: Names
 
@@ -26,7 +26,7 @@ These rules hold only what `principle-code-quality/SKILL.md` does not say alread
 - `bash.format.indent`: Indent with 2 spaces, no tabs.
 - `bash.format.blocks`: Put `then` and `do` on the line of `if`, `for`, and `while`: `if [[ -f "$file" ]]; then`.
 - `bash.format.one-statement`: Write one statement on each line. Leave a blank line between functions and between steps.
-- `bash.format.long-lines`: Break a long pipeline before each `|`, one command on each line.
+- `bash.format.long-lines`: Break a long pipeline before each `|`, with `\` at the end of the line before. Put one command on each line.
 - `bash.format.long-options`: Use long options in scripts, so that a reader knows them: `--recursive`, not `-r`.
 
 ## Bash and sh: Functions
@@ -55,7 +55,7 @@ These rules hold only what `principle-code-quality/SKILL.md` does not say alread
 ## Bash and sh: Errors
 
 - `bash.error.check`: Check every command that can fail: `cd "$dir" || exit 1`. Do not hide errors with `2>/dev/null` or `|| true`.
-- `bash.error.pipefail`: Use `set -o pipefail`, so that a failure in a pipeline is not lost. Do not depend on `set -e` alone.
+- `bash.error.pipefail`: In Bash, use `set -o pipefail`, so that a failure in a pipeline is not lost. Leave it out of `sh` scripts. Do not depend on `set -e` alone.
 - `bash.error.exit-codes`: Exit with 0 for success, 1 for a failure, and 2 for wrong usage.
 - `bash.error.tools`: Check that a needed tool exists before the work starts: `command -v jq`.
 
@@ -96,7 +96,7 @@ These rules hold only what `principle-code-quality/SKILL.md` does not say alread
 - `zsh.format.indent`: Indent with 2 spaces, no tabs.
 - `zsh.format.blocks`: Put `then` and `do` on the line of `if`, `for`, and `while`: `if [[ -f "$file" ]]; then`.
 - `zsh.format.one-statement`: Write one statement on each line. Leave a blank line between functions and between steps.
-- `zsh.format.long-lines`: Break a long pipeline before each `|`, one command on each line.
+- `zsh.format.long-lines`: Break a long pipeline before each `|`, with `\` at the end of the line before. Put one command on each line.
 - `zsh.format.long-options`: Use long options in scripts, so that a reader knows them: `--recursive`, not `-r`.
 
 ## zsh: Functions
@@ -262,7 +262,7 @@ These rules hold only what `principle-code-quality/SKILL.md` does not say alread
 - `xonsh.script.header`: Start with a docstring that says what the script does, and what it changes or deletes.
 - `xonsh.script.order`: Order a script as in Python: imports, constants, functions, main code.
 - `xonsh.script.python-first`: Use Python for logic, paths, text, and data. Use commands only to start programs.
-- `xonsh.script.own-folder`: Find files from the folder of the script: `Path(__file__).parent`.
+- `xonsh.script.own-folder`: Find files from the folder of the script: `Path(__file__).resolve().parent`.
 
 ## xonsh: Names and format
 
