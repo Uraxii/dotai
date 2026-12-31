@@ -1,6 +1,6 @@
 # Plan: guidance, guard, and shell rules for nikki-stack
 
-- **Branch:** `claude/guard-guidance`, from `develop`. It has the merged work of B (`2474852`)
+- **Branch:** `claude/guard-guidance`, from `develop`. It has the merged work of A, B, and C (`be48b5e`)
 - **Old branch:** `claude/peaceful-mayer-1sc2p3` stays on GitHub. Do not merge it
 - **Scope:** `plugins/nikki-stack` only
 - **This plan** stages the work. It does not have the details. Each orchestrator does its own research and makes its own plan
@@ -96,7 +96,7 @@ Done when: in Claude Code, the first `rm -rf` gives the guidance with no questio
 
 ## 3. Each agent writes only in its own folder
 
-> Reported by B: the user changed this item in the session of B. No hook: all agents get write permission, and the brief names the folder and the worktree of each agent. The run directory becomes `.ai/pipelines/`, and a Node script makes the run name, the directories, and the worktree. The design waits for approval there. It replaces the text below where it is different.
+> Done by B and merged, with a change by the user: no hook. All agents get write permission, and the brief names the folder and the worktree of each agent. The run directory is `.ai/pipelines/`, and a Node script makes the run name, the directories, and the worktree. This replaces the text below where it is different.
 
 - Each agent writes only in its folder in `.ai/runs/<run>/`, such as `05-reviewer/`.
 - The programmer and the skill writer can also change product files.
@@ -115,7 +115,7 @@ Goal: the user can see when an agent got guidance, and which guidance. The tool 
 - **Bring back `tool:run-journal`** (removed in `4eb1bbc`). It writes one line for each tool call, with the time, the session, the tool, the target, and the result. It hides passwords and tokens.
 - **Add the guidance.** `run-hook.mjs` starts each hook, so it writes the guidance line. Thus one place covers all hooks and all harnesses. The log hook cannot do this, because it runs after a tool call, and a blocked call never gets there.
 - Each hook returns the IDs of its guidance in the array `guidanceIds`. Read it in `run-hook.mjs` directly after `hook.run(event)`. For a present hook with its text in the code, and for the code-quality hook, log the hook ID.
-- E adds the agent ID and role to `harness-adapters.mjs` itself, because B adds no hook (reported by B, its design is not approved yet). The active run is then in `.ai/pipelines/active`.
+- E adds the agent ID and role to `harness-adapters.mjs` itself, because B adds no hook . The active run is then in `.ai/pipelines/active`.
 - Each line also gets the agent ID and role. They are empty if the harness does not give them.
 - A guidance line has the hook, the guidance IDs, and if the guidance blocked the action. It has no command and no file text.
 - The file is `tools.jsonl` in the folder of the active run. With no run, it is in the temporary folder where the hooks keep their state.
