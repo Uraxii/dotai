@@ -6,6 +6,7 @@ const NATIVE_EVENT_NAMES = {
   prompt: 'UserPromptSubmit',
   'pre-tool': 'PreToolUse',
   'post-tool': 'PostToolUse',
+  'post-tool-failure': 'PostToolUseFailure',
 };
 
 function requiredString(value, field) {
@@ -84,7 +85,7 @@ function readTool(tools, name, args, cwd) {
   return { ...tool, name };
 }
 
-function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs }) {
+function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs, result = null }) {
   if (!Object.hasOwn(NATIVE_EVENT_NAMES, type)) throw new Error(`unknown event ${type}`);
   const cwd = resolve(inputCwd ?? '');
   const hasTool = type !== 'session-start' && type !== 'prompt';
@@ -98,10 +99,22 @@ function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, 
     transcriptPath: transcriptPath ?? null,
     tool: hasTool ? readTool(tools, requiredString(toolName, 'tool name'), toolArgs ?? {}, cwd) : null,
     toolInput: toolArgs ?? null,
+    result,
   };
 }
 
-const snakeCaseEventReader = (tools, cwdOf) => (type, input) => normalEvent({
+// Claude Code and Copilot have their own event for a failed call.
+const resultOfEvent = (type) => ({ 'post-tool': 'ok', 'post-tool-failure': 'failed' })[type];
+// Codex does not tell a hook if a call failed.
+const codexResult = (type) => (type === 'post-tool' ? 'unknown' : undefined);
+function devinResult(type, input) {
+  if (type !== 'post-tool') return undefined;
+  const success = input.tool_response?.success;
+  if (success === true) return 'ok';
+  return success === false ? 'failed' : 'unknown';
+}
+
+const snakeCaseEventReader = (tools, cwdOf, resultOf) => (type, input) => normalEvent({
   type,
   sessionId: input.session_id,
   agentId: input.agent_id,
@@ -112,6 +125,7 @@ const snakeCaseEventReader = (tools, cwdOf) => (type, input) => normalEvent({
   tools,
   toolName: input.tool_name,
   toolArgs: input.tool_input,
+  result: resultOf(type, input),
 });
 
 function devinCwd(input) {
@@ -145,11 +159,11 @@ const confirmAsDeny = (result) => (result.confirm
 
 export const adapters = {
   claude: {
-    readEvent: snakeCaseEventReader(claudeTools, (input) => input.cwd),
+    readEvent: snakeCaseEventReader(claudeTools, (input) => input.cwd, resultOfEvent),
     formatResult: formatClaudeResult,
   },
   codex: {
-    readEvent: snakeCaseEventReader(codexTools, (input) => input.cwd),
+    readEvent: snakeCaseEventReader(codexTools, (input) => input.cwd, codexResult),
     formatResult: (type, result) => formatClaudeResult(type, confirmAsDeny(result)),
   },
   copilot: {
@@ -162,6 +176,7 @@ export const adapters = {
       tools: copilotTools,
       toolName: input.toolName,
       toolArgs: copilotToolArgs(input),
+      result: resultOfEvent(type),
     }),
     // Copilot ignores the Claude Code form with no message, and the tool runs. It has no block after a tool call, so a deny is context.
     formatResult: (type, result) => (
@@ -171,7 +186,7 @@ export const adapters = {
   devin: {
     // Devin reports a failed call as a normal result. With no tool reader, its kind is `other`, so no hook sees a read or an edit.
     readEvent: (type, input) => (
-      snakeCaseEventReader(input.tool_response?.success === false ? {} : devinTools, devinCwd)(type, input)
+      snakeCaseEventReader(input.tool_response?.success === false ? {} : devinTools, devinCwd, devinResult)(type, input)
     ),
     formatResult: (type, result) => {
       const { deny, context } = confirmAsDeny(result);
