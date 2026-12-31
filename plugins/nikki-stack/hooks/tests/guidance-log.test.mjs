@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { claudeDeny, hookRunner, PASS, runLogic, temporaryDirectory } from './hook-process.mjs';
+import { claudeDeny, hookRunner, PASS, runHook, runLogic, temporaryDirectory } from './hook-process.mjs';
 
 const input = (harness, cwd) => (harness === 'copilot'
   ? { sessionId: 's1', cwd, toolName: 'bash', toolArgs: { command: 'SECRET COMMAND' } }
@@ -47,4 +47,20 @@ test('a log that cannot be written does not change the deny', (t) => {
   const reason = 'Blocked: "git commit" must run the Git hooks. Remove the option that skips them, and correct the problem that a hook reports.';
   assert.deepEqual({ stdout, exitCode }, { stdout: claudeDeny(reason), exitCode: PASS.exitCode });
   assert.match(stderr, /^nikki-stack: hook bash:skip-git-hooks cannot write the log: .+\n$/);
+});
+
+test('the switch of the run journal turns off the guidance lines, and not the deny', (t) => {
+  const directory = temporaryDirectory(t);
+  const env = { TMPDIR: directory, TEMP: directory, TMP: directory, NIKKI_STACK_DISABLED_HOOKS: 'tool:run-journal' };
+  const input = { session_id: 's1', cwd: directory, tool_name: 'Bash', tool_input: { command: 'git commit --no-verify' } };
+  const reason = 'Blocked: "git commit" must run the Git hooks. Remove the option that skips them, and correct the problem that a hook reports.';
+  assert.deepEqual(runHook('claude', input, { env }), { ...PASS, stdout: claudeDeny(reason) });
+  assert.equal(existsSync(join(directory, 'nikki-stack', 'tools.jsonl')), false);
+});
+
+test('a hook profile does not turn off the guidance lines', (t) => {
+  const directory = temporaryDirectory(t);
+  const env = { TMPDIR: directory, TEMP: directory, TMP: directory, NIKKI_STACK_HOOK_PROFILE: 'minimal' };
+  runLogic("() => ({ context: 'T' })", 'claude', input('claude', directory), { env, profiles: ['minimal'] });
+  assert.equal(existsSync(join(directory, 'nikki-stack', 'tools.jsonl')), true);
 });

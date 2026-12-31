@@ -2,7 +2,7 @@
 import { text } from 'node:stream/consumers';
 import { format } from 'node:util';
 import { adapters } from './harness-adapters.mjs';
-import { isHookOn } from './hook-switches.mjs';
+import { isHookOn, PROFILES } from './hook-switches.mjs';
 import { writeLogLine } from './run-log.mjs';
 
 // The wiring gives each hook 10 seconds. After that, the harness discards the output.
@@ -31,7 +31,8 @@ function checkResult(result) {
 // A question to the user gets no line. The tool did not run only for a block before it.
 function logGuidance({ event, result, formatted }) {
   const decision = formatted.permissionDecision ?? formatted.hookSpecificOutput?.permissionDecision;
-  if (decision === 'ask') return;
+  // The switch of the tool log also turns off these lines. A profile does not.
+  if (decision === 'ask' || !isHookOn('tool:run-journal', PROFILES, process.env)) return;
   const blocked = eventType === 'pre-tool' && Boolean(result.deny ?? result.confirm);
   try {
     writeLogLine(event, { hook: hookId, blocked });
