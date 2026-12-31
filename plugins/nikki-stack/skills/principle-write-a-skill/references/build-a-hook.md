@@ -130,8 +130,8 @@ fits, make a new one. Run each command from the root of the plugin.
    already.
 2. If `hooks.json` at the plugin root has Copilot wiring
    (`{"version":1,"hooks":{...}}`), first move it to `hooks/copilot-hooks.json`
-   and give that path in `plugin.json`. If you do not move it, `cp -n` does not
-   copy the Devin wiring.
+   and give that path in `plugin.json`. Change each test or script that reads the
+   old path. If you do not move the file, `cp -n` does not copy the Devin wiring.
 
    Copy the shared files, also if the plugin has hooks. `-n` does not write over
    a present file. Ignore its warning `behavior of -n is non-portable`.
@@ -259,6 +259,8 @@ The adapter does these conversions. Do not write them in the logic.
   A subagent can then miss a rule or a one-time stop.
 - Give no `context` before a tool call. Copilot and Devin do not document it.
 - Devin can continue when a plugin hook fails, so a guard is advice there.
+- Devin Cloud starts hooks with a small system `PATH`, without `~/.local/bin` or
+  the mise shims. A command must find its program itself, as the starter does.
 
 ## The IDs for a log
 

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { childEnv, outcome, PASS, PLUGIN_ROOT, runHook, runLogic, startLogic } from './hook-process.mjs';
+import { childEnv, outcome, PASS, PLUGIN_ROOT, runHook, runLogic, startLogic, temporaryDirectory } from './hook-process.mjs';
 
 const shellCallInputs = {
   claude: (command) => ({
@@ -119,6 +119,50 @@ test('devin: the manifest names no hook file, so Devin loads the root hooks.json
   const manifest = JSON.parse(readFileSync(`${PLUGIN_ROOT}/.devin-plugin/plugin.json`, 'utf8'));
   assert.equal(manifest.hooks, undefined);
   assert.equal(wiredCommands('devin', 'bash:destructive-command').length, 1);
+});
+
+// PATH has no folder of the test machine, so only the command can find a Node.
+function runWithoutSystemNode(command, env) {
+  return outcome(spawnSync('/bin/sh', ['-c', command], {
+    input: JSON.stringify(shellCallInputs.devin('git reset --hard')),
+    encoding: 'utf8',
+    cwd: childEnv().TMPDIR,
+    env: childEnv({ PATH: '/nonexistent', PLUGIN_ROOT, ...env }),
+  }));
+}
+
+for (const folder of ['.local/bin', '.local/share/mise/shims']) {
+  test(`devin: the wired command finds a Node that is only in ~/${folder}`, { skip: process.platform === 'win32' && 'needs a POSIX shell' }, (t) => {
+    const home = temporaryDirectory(t);
+    mkdirSync(`${home}/${folder}`, { recursive: true });
+    symlinkSync(process.execPath, `${home}/${folder}/node`);
+    const [command] = wiredCommands('devin', 'bash:destructive-command');
+    assert.deepEqual(runWithoutSystemNode(command, { HOME: home, TMPDIR: home }), { ...PASS, stdout: hardResetOutputs.devin });
+  });
+}
+
+test('devin: a Node on PATH wins over a broken Node in ~/.local/bin', { skip: process.platform === 'win32' && 'needs a POSIX shell' }, (t) => {
+  const home = temporaryDirectory(t);
+  mkdirSync(`${home}/.local/bin`, { recursive: true });
+  writeFileSync(`${home}/.local/bin/node`, '#!/bin/sh\nexit 1\n');
+  chmodSync(`${home}/.local/bin/node`, 0o755);
+  const directory = temporaryDirectory(t);
+  symlinkSync(process.execPath, `${directory}/node`);
+  const [command] = wiredCommands('devin', 'bash:destructive-command');
+  assert.deepEqual(runWithoutSystemNode(command, { PATH: directory, HOME: home, TMPDIR: home }), { ...PASS, stdout: hardResetOutputs.devin });
+});
+
+test('devin: with no Node, the wired command does not block and gives a notice', { skip: process.platform === 'win32' && 'needs a POSIX shell' }, (t) => {
+  const [command] = wiredCommands('devin', 'bash:destructive-command');
+  assert.deepEqual(runWithoutSystemNode(command, { HOME: temporaryDirectory(t) }), { ...PASS, stderr: 'nikki-stack: node not found\n' });
+});
+
+test('devin: with no HOME, the wired command adds nothing to PATH', { skip: process.platform === 'win32' && 'needs a POSIX shell' }, (t) => {
+  const directory = temporaryDirectory(t);
+  writeFileSync(`${directory}/node`, '#!/bin/sh\necho "$PATH"\n');
+  chmodSync(`${directory}/node`, 0o755);
+  const [command] = wiredCommands('devin', 'bash:destructive-command');
+  assert.deepEqual(runWithoutSystemNode(command, { PATH: directory }), { ...PASS, stdout: `${directory}\n` });
 });
 
 test('copilot: reads toolArgs that are a JSON string', () => {
