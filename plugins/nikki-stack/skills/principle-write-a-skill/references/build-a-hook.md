@@ -1,7 +1,7 @@
 # Build a hook
 
 Use this file to make a new hook, or to add one to a plugin. Copy from the
-starter, `assets/hook-starter/hooks/` in this skill. It has three example hooks
+starter, `assets/hook-starter/` in this skill. It has three example hooks
 that work, with their guidance files, wiring, and tests. Hooks need Node 22 or
 later.
 
@@ -84,7 +84,8 @@ Each example has these parts:
 
 - `logic/example-<name>.mjs`
 - `guidance/example-<name>/`
-- One entry for each event in each of the four `<harness>-hooks.json` files
+- One entry for each event in each of the four wiring files:
+  `hooks/<harness>-hooks.json`, and `hooks.json` at the plugin root for Devin
 - Its tests in `tests/example-hooks.test.mjs`
 
 Change each part that has a `CHANGE` comment, then remove the comment. The wiring
@@ -112,7 +113,7 @@ Remove what your hook does not use:
 | Test | The hook ID in the constant `GUARD`, `STOP_EDIT`, or `FILE_RULES` |
 | Guidance file | Its `id`, with `-` for each `.`, then `.md`. The ID is unique in the plugin |
 | Command code | `command:<code>` in `detectors`, and the key `'<code>'` in a table of the logic, in single quotes |
-| Plugin name | In `plugin-name.mjs`, and in the message of each command in `devin-hooks.json` |
+| Plugin name | In `plugin-name.mjs`, and in the message of each command in `hooks.json` |
 
 **A test with an old hook ID is skipped. It does not fail.** The test looks for
 the logic file of the constant. If you rename the logic file and do not change
@@ -127,21 +128,27 @@ fits, make a new one. Run each command from the root of the plugin.
 
 1. If the plugin has tests, run them. Record the names of the tests that fail
    already.
-2. Copy the shared files, also if the plugin has hooks. `-n` does not write over
+2. If `hooks.json` at the plugin root has Copilot wiring
+   (`{"version":1,"hooks":{...}}`), first move it to `hooks/copilot-hooks.json`
+   and give that path in `plugin.json`. If you do not move it, `cp -n` does not
+   copy the Devin wiring.
+
+   Copy the shared files, also if the plugin has hooks. `-n` does not write over
    a present file. Ignore its warning `behavior of -n is non-portable`.
 
    ```bash
    STARTER="<path of this skill>/assets/hook-starter/hooks"
    mkdir -p hooks/logic hooks/guidance hooks/tests
    cp -n "$STARTER"/*.mjs "$STARTER"/*.json "$STARTER"/ruff_runner.py "$STARTER"/NOTICE.md hooks/
+   cp -n "$STARTER"/../hooks.json .
    cp -n "$STARTER"/tests/harness-calls.mjs "$STARTER"/tests/{give-guidance,checks,guidance-files}.test.mjs hooks/tests/
    ```
 
    Keep all of them, also the ones that your hook does not use. The license
    requires `NOTICE.md` in each copy.
 3. Change `my-plugin` to the name of the plugin in `hooks/plugin-name.mjs` and
-   in each command of `hooks/devin-hooks.json`. No test finds an old name, so run
-   `grep -rn my-plugin hooks`. Expect no output.
+   in each command of `hooks.json`. No test finds an old name, so run
+   `grep -rn my-plugin hooks hooks.json`. Expect no output.
 4. Copy the logic file and the guidance folder of one example to the same paths
    in `hooks/`, with the names of your hook. Copy `tests/example-hooks.test.mjs`
    to `hooks/tests/<group>-<name>.test.mjs`, and set the constant to your hook
@@ -150,8 +157,9 @@ fits, make a new one. Run each command from the root of the plugin.
    a guard, and the test for a missing checker for a hook with a checker.
 5. If a manifest names a different wiring file, keep it and use it as the
    present file. Remove the starter file that it replaces, and read the present
-   file in `wiringOf` of the test. Add the wiring to the file of each of the
-   four harnesses:
+   file in `wiringOf` of the test. Devin is the exception: its wiring goes in
+   `hooks.json` at the plugin root, so move a different Devin file there. Add
+   the wiring to the file of each of the four harnesses:
    - **A file from the starter:** change the ID of the example that you use.
      Remove the entries of the other examples, and each event with no entry.
    - **A present file:** add the entries that the starter has for the example,
@@ -161,16 +169,18 @@ fits, make a new one. Run each command from the root of the plugin.
      of the event. If a present test has a list of the hooks, add your ID at the
      same place.
    - A hook with `giveOnce` also needs the session-start entry.
-6. Set `hooks` in each manifest, but keep a name that step 5 kept.
+6. Set `hooks` in each manifest, but keep a name that step 5 kept. Give
+   `.devin-plugin/plugin.json` no `hooks` field: in one Devin Cloud test, hooks
+   from a path in the manifest did not run.
 
    | Manifest | Value of `hooks` |
    |---|---|
    | `.claude-plugin/plugin.json` | `"./hooks/claude-hooks.json"` |
    | `.codex-plugin/plugin.json` | `"./hooks/codex-hooks.json"` |
    | `plugin.json` (Copilot) | `"./hooks/copilot-hooks.json"` |
-   | `.devin-plugin/plugin.json` | `{ "paths": ["hooks/devin-hooks.json"], "exclusive": true }` |
+   | `.devin-plugin/plugin.json` | No `hooks` field. Devin loads `hooks.json` |
 
-   If `.devin-plugin/plugin.json` is missing, make it with `hooks` and with the
+   If `.devin-plugin/plugin.json` is missing, make it with the
    `name`, `version`, and `description` of the Claude manifest. If a generator
    writes a manifest or the README, change its source. If you do not have the
    source, tell the user that the next run removes your change.

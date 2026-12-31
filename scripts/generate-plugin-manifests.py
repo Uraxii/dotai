@@ -475,7 +475,6 @@ PLUGINS: list[dict[str, object]] = [
         "hooks": ["claude", "codex", "copilot", "devin"],
         "agents": ["claude", "copilot", "devin", "codex"],
         "copilot_hook_path": "hooks/copilot-hooks.json",
-        "devin_hook_path": "hooks/devin-hooks.json",
         "devin_manifest": {
             "description": (
                 "Guard hooks, agents, and skills for a unified development "
@@ -727,7 +726,7 @@ def hook_wiring_paths(plugin: dict[str, object]) -> dict[str, Path]:
         if "copilot" in plugin.get("hooks", []):
             raise ValueError(f"{plugin['name']}: copilot and devin hooks both use hooks.json")
         del paths["copilot"]
-    paths["devin"] = Path(str(plugin.get("devin_hook_path", "hooks.json")))
+    paths["devin"] = Path("hooks.json")
     return paths
 
 
@@ -1138,8 +1137,6 @@ def wanted_files(root: Path) -> dict[Path, str]:
                 "version": version_of(plugin),
                 **plugin["devin_manifest"],
             }
-            if devin_path := plugin.get("devin_hook_path"):
-                devin["hooks"] = {"paths": [devin_path], "exclusive": True}
             files[plugin_root / ".devin-plugin/plugin.json"] = render(devin)
         if sources := plugin.get("devin_rule_sources"):
             sections = []

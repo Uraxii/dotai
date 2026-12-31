@@ -27,7 +27,8 @@ const needs = (hookId) => ({
 
 /** The one wired command of a hook for an event, with its matcher. */
 function wiringOf(root, harness, event, hookId) {
-  const file = JSON.parse(readFileSync(`${root}/hooks/${harness}-hooks.json`, 'utf8'));
+  const wiringFile = harness === 'devin' ? 'hooks.json' : `hooks/${harness}-hooks.json`;
+  const file = JSON.parse(readFileSync(`${root}/${wiringFile}`, 'utf8'));
   const [name, copilotName] = NATIVE_EVENTS[event];
   const entries = harness === 'copilot'
     ? file.hooks[copilotName].map(({ matcher, bash, powershell }) => ({ matcher, command: bash, powershell }))
@@ -165,6 +166,7 @@ for (const harness of HARNESSES) {
     test('with the guidance folder deleted, a guard still stops and asks', needs(GUARD), (t) => {
       const root = temporaryDirectory(t);
       cpSync(`${PLUGIN_ROOT}/hooks`, `${root}/hooks`, { recursive: true, filter: (source) => !source.endsWith('guidance') });
+      cpSync(`${PLUGIN_ROOT}/hooks.json`, `${root}/hooks.json`);
       const session = startSession(t, harness, { root });
       const always = shell(session, 'terraform apply -auto-approve');
       assert.equal(always.decision, 'deny');

@@ -75,8 +75,8 @@ for manifest in "$root"/plugins/*/hooks.json "$root"/plugins/*/hooks/*.json; do
 
   events=.hooks
   case "${manifest#"$plugin"/}" in
-    hooks.json | hooks/devin-hooks.json)
-      if [ "${manifest##*/}" = hooks.json ] && jq -e 'type == "object" and (.hooks | type == "object")' "$manifest" >/dev/null; then
+    hooks.json)
+      if jq -e 'type == "object" and (.hooks | type == "object")' "$manifest" >/dev/null; then
         allowed=PLUGIN_ROOT
       else
         if ! jq -e 'type == "object" and all(.[]; type == "array")' "$manifest" >/dev/null; then

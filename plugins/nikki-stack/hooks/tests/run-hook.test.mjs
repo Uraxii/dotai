@@ -66,7 +66,9 @@ const hardResetOutputs = {
 };
 
 function wiredHooks(harness) {
-  const wiring = JSON.parse(readFileSync(`${PLUGIN_ROOT}/hooks/${harness}-hooks.json`, 'utf8'));
+  // Devin reads the default hook file of the plugin, at its root.
+  const file = harness === 'devin' ? 'hooks.json' : `hooks/${harness}-hooks.json`;
+  const wiring = JSON.parse(readFileSync(`${PLUGIN_ROOT}/${file}`, 'utf8'));
   return harness === 'devin' ? wiring : wiring.hooks;
 }
 
@@ -112,6 +114,12 @@ for (const harness of ['claude', 'codex', 'copilot', 'devin']) {
     assert.deepEqual(outcomes, [{ ...PASS, stdout: hardResetOutputs[harness] }]);
   });
 }
+
+test('devin: the manifest names no hook file, so Devin loads the root hooks.json', () => {
+  const manifest = JSON.parse(readFileSync(`${PLUGIN_ROOT}/.devin-plugin/plugin.json`, 'utf8'));
+  assert.equal(manifest.hooks, undefined);
+  assert.equal(wiredCommands('devin', 'bash:destructive-command').length, 1);
+});
 
 test('copilot: reads toolArgs that are a JSON string', () => {
   const input = shellCallInputs.copilot(DENIED_COMMAND);
