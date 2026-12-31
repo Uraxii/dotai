@@ -104,8 +104,10 @@ Start a fresh agent for each step, one step at a time. The agent that reviews is
 > Size: about 4 lines in 2 files. Coverage threshold: 80 percent.
 > Home directory: `/repo/.ai/pipelines/<run>/03-programmer/`
 > Worktree: `/repo/.ai/worktrees/<run>/`. Make your changes here.
+> Cleanup: delete only files that you made. Use `rm <file>` with each file name, then `rmdir <directory>` for an empty directory. Do not use `rm -rf` or `git clean`, because they stop the work to ask the user. If there are too many files to name, leave them and give their directory in your report.
 
 - Use the name of the step, not its number.
+- Copy the cleanup line into each brief. Obey it in the main session too.
 - For an agent that does not change the product, the worktree line ends with "Read and run it. Do not edit it." If the run has no worktree, leave the line out.
 - Give file paths, not pasted files. Give only the earlier outputs that the step needs.
 - Give one task in each brief. Ask for more only when a result leaves a doubt, and name the doubt.
