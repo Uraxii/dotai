@@ -1,0 +1,9 @@
+# CHANGE: the rule. Its `id` is the code in `detectors` and the name of this file, with no dots.
+rules:
+  - id: request-without-timeout
+    languages: [python]
+    severity: ERROR
+    message: request without timeout
+    patterns:
+      - pattern: requests.get(...)
+      - pattern-not: requests.get(..., timeout=$T, ...)

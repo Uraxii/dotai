@@ -1,0 +1,47 @@
+{
+  "PreToolUse": [
+    {
+      "matcher": "^(exec|shell_command)$",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin pre-tool example:guard-command; fi; done; echo 'my-plugin: plugin root not found' >&2",
+          "timeout": 10
+        }
+      ]
+    },
+    {
+      "matcher": "^(write|edit|notebook_edit|apply_patch)$",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin pre-tool example:stop-edit; fi; done; echo 'my-plugin: plugin root not found' >&2",
+          "timeout": 10
+        }
+      ]
+    }
+  ],
+  "PostToolUse": [
+    {
+      "matcher": "^(read|write|edit|notebook_edit|apply_patch)$",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin post-tool example:file-rules; fi; done; echo 'my-plugin: plugin root not found' >&2",
+          "timeout": 10
+        }
+      ]
+    }
+  ],
+  "SessionStart": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "for root in \"${PLUGIN_ROOT:-}\" \"${DEVIN_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\"; do if [ -n \"$root\" ] && [ -f \"$root/hooks/run-hook.mjs\" ]; then exec node \"$root/hooks/run-hook.mjs\" devin session-start example:file-rules; fi; done; echo 'my-plugin: plugin root not found' >&2",
+          "timeout": 10
+        }
+      ]
+    }
+  ]
+}
