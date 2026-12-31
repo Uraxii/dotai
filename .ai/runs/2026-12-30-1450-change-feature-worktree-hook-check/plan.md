@@ -77,6 +77,8 @@ A is merged. This replaces each earlier contract.
 
 ## 2. Guidance files for the guard
 
+> Stopped by the user before the build. The guard stays as it is. The brief in the pipeline skill tells agents how to clean up without a question from the guard (f99555c).
+
 Goal: an agent learns the safer method when it uses a risky command. The user is asked only if the agent still needs the command.
 
 - **The rules do not change.** The guard stops the same commands as the original.
@@ -109,6 +111,8 @@ Done when: a write outside the folder is blocked, and the message names the corr
 Limits: this checks the file tools, not Bash commands. Devin gives no role to the hook, and neither does the way that the pipeline starts agents in Codex.
 
 ## 4. One log for tool calls and guidance
+
+> Simpler, by the user: no hook gives `guidanceIds`, so the log has only the hook ID. This replaces the text about guidance IDs below.
 
 Goal: the user can see when an agent got guidance, and which guidance. The tool calls are in the same file.
 
