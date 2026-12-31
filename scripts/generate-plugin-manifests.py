@@ -471,7 +471,7 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "nikki-stack",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "hooks": ["claude", "codex", "copilot", "devin"],
         "agents": ["claude", "copilot", "devin", "codex"],
         "copilot_hook_path": "hooks/copilot-hooks.json",
