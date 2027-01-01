@@ -8,11 +8,14 @@ later.
 ## Contents
 
 - [Select the type](#select-the-type)
+- [Select the tools](#select-the-tools)
+- [Which files](#which-files)
 - [One hook for all harnesses](#one-hook-for-all-harnesses)
 - [The examples](#the-examples)
 - [Names that must agree](#names-that-must-agree)
 - [Add a hook to a plugin](#add-a-hook-to-a-plugin)
 - [Limits of a guard](#limits-of-a-guard)
+- [Limits of a rule](#limits-of-a-rule)
 - [When something fails](#when-something-fails)
 - [Harness limits](#harness-limits)
 - [The IDs for a log](#the-ids-for-a-log)
@@ -25,7 +28,7 @@ The type is the function that the logic calls. The functions are in
 | Type | Function | Use when | How often | The text says |
 |---|---|---|---|---|
 | Rule | `giveOnce` | The agent must know a rule for a file that it reads or edits | One time for each session and agent. Again after a compaction or a clear | The rule, and one reason |
-| Correction | `correctNow` | A check can find the error in a written file | After each edit with a hit | What to change, and what to use |
+| Correction | `correctNow` | A check can find the error in a written file | After each edit with a hit | What to change, and what to use. Then: correct the lines that you wrote, and report the others |
 | Stop one time | `stopOnce` | A file needs care before an edit, and no check can find the error | One time for each session, agent, and file | The points to check, then "do it again and it will pass" |
 | Stop, then ask | `stopThenAsk` | A command can destroy work, but is sometimes necessary | Stops one time for each session, agent, and guidance file. Then asks each time | The danger, the safe way, and "run the command again. The user then decides" |
 | Always stop | `alwaysStop` | A command is never correct, and a different method exists | Each time | The rule, and the correct method |
@@ -34,11 +37,43 @@ Use `severity: warn` for a rule and for a stop one time. Use `severity: block`
 for the other three. Put two commands in one guidance file only if the danger and
 the safe way are the same, because the first stop then counts for both.
 
+A correction is advice (`context`), also with `severity: block`. To block, pass
+`{ block: true }` as the fourth value of `correctNow`. Select it only if the
+agent must not continue with such a line: a hit can be on a line that a
+different agent wrote.
+
 Read [hook-checks.md](hook-checks.md) to select the check
 and to write the guidance file.
 
 For a warning from a count, such as repeated calls, keep the count with
 `readState` and `writeState` from `session-state.mjs`, and give `{ context }`.
+
+## Select the tools
+
+The matcher of a wiring entry selects the tools after which the hook starts.
+
+| Case | Start the hook |
+|---|---|
+| A missed case is worse than an extra message, such as with a rule | After all tools, with no matcher. The cost is one Node start for each call |
+| The logic needs the input of certain tools, such as with a checker or a guard | Only after those tools |
+
+The starter reads only shell, read, and file-edit calls. For a different tool,
+the logic must read `event.toolInput`.
+
+## Which files
+
+| What the hook does | Files |
+|---|---|
+| Gives text: a rule, a stop one time | Each file, also outside the project and in an excluded folder |
+| Starts a checker, which starts a program | Only a file of the project, not in `EXCLUDED_PATH`, and only after an edit with a file tool that did not fail |
+
+- **A hook that starts after a shell command starts no program and no config
+  code of the project.** The command can have brought them there, for example
+  with `git clone`.
+- **A hook that checks files after a shell command does not know who wrote
+  them.** It can tell an agent to correct the code of a different agent that
+  works in the same folder. Give advice, not a block, and tell the agent to
+  correct only its own lines.
 
 ## One hook for all harnesses
 
@@ -55,7 +90,7 @@ The logic file exports `profiles` and `run(event)`.
 
 | In the event | Value |
 |---|---|
-| `type` | `session-start`, `prompt`, `pre-tool`, or `post-tool` |
+| `type` | `session-start`, `prompt`, `pre-tool`, `post-tool`, or `post-tool-failure` |
 | `sessionId`, `agentId`, `source`, `prompt` | Text, or `null` |
 | `cwd` | An absolute path |
 | `tool` | `{ kind: 'shell', command }`, `{ kind: 'read', path }`, `{ kind: 'edit', fileChanges }`, or `{ kind: 'other' }`. `null` for the first two event types |
@@ -64,7 +99,8 @@ Each item of `fileChanges` has `action` (`write`, `edit`, or `delete`), `path`,
 and `newText`.
 
 `run` gives `null` to do nothing, or one of these: `{ deny }` before or after a
-tool call, `{ confirm }` only before a tool call, or `{ context }`.
+tool call, `{ confirm }` only before a tool call, or `{ context }`. After
+`post-tool-failure`, give only `{ context }`.
 
 `profiles` says when the hook is on. Use `['minimal', 'standard', 'strict']`
 for a guard and `['standard', 'strict']` for each other hook. The user selects
@@ -78,7 +114,7 @@ capitals, with `_` for each `-`.
 |---|---|---|
 | `example:guard-command` | Always stop. Stop, then ask | Before a command |
 | `example:stop-edit` | Stop one time | Before an edit |
-| `example:file-rules` | Rule. Correction | After a read or an edit, and at session start |
+| `example:file-rules` | Rule. Correction | After a read, an edit, or a shell command, also one that failed, and at session start |
 
 Each example has these parts:
 
@@ -97,9 +133,11 @@ Remove what your hook does not use:
 - **A guard with one table:** the other table, its call in `run`, and each import
   and function that only it used, such as `hasOption`.
 - **Only corrections:** use `example:file-rules` with no `warn` file. Remove the
-  test "a file gets its rule one time", and the read tool (`Read`, `view`, or
-  `read`) from each matcher. Keep `run` and the session-start entry, because the
-  hook also gives the notes about missing checkers.
+  tests "a file gets its rule one time", "a shell command that names a file",
+  "a file outside the project", and "a failed shell command". Remove the read
+  and shell tools from each matcher, and each entry for a failed call. Keep
+  `run` and the session-start entry, because the hook also gives the notes about
+  missing checkers.
 
 ## Names that must agree
 
@@ -199,6 +237,10 @@ fits, make a new one. Run each command from the root of the plugin.
     and how to turn a hook off.
 11. Run the checks of the repository. Correct each list of hooks, manifest, or
     version that they report.
+12. Install the plugin in each harness. Make the hook run one time, for example
+    with a file that breaks the rule, and see its message in the session. For a
+    harness that is not available, report `not tested`. A pass of `node --test`
+    does not prove that a harness loads the hook.
 
 ## Limits of a guard
 
@@ -221,6 +263,28 @@ and in backticks. It does not see these commands:
 
 It also stops some commands that do nothing, such as `echo terraform destroy`
 and `echo '$(terraform destroy)'`.
+
+## Limits of a rule
+
+The example finds a file in the path of a read or an edit, and in each word of a
+shell command that has an extension, such as `app.py`, `*.py`, or the target of
+a heredoc. It does not see:
+
+- A file that a script or a program writes, if the command does not name it,
+  such as with `make gen` or `git checkout main`
+- A name with no extension, such as `Dockerfile` or a script with a `#!` line
+- A name from a variable, or from a list such as `*.{py,pyi}`
+- A name in the output of a command, such as from `git diff`
+- A file of a tool that is not a shell or a file tool, such as an MCP tool
+- A failed read or edit
+
+No checker runs on a file that a shell command wrote. A command that only names
+a file, such as `rm app.py`, also gives the rule.
+
+For a hook that sees more, read `hooks/code-quality/` of the nikki-stack plugin,
+which has this skill. `touched-files.mjs` also walks the directories, and
+`written-files.mjs` asks Git for the changed lines and checks the files that a
+shell command wrote.
 
 ## When something fails
 
@@ -250,7 +314,9 @@ The adapter does these conversions. Do not write them in the logic.
 |---|---|---|---|---|
 | `confirm` before a tool call | Asks the user | Stops | Asks the user | Stops |
 | `deny` after a tool call | Block | Block | Context | Context |
-| Reads of files | Yes | No. A rule comes after the first edit | Yes | Yes |
+| A correction with no `block` | Context | Context | Context | Context |
+| A failed shell command | `PostToolUseFailure` | `PostToolUse`, with no sign of the failure | `postToolUseFailure`, or `postToolUse` | `PostToolUse`, with `success: false` |
+| Reads with a file tool | Yes | No. A rule comes after a shell command or an edit | Yes | Yes |
 | `agentId` | From the input | From the input | Always `null` | From the input |
 
 - Where `confirm` stops, the adapter adds a text that tells the agent to ask the

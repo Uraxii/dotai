@@ -20,9 +20,17 @@
     "postToolUse": [
       {
         "type": "command",
-        "matcher": "view|create|edit|str_replace_editor|apply_patch",
+        "matcher": "bash|powershell|view|create|edit|str_replace_editor|apply_patch",
         "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot post-tool example:file-rules || exit 0",
         "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot post-tool example:file-rules; exit 0",
+        "timeoutSec": 10
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/hooks/run-hook.mjs\" copilot post-tool-failure example:file-rules || exit 0",
+        "powershell": "& node \"$env:PLUGIN_ROOT\\hooks\\run-hook.mjs\" copilot post-tool-failure example:file-rules; exit 0",
         "timeoutSec": 10
       }
     ],

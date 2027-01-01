@@ -183,7 +183,7 @@ export function checkFiles(files, fileChanges = []) {
   const hits = [];
   const failed = [];
   for (const file of files) {
-    if (!fileChanges.some(({ path }) => path === file.givenPath) || !existsSync(file.path)) continue;
+    if (!file.checked || !fileChanges.some(({ path }) => path === file.givenPath) || !existsSync(file.path)) continue;
     const path = escapeControlCharacters(file.relativePath);
     let isOwned;
     for (const { checker, rules } of checkerRuns(file)) {

@@ -6,6 +6,7 @@ const NATIVE_EVENT_NAMES = {
   prompt: 'UserPromptSubmit',
   'pre-tool': 'PreToolUse',
   'post-tool': 'PostToolUse',
+  'post-tool-failure': 'PostToolUseFailure',
 };
 
 function requiredString(value, field) {
@@ -143,6 +144,9 @@ const confirmAsDeny = (result) => (result.confirm
   ? { deny: `Blocked: ${result.confirm} Use a command that keeps the data. If this command is necessary, ask the user to run it.` }
   : result);
 
+// With only the shell tools, a failed read or edit has the kind `other`, so no hook takes it for a done one.
+const devinShellTools = { exec: shell, shell_command: shell };
+
 export const adapters = {
   claude: {
     readEvent: snakeCaseEventReader(claudeTools, (input) => input.cwd),
@@ -169,9 +173,9 @@ export const adapters = {
     ),
   },
   devin: {
-    // Devin reports a failed call as a normal result. With no tool reader, its kind is `other`, so no hook sees a read or an edit.
+    // Devin reports a failed call as a normal result.
     readEvent: (type, input) => (
-      snakeCaseEventReader(input.tool_response?.success === false ? {} : devinTools, devinCwd)(type, input)
+      snakeCaseEventReader(input.tool_response?.success === false ? devinShellTools : devinTools, devinCwd)(type, input)
     ),
     formatResult: (type, result) => {
       const { deny, context } = confirmAsDeny(result);
