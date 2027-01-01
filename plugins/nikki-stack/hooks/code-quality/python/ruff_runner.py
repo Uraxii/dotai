@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import string
 import subprocess
 import sys
 import tomllib
@@ -19,6 +20,8 @@ from pathlib import Path
 # In the order that Ruff prefers them in one directory.
 CONFIG_NAMES = (".ruff.toml", "ruff.toml", "pyproject.toml")
 IGNORE_KEYS = ("ignore", "extend-ignore")
+# The selectors that cover the codes of more than one linter.
+GROUP_SELECTORS = ("C", "PL", "T")
 
 
 def ruff_settings(config: Path) -> Mapping[str, object] | None:
@@ -49,29 +52,39 @@ def config_chain(path: Path) -> Iterator[Mapping[str, object]]:
         config = (config.parent / expanded).resolve()
 
 
-def ignored_prefixes(path: Path) -> tuple[str, ...]:
+def ignored_selectors(path: Path) -> list[str]:
     ignored: list[str] = []
     for settings in config_chain(path):
         for table in (settings, settings.get("lint", {})):
             for key in IGNORE_KEYS:
                 ignored += table.get(key, [])
-    return tuple("" if code == "ALL" else code for code in ignored)
+    return ignored
+
+
+def is_ignored(code: str, selector: str) -> bool:
+    """`E` ignores E722, and not ERA001, which is of a different linter."""
+    if selector == "ALL":
+        return True
+    linter = code.rstrip(string.digits)
+    whole = len(selector) >= len(linter) or selector in GROUP_SELECTORS
+    return whole and code.startswith(selector)
 
 
 def main(path: str, *selectors: str) -> None:
     process = subprocess.run(
         [
             "ruff", "check", "--no-fix", "--no-cache", "--force-exclude",
-            "--extend-select", ",".join(selectors), "--output-format", "json",
+            # One code that Ruff does not know stops the run, so it gets `ALL`.
+            "--extend-select", "ALL", "--output-format", "json",
             path,
         ],
         capture_output=True, check=False,
     )
     # A selector on the command line overrides an ignore in the config.
-    ignored = ignored_prefixes(Path(path))
+    ignored = ignored_selectors(Path(path))
     for finding in json.loads(process.stdout):
         code = finding["code"] or ""
-        if code.startswith(ignored):
+        if any(is_ignored(code, selector) for selector in ignored):
             continue
         for selector in filter(code.startswith, selectors):
             print(f"{path}:{finding['location']['row']}: {selector}")

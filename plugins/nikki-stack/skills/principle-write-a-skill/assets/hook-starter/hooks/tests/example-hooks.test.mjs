@@ -16,6 +16,7 @@ const NATIVE_EVENTS = {
   'session-start': ['SessionStart', 'sessionStart'],
   'pre-tool': ['PreToolUse', 'preToolUse'],
   'post-tool': ['PostToolUse', 'postToolUse'],
+  'post-tool-failure': ['PostToolUseFailure', 'postToolUseFailure'],
 };
 // Codex and Devin cannot ask the user, so the question is a stop.
 const ASK = { claude: 'ask', codex: 'deny', copilot: 'ask', devin: 'deny' };
@@ -27,7 +28,8 @@ const needs = (hookId) => ({
 
 /** The one wired command of a hook for an event, with its matcher. */
 function wiringOf(root, harness, event, hookId) {
-  const file = JSON.parse(readFileSync(`${root}/hooks/${harness}-hooks.json`, 'utf8'));
+  const wiringFile = harness === 'devin' ? 'hooks.json' : `hooks/${harness}-hooks.json`;
+  const file = JSON.parse(readFileSync(`${root}/${wiringFile}`, 'utf8'));
   const [name, copilotName] = NATIVE_EVENTS[event];
   const entries = harness === 'copilot'
     ? file.hooks[copilotName].map(({ matcher, bash, powershell }) => ({ matcher, command: bash, powershell }))
@@ -165,6 +167,7 @@ for (const harness of HARNESSES) {
     test('with the guidance folder deleted, a guard still stops and asks', needs(GUARD), (t) => {
       const root = temporaryDirectory(t);
       cpSync(`${PLUGIN_ROOT}/hooks`, `${root}/hooks`, { recursive: true, filter: (source) => !source.endsWith('guidance') });
+      cpSync(`${PLUGIN_ROOT}/hooks.json`, `${root}/hooks.json`);
       const session = startSession(t, harness, { root });
       const always = shell(session, 'terraform apply -auto-approve');
       assert.equal(always.decision, 'deny');
@@ -199,9 +202,51 @@ for (const harness of HARNESSES) {
     test('a written file that breaks a rule gets the correction', needs(FILE_RULES), (t) => {
       const session = startSession(t, harness);
       const { decision, text } = session.call('post-tool', FILE_RULES, session.writeFile('app.py', 'x = 1\nbreakpoint()\n'));
-      // Copilot and Devin have no block after a tool call, so the correction is context.
-      assert.equal(decision, ['copilot', 'devin'].includes(harness) ? 'context' : 'deny');
-      assert.match(text, /\[example\.python\.no-breakpoint\][^]*app\.py:2/);
+      // The correction is advice, not a block.
+      assert.equal(decision, 'context');
+      assert.match(text, /\[example\.python\.no-breakpoint\][^]*Correct the ones that you wrote, and report the others[^]*app\.py:2/);
+    });
+
+    test('a shell command that names a file of its type gets the rule', needs(FILE_RULES), (t) => {
+      for (const command of [
+        "cat > app.py <<'EOF'\nx = 1\nEOF",
+        'sed -i s/a/b/ src/app.py',
+        "grep -rn retry --include='*.py' .",
+        'python3 -c "open(\'out.py\', \'w\')"',
+      ]) {
+        const { decision, text } = startSession(t, harness).call('post-tool', FILE_RULES, { kind: 'shell', command });
+        assert.equal(decision, 'context', command);
+        assert.match(text, /\[example\.python\.log-not-print\]/, command);
+      }
+      const session = startSession(t, harness);
+      for (const command of ['git status', 'cat notes.txt', 'echo python']) {
+        assert.equal(session.call('post-tool', FILE_RULES, { kind: 'shell', command }).decision, 'pass', command);
+      }
+    });
+
+    test('a file outside the project or in an excluded folder gets the rule, and no checker', needs(FILE_RULES), (t) => {
+      const content = 'x = 1\nbreakpoint()\n';
+      const outside = join(temporaryDirectory(t), 'app.py');
+      writeFileSync(outside, content);
+      for (const inExcludedFolder of [false, true]) {
+        const session = startSession(t, harness);
+        const written = inExcludedFolder
+          ? session.writeFile('node_modules/pkg/app.py', content)
+          : { kind: 'write', path: outside, content };
+        const { text } = session.call('post-tool', FILE_RULES, written);
+        assert.match(text, /\[example\.python\.log-not-print\]/);
+        assert.doesNotMatch(text, /no-breakpoint|check-failed/);
+      }
+    });
+
+    // Codex does not tell a hook that a call failed, so its other shell test covers it.
+    test('a failed shell command also gets the rule', { skip: needs(FILE_RULES).skip || (harness === 'codex' && 'Codex does not report a failure') }, (t) => {
+      const session = startSession(t, harness);
+      const failure = { claude: { error: 'exit code 1' }, copilot: { error: { message: 'failed' } }, devin: { tool_response: { success: false } } };
+      const input = harnessCall(harness, { kind: 'shell', command: 'python3 app.py' });
+      const event = harness === 'devin' ? 'post-tool' : 'post-tool-failure';
+      const { text } = session.start(event, FILE_RULES, { ...input, ...failure[harness] });
+      assert.match(text, /\[example\.python\.log-not-print\]/);
     });
 
     test('a missing checker gives a note', needs(FILE_RULES), (t) => {

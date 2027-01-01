@@ -59,7 +59,7 @@ test('a directory that is missing counts as no files, with a notice', (t) => {
   assert.match(printed()[0], /absent: ENOENT$/);
 });
 
-test('each changed or read file of the project gets the rules of its languages and paths', (t) => {
+test('each changed or read file gets the rules of its languages and paths', (t) => {
   const root = temporaryDirectory(t);
   mkdirSync(join(root, '.git'));
   const rules = loadRules(directoryWith(t, {
@@ -75,7 +75,15 @@ test('each changed or read file of the project gets the rules of its languages a
     ['a.py', 'python', ['all', 'two']],
     ['b.js', 'javascript', ['all', 'two']],
     ['notes.md', notes, ['all']],
+    ['vendor/c.py', 'python', ['all', 'two']],
   ]);
+  const outside = join(temporaryDirectory(t), 'e.py');
+  assert.deepEqual(idsOf({ kind: 'read', path: outside }).map(([path]) => path.endsWith('/e.py') && path.startsWith('/')), [true]);
+  // A shell command names its files in words, in a glob with an extension, and in a heredoc target.
+  assert.deepEqual(
+    idsOf({ kind: 'shell', command: "cat >f.py <<EOF\nEOF\ngrep x --include='*.js' . && git log --oneline" }).map(([path, language]) => [path, language]),
+    [['f.py', 'python'], ['.js', 'javascript']],
+  );
   assert.deepEqual(idsOf({ kind: 'read', path: join(root, 'a.py') }), [['a.py', 'python', ['all', 'two']]]);
 });
 
