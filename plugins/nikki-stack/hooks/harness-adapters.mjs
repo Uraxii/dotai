@@ -59,7 +59,6 @@ const copilotTools = {
   apply_patch: (patch) => edit(fileChangesInPatch(requiredString(patch, 'patch'))),
 };
 
-// Devin documents its tool names but not the fields of its file tools.
 const devinPath = (args) => args.file_path ?? args.path;
 const devinTools = {
   exec: shell,
@@ -85,7 +84,12 @@ function readTool(tools, name, args, cwd) {
   return { ...tool, name };
 }
 
-function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs, result = null }) {
+function textsIn(value) {
+  if (typeof value === 'string') return [value];
+  return value !== null && typeof value === 'object' ? Object.values(value).flatMap(textsIn) : [];
+}
+
+function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs, output, result = null }) {
   if (!Object.hasOwn(NATIVE_EVENT_NAMES, type)) throw new Error(`unknown event ${type}`);
   const cwd = resolve(inputCwd ?? '');
   const hasTool = type !== 'session-start' && type !== 'prompt';
@@ -99,13 +103,12 @@ function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, 
     transcriptPath: transcriptPath ?? null,
     tool: hasTool ? readTool(tools, requiredString(toolName, 'tool name'), toolArgs ?? {}, cwd) : null,
     toolInput: toolArgs ?? null,
+    response: textsIn(output).join('\n') || null,
     result,
   };
 }
 
-// Claude Code and Copilot have their own event for a failed call.
 const resultOfEvent = (type) => ({ 'post-tool': 'ok', 'post-tool-failure': 'failed' })[type];
-// Copilot reports a shell command that fails as a success, so only this line of the result text tells.
 const COPILOT_EXIT_LINE = /^<shellId: [^>\n]+ completed with exit code (-?\d+)>$/gm;
 function copilotResult(type, { toolName, toolResult }) {
   if (type !== 'post-tool' || copilotTools[toolName] !== shell) return resultOfEvent(type);
@@ -113,7 +116,6 @@ function copilotResult(type, { toolName, toolResult }) {
   if (code === undefined) return 'unknown';
   return code === '0' ? 'ok' : 'failed';
 }
-// Codex does not tell a hook if a call failed.
 const codexResult = (type) => (type === 'post-tool' ? 'unknown' : undefined);
 function devinResult(type, input) {
   if (type !== 'post-tool') return undefined;
@@ -133,6 +135,7 @@ const snakeCaseEventReader = (tools, cwdOf, resultOf) => (type, input) => normal
   tools,
   toolName: input.tool_name,
   toolArgs: input.tool_input,
+  output: [input.tool_response, input.error],
   result: resultOf(type, input),
 });
 
@@ -160,7 +163,6 @@ function formatClaudeResult(type, result) {
   return { hookSpecificOutput: { hookEventName: NATIVE_EVENT_NAMES[type], ...decision } };
 }
 
-// Codex runs the tool after an "ask", and Devin documents no form to ask the user.
 const confirmAsDeny = (result) => (result.confirm
   ? { deny: `Blocked: ${result.confirm} Use a command that keeps the data. If this command is necessary, ask the user to run it.` }
   : result);
@@ -184,21 +186,19 @@ export const adapters = {
       tools: copilotTools,
       toolName: input.toolName,
       toolArgs: copilotToolArgs(input),
+      output: [input.toolResult, input.error],
       result: copilotResult(type, input),
     }),
-    // Copilot ignores the Claude Code form with no message, and the tool runs. It has no block after a tool call, so a deny is context.
     formatResult: (type, result) => (
       type === 'post-tool' ? { additionalContext: result.deny ?? result.context } : permission(result) ?? { additionalContext: result.context }
     ),
   },
   devin: {
-    // Devin reports a failed call as a normal result. With no tool reader, its kind is `other`, so no hook sees a read or an edit.
     readEvent: (type, input) => (
       snakeCaseEventReader(input.tool_response?.success === false ? {} : devinTools, devinCwd, devinResult)(type, input)
     ),
     formatResult: (type, result) => {
       const { deny, context } = confirmAsDeny(result);
-      // Devin documents no block after a tool call, so a deny is context.
       return deny && type !== 'post-tool' ? { decision: 'block', reason: deny } : claudeContext(type, deny ?? context);
     },
   },

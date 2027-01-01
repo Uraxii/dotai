@@ -1,9 +1,7 @@
-// Reads guidance files and the language table, and selects the rules for each file of a tool call.
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, extname, isAbsolute, join, relative } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { PLUGIN_NAME } from './plugin-name.mjs';
 
-// The languages that `languages:` can name. Add a line for a different file type, or select it with `paths:`.
 export const EXTENSIONS_BY_LANGUAGE = {
   python: ['.py', '.pyi', '.pyw'],
   javascript: ['.js', '.cjs', '.mjs', '.jsx'],
@@ -13,7 +11,6 @@ const SHEBANG_LANGUAGES = { python: 'python', node: 'javascript' };
 
 const EXCLUDED_PATH = /(^|\/)(\.git|node_modules|\.venv|venv|site-packages|__pycache__)\/|^(dist|build|vendor)\/|\.min\.js$/;
 
-/** A path comes from an agent, so a message must not print its control characters. */
 export const escapeControlCharacters = (text) => text
   .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (character) => `\\u{${character.codePointAt(0).toString(16)}}`);
 
@@ -86,7 +83,6 @@ function shebangLanguage(content) {
   return SHEBANG_LANGUAGES[basename(program).replace(/[\d.]+$/, '')] ?? null;
 }
 
-/** The language with the longest extension that the file name ends with. A name with no extension can have a `#!` line. */
 export function languageOf(path) {
   const name = basename(path).toLowerCase();
   const [longest] = Object.entries(EXTENSIONS_BY_LANGUAGE)
@@ -98,7 +94,6 @@ export function languageOf(path) {
 
 const escapeRegExp = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 
-/** Matches as Python fnmatch does for `*`, which also matches `/`. The glob can start at any directory. */
 function globMatches(relativePath, glob) {
   return new RegExp(`^(.*/)?${glob.split('*').map(escapeRegExp).join('.*')}$`, 's').test(relativePath);
 }
@@ -118,24 +113,33 @@ function projectRootOf(cwd) {
   }
 }
 
-function pathsOf({ kind, path, fileChanges = [] }) {
+const WORD_END = /[\s'"`;|&()<>=,:{}[\]$*?]+/;
+
+const fileNamesIn = (command) => command.split(WORD_END)
+  .map((word) => word.replace(/\.+$/, ''))
+  .filter((word) => /\.\w+$/.test(word));
+
+function pathsOf({ kind, path, command, fileChanges = [] }, cwd) {
   if (kind === 'read') return [path];
+  if (kind === 'shell') return [...new Set(fileNamesIn(command).map((name) => resolve(cwd, name)))];
   return [...new Set(fileChanges.filter(({ action }) => action !== 'delete').map((change) => change.path))];
 }
 
 function guidedFile(givenPath, root, rules) {
   const path = join(realDirectory(dirname(givenPath)), basename(givenPath));
-  const relativePath = relative(root, path).replaceAll('\\', '/');
-  if (isAbsolute(relativePath) || relativePath.startsWith('../') || EXCLUDED_PATH.test(relativePath)) return null;
+  const fromRoot = relative(root, path).replaceAll('\\', '/');
+  const inRoot = !isAbsolute(fromRoot) && !fromRoot.startsWith('../');
+  const relativePath = inRoot ? fromRoot : path.replaceAll('\\', '/');
+  const checked = inRoot && !EXCLUDED_PATH.test(relativePath);
   const language = languageOf(path);
   const fileRules = rules.filter((rule) => (
     (!rule.languages.length || rule.languages.includes(language)) && appliesToPath(rule, relativePath)
   ));
-  return { givenPath, path, root, relativePath, language, rules: fileRules };
+  return { givenPath, path, root, relativePath, checked, language, rules: fileRules };
 }
 
-/** Gives `{ givenPath, path, root, relativePath, language, rules }` for each file of the call that is in the project. */
+/** Gives `{ givenPath, path, root, relativePath, checked, language, rules }` for each file that the call names. */
 export function guidedFiles({ cwd, tool }, rules) {
   const root = realDirectory(projectRootOf(cwd));
-  return pathsOf(tool).map((path) => guidedFile(path, root, rules)).filter(Boolean);
+  return pathsOf(tool, cwd).map((path) => guidedFile(path, root, rules));
 }

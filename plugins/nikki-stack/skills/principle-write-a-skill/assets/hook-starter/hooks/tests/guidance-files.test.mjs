@@ -59,7 +59,7 @@ test('a directory that is missing counts as no files, with a notice', (t) => {
   assert.match(printed()[0], /absent: ENOENT$/);
 });
 
-test('each changed or read file of the project gets the rules of its languages and paths', (t) => {
+test('each changed or read file gets the rules of its languages and paths', (t) => {
   const root = temporaryDirectory(t);
   mkdirSync(join(root, '.git'));
   const rules = loadRules(directoryWith(t, {
@@ -75,14 +75,20 @@ test('each changed or read file of the project gets the rules of its languages a
     ['a.py', 'python', ['all', 'two']],
     ['b.js', 'javascript', ['all', 'two']],
     ['notes.md', notes, ['all']],
+    ['vendor/c.py', 'python', ['all', 'two']],
   ]);
+  const outside = join(temporaryDirectory(t), 'e.py');
+  assert.deepEqual(idsOf({ kind: 'read', path: outside }).map(([path]) => path.endsWith('/e.py') && path.startsWith('/')), [true]);
+  assert.deepEqual(
+    idsOf({ kind: 'shell', command: "cat >f.py <<EOF\nEOF\ngrep x --include='*.js' . && git log --oneline" }).map(([path, language]) => [path, language]),
+    [['f.py', 'python'], ['.js', 'javascript']],
+  );
   assert.deepEqual(idsOf({ kind: 'read', path: join(root, 'a.py') }), [['a.py', 'python', ['all', 'two']]]);
 });
 
 const REQUIRED_KEYS = ['id', 'severity', 'enabled', 'detectors'];
 const OPTIONAL_KEYS = ['languages', 'paths', 'exclude', 'pattern'];
 const MAX_BODY_LENGTH = 8000;
-/** Each guidance file of the hooks, with the logic file of its folder. */
 const guidanceFiles = () => readdirSync(`${PLUGIN_ROOT}/hooks/guidance`)
   .flatMap((hook) => readdirSync(`${PLUGIN_ROOT}/hooks/guidance/${hook}`)
     .filter((name) => name.endsWith('.md'))
@@ -103,7 +109,6 @@ function problemsOf(file) {
   const detectors = (metadata.detectors ?? '').split(',').map((item) => item.trim()).filter(Boolean);
   const languages = (metadata.languages ?? '').split(',').map((item) => item.trim()).filter(Boolean);
   if (metadata.pattern) new RegExp(metadata.pattern);
-  // The hook looks for the quotes too, so the pattern finds nothing.
   const isQuoted = /^(["']).*\1$/.test(metadata.pattern ?? '');
   return [
     ...(`${metadata.id?.replaceAll('.', '-')}.md` === file.name ? [] : ['the ID is not the file name']),

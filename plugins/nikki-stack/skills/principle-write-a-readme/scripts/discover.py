@@ -2,9 +2,9 @@
 """Prints the facts a README needs about a project, as one JSON object.
 
 Each fact is {"value": ..., "source": ...}: the source names the file and key
-the value came from, so an agent can cite it and a user can check it. A fact
+the value came from. A fact
 not found has value and source null. A list fact holds one fact per item.
-No network. Standard library only.
+No network.
 
 Usage: discover.py [DIR]
 Exit 2 when DIR is not a directory.
@@ -48,12 +48,9 @@ MAKE_TARGET = re.compile(r"^([A-Za-z0-9][\w.-]*)\s*:(?![:=])")
 JUST_RECIPE = re.compile(r"^@?([A-Za-z_][\w-]*)\b[^:=\n]*:(?!=)")
 JUST_KEYWORDS = frozenset({"set", "alias", "export", "import", "mod"})
 GEMSPEC_FIELD = r"\.{}\s*=\s*['\"]([^'\"]+)['\"]"
-# setup.py is read as text, never run: only a literal keyword argument counts.
 SETUP_PY_FIELD = r"\b{}\s*=\s*['\"]([^'\"]+)['\"]"
 ENTRY_POINT = re.compile(r"^\s*([\w.-]+)\s*=", re.M)
 HOMEPAGE_KEYS = ("homepage", "home", "documentation")
-# The userinfo of a URL remote can hold a token. A regex, not urlsplit: a
-# malformed remote must not crash discover or keep its token.
 URL_USERINFO = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*://)[^/]*@")
 BODY_MAX_LINES = 20
 
@@ -61,8 +58,6 @@ Fact = dict
 
 
 def table(data: object, *keys: str) -> dict:
-    """The TOML or JSON table at the key path, or {} when any step is not a
-    table: a manifest can put a string where a table belongs."""
     for key in keys:
         data = data.get(key) if isinstance(data, dict) else None
     return data if isinstance(data, dict) else {}
@@ -80,8 +75,6 @@ UNKNOWN = fact(None, None)
 
 
 class Manifests:
-    """The parsed manifests in one directory. Bad files land in problems."""
-
     def __init__(self, root: Path) -> None:
         self.root = root
         self.problems: list[str] = []
@@ -139,11 +132,10 @@ class Manifests:
 
 
 def inside(root: Path, path: Path) -> bool:
-    """Whether path, after symlinks, is inside root. Every read of a repo
-    file checks this, so a symlink cannot print a file from outside."""
+    """Whether path, after symlinks, is inside root."""
     try:
         return path.resolve().is_relative_to(root.resolve())
-    except (OSError, RuntimeError):  # RuntimeError: a symlink loop
+    except (OSError, RuntimeError):
         return False
 
 
@@ -155,8 +147,6 @@ def parse_cfg(text: str) -> dict:
 
 def first_string(candidates: list[tuple[object, str]],
                  prefer: str = "") -> Fact:
-    """The first non-empty string. Candidates from the file named prefer, the
-    manifest that gave the name, go first."""
     candidates = sorted(candidates,
                         key=lambda c: c[1].split(" ")[0] != prefer)
     for value, source in candidates:
@@ -203,8 +193,6 @@ def pom_name(m: Manifests) -> str | None:
 
 def git(root: Path, *args: str) -> str | None:
     try:
-        # surrogateescape: a file name need not be UTF-8.
-        # core.fsmonitor=false: a repo-local fsmonitor is a program git runs.
         result = subprocess.run(["git", "-C", str(root),
                                  "-c", "core.fsmonitor=false", *args],
                                 capture_output=True, text=True,
@@ -248,8 +236,6 @@ def squash(name: str) -> str:
 
 def pick_name(found: list[Fact], wanted: list[tuple[str, str]],
               problems: list[str]) -> Fact:
-    """The first name, or, when the manifests disagree, the first that
-    matches a wanted name (the git remote, then the folder)."""
     if len({squash(f["value"]) for f in found}) < 2:
         return found[0]
     chosen, why = found[0], "the first manifest"
@@ -266,7 +252,6 @@ def pick_name(found: list[Fact], wanted: list[tuple[str, str]],
 
 
 def find_name(m: Manifests, remote: Fact, root: Path) -> Fact:
-    # A remote names the whole repository, so it names only its top folder.
     remote_name = (remote_repo_name(remote["value"])
                    if remote["value"] and is_git_toplevel(root) else None)
     folder = root.resolve().name
@@ -407,8 +392,6 @@ def cargo_bins(m: Manifests, root: Path) -> list[Fact]:
 
 def from_name_manifest(groups: dict[str, list[Fact]],
                        manifest: str) -> list[Fact]:
-    """The facts from the manifest that gave the name, or, when it has none,
-    the facts from every manifest."""
     return groups.get(manifest) or [f for facts in groups.values()
                                     for f in facts]
 
@@ -440,8 +423,6 @@ def js_runner(managers: list[Fact]) -> str:
 
 
 def command(name: str, run: str, source: str, body: object) -> Fact:
-    """A command, with the script it runs so that an agent can explain it
-    without a second read."""
     return fact({"name": name, "run": run, "body": script_text(body)}, source)
 
 
@@ -492,7 +473,6 @@ def line_targets(root: Path, name: str, pattern: re.Pattern[str],
 
 
 def recipe(lines: list[str]) -> list[str]:
-    """The indented lines that follow a Make target or a just recipe."""
     body: list[str] = []
     for line in lines:
         if not line[:1].isspace() or not line.strip():
@@ -577,7 +557,7 @@ def find_deprecated(m: Manifests) -> Fact:
 
 def discover(root: Path, with_size: bool = True) -> dict:
     """The facts about root. with_size=False skips the size fact, which reads
-    every code file; the lint does not use it."""
+    every code file."""
     m = Manifests(root)
     remote_url = git(root, "remote", "get-url", "origin")
     remote_url = remote_url and URL_USERINFO.sub(r"\1", remote_url)

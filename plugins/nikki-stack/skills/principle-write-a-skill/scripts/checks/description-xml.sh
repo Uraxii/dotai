@@ -1,5 +1,4 @@
 #!/bin/bash
-# Fails when the description has an XML tag, which can inject instructions.
 
 . "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
 

@@ -102,7 +102,7 @@ for (const [harness, input, tool, stderr = ''] of toolCases) {
   const args = input.tool_input ?? input.toolArgs;
   test(`${harness}: ${name} (${args.command?.split('\n')[0] ?? Object.keys(args)}) becomes the normal event`, posixPaths, () => {
     assert.deepEqual(normalEventOf(harness, input), {
-      event: { type: 'pre-tool', sessionId: 's1', agentId: null, source: null, cwd: '/work', prompt: null, transcriptPath: null, tool: { ...tool, name }, toolInput: args, result: null },
+      event: { type: 'pre-tool', sessionId: 's1', agentId: null, source: null, cwd: '/work', prompt: null, transcriptPath: null, tool: { ...tool, name }, toolInput: args, response: null, result: null },
       stderr,
       exitCode: 0,
     });
@@ -180,6 +180,18 @@ test('the result of a Copilot shell call is the exit code in the last line of it
   ], ['ok', 'failed', 'failed', 'failed', 'ok', 'failed', 'unknown', 'unknown', 'unknown', 'ok', 'failed']);
 });
 
+test('the response is each string of the output and the error of a call', () => {
+  const responseOf = (harness, input) => normalEventOf(harness, input, { event: 'post-tool' }).event.response;
+  const call = snakeCaseCall('Bash', { command: 'ls' });
+  assert.deepEqual([
+    responseOf('claude', { ...call, tool_response: { stdout: 'a', stderr: 'b', interrupted: false } }),
+    responseOf('claude', { ...call, error: 'c' }),
+    responseOf('codex', { ...call, tool_response: 'd' }),
+    responseOf('devin', { ...snakeCaseCall('exec', { command: 'ls' }), tool_response: { success: true, output: 'e' } }),
+    responseOf('copilot', { ...copilotCall('bash', { command: 'ls' }), toolResult: { textResultForLlm: 'f' } }),
+  ], ['a\nb', 'c', 'd', 'e', 'f']);
+});
+
 test('a prompt event has no tool', posixPaths, () => {
   assert.deepEqual(normalEventOf('claude', { session_id: 's1', agent_id: 'a1', transcript_path: '/t.jsonl', cwd: '/work', prompt: 'hi' }, { event: 'prompt' }).event, {
     type: 'prompt',
@@ -191,6 +203,7 @@ test('a prompt event has no tool', posixPaths, () => {
     transcriptPath: '/t.jsonl',
     tool: null,
     toolInput: null,
+    response: null,
     result: null,
   });
 });

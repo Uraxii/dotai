@@ -1,4 +1,3 @@
-"""Checks on what the README says: install, usage, examples, and prose."""
 from __future__ import annotations
 
 import re
@@ -32,7 +31,6 @@ STATUS_LINE = re.compile(r"deprecat|unmaintain|archiv|no longer maintained",
                          re.I)
 MARKETING = re.compile(
     r"\b(blazing(?:ly)?(?:[- ]fast)?|revolutionary|simply"
-    # "just after install" and "just 2 steps" say when or how many.
     r"|just(?!\s+(?:(?:after|before|now)\b|\d))|easy|easily"
     r"|effortless(?:ly)?|seamless(?:ly)?|lightning[- ]fast|world-class"
     r"|cutting-edge|game-changing)\b", re.I)
@@ -68,9 +66,6 @@ def install(ctx: Context) -> Iterator[Finding]:
 
 
 def _has_catalog(ctx: Context) -> bool:
-    """A table with 2 or more rows, a list of 2 or more links in a row, or a
-    section with 2 or more subheadings at its top subheading level. Install,
-    Usage, and the other ranked sections hold steps, not parts."""
     for section in ctx.doc.headings:
         if section.level > 1 and section_key(section) not in RANKED_KEYS:
             end = ctx.doc.section_end(section)

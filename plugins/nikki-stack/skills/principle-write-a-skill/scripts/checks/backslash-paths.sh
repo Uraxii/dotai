@@ -1,5 +1,4 @@
 #!/bin/bash
-# Fails when SKILL.md or a reference writes a skill path with a backslash.
 
 . "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
 

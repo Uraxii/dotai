@@ -5,7 +5,6 @@ export function fileChangesInPatch(patch) {
   const changes = [];
   let current = null;
   for (const line of patch.split(/\r?\n/)) {
-    // apply_patch permits spaces before a header, except in an update, where a space starts a context line.
     const [, keyword, path] = HEADER.exec(current?.action === 'edit' ? line.trimEnd() : line.trim()) ?? [];
     if (keyword === 'Move to') {
       changes.splice(-1, 0, { action: 'delete', path: current.path, newText: '' });

@@ -4,13 +4,15 @@ description: "Apply when you review code that handles user input, authentication
 user-invocable: false
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   author: Affaan Mustafa
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/affaan-m/everything-claude-code/blob/88e768f/agents/security-reviewer.md
 ---
 
 # Review security
+
+**A second round:** when the brief gives the findings of the previous round and the correction diff, check only that each finding is fixed and that the correction is safe. Use the lists below on the correction only.
 
 ## OWASP Top 10 (2025) Check
 1. **A01 Broken Access Control** — Auth and ownership checked on every route and object (IDOR)? CORS properly configured? SSRF (now part of A01)?

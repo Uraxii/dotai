@@ -1,4 +1,3 @@
-"""Tests for discover.py, run as its users run it: a subprocess on a folder."""
 from __future__ import annotations
 
 import json

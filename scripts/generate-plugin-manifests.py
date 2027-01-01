@@ -7,7 +7,8 @@ must appear in `.claude-plugin/marketplace.json`, in
 `.agents/plugins/marketplace.json`, and in the plugin table in `README.md`.
 A plugin with an `agent-roles/` directory gets one agent file per role and
 harness. Each plugin and each of its skills also gets a `README.md`, except a
-plugin README listed in HAND_WRITTEN_READMES. The pstack skills' copies of
+plugin README listed in HAND_WRITTEN_READMES. A plugin's skill-summaries.md,
+if any, supplies the text of its skill READMEs. The pstack skills' copies of
 the model defaults in `plugins/pstack/models.json` are restamped too.
 That is three manifests, two marketplace entries, and one table row per
 plugin, whose names, versions, and descriptions all have to agree.
@@ -23,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -42,7 +44,7 @@ FIRST_RELEASE = "1.0.0"
 PLUGIN_TABLE_START = "<!-- dotai:plugins:start -->"
 PLUGIN_TABLE_END = "<!-- dotai:plugins:end -->"
 # Plugins whose README.md a person writes; the generator leaves it alone.
-HAND_WRITTEN_READMES = {"ox-vibesec", "pstack", "shunt"}
+HAND_WRITTEN_READMES = {"nikki-stack", "ox-vibesec", "pstack", "shunt"}
 HOOK_WIRING_PATHS = {
     "claude": Path("hooks/claude-hooks.json"),
     "codex": Path("hooks/codex-hooks.json"),
@@ -471,11 +473,10 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "nikki-stack",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "hooks": ["claude", "codex", "copilot", "devin"],
         "agents": ["claude", "copilot", "devin", "codex"],
         "copilot_hook_path": "hooks/copilot-hooks.json",
-        "devin_hook_path": "hooks/devin-hooks.json",
         "devin_manifest": {
             "description": (
                 "Guard hooks, agents, and skills for a unified development "
@@ -524,13 +525,18 @@ PLUGINS: list[dict[str, object]] = [
             "agent writes its report in its own folder in the folder of the run, "
             "and code changes occur in a Git worktree. The README lint needs Python "
             "3.11 or later, and the skill lint needs bash. "
-            "The code-quality hook edit:code-quality gives the rules for "
-            "the file type that the agent works on, and tells the agent to "
-            "correct a written file that breaks one of 5 rules. It also gives "
+            "The code-quality hook edit:code-quality runs after each tool "
+            "call, also a shell command. It gives each agent the rules for each "
+            "language that the call touched, one time. In Copilot, it cannot "
+            "tell a subagent from the main agent. After a write, it gives "
+            "advice if the written code breaks a rule that it can check. It says when a check did not run. It does not "
+            "block. It also gives "
             "writing standards for scripts in Bash, sh, zsh, PowerShell, fish, "
-            "and xonsh. It needs Python and Ruff for the Python "
-            "rules, and ESLint with a project config for the JavaScript and "
-            "TypeScript rule. To turn a hook off, put its ID in "
+            "and xonsh. To check the Python rules it needs Python and Ruff, "
+            "and to check the JavaScript and TypeScript rules it needs ESLint "
+            "with a project config. After a shell command, it starts no program "
+            "of the project, so ESLint does not check then. To turn a hook "
+            "off, put its ID in "
             "NIKKI_STACK_DISABLED_HOOKS. Hooks need Node 22.18 or later on PATH. "
             "Plugin hooks can fail open in Devin, so a guard hook is advice "
             "there, not a guarantee."
@@ -727,7 +733,7 @@ def hook_wiring_paths(plugin: dict[str, object]) -> dict[str, Path]:
         if "copilot" in plugin.get("hooks", []):
             raise ValueError(f"{plugin['name']}: copilot and devin hooks both use hooks.json")
         del paths["copilot"]
-    paths["devin"] = Path(str(plugin.get("devin_hook_path", "hooks.json")))
+    paths["devin"] = Path("hooks.json")
     return paths
 
 
@@ -963,7 +969,7 @@ def scalar(value: str) -> str:
 
 
 def skill_frontmatter(text: str, label: object) -> dict[str, str]:
-    """Read `name`, `description`, `compatibility`, and `metadata.version`.
+    """Read `name`, `description`, the invocation flags, `compatibility`, and `metadata`.
 
     Plain, quoted, and folded (`>-` or `|`) values, like lint-skills.sh reads.
     """
@@ -985,16 +991,20 @@ def skill_frontmatter(text: str, label: object) -> dict[str, str]:
         fields[key] = [] if value in (">", ">-", "|", "|-") else [value]
     found = {
         k: scalar(" ".join(fields.get(k, [])).strip())
-        for k in ("name", "description", "compatibility")
+        for k in (
+            "name", "description", "compatibility",
+            "user-invocable", "disable-model-invocation",
+        )
     }
-    found["version"] = next(
-        (
-            scalar(entry.partition(":")[2].strip())
-            for entry in fields.get("metadata", [])
-            if entry.startswith("version:")
-        ),
-        "",
-    )
+    for k in ("version", "author"):
+        found[k] = next(
+            (
+                scalar(entry.partition(":")[2].strip())
+                for entry in fields.get("metadata", [])
+                if entry.startswith(f"{k}:")
+            ),
+            "",
+        )
     return found
 
 
@@ -1049,6 +1059,7 @@ GENERATED_NOTE = (
     "<!-- Generated by scripts/generate-plugin-manifests.py. "
     "Do not edit by hand. -->"
 )
+SUMMARY_NOTE = GENERATED_NOTE.replace(".py.", ".py from ../../skill-summaries.md.")
 
 
 def plugin_readme(plugin: dict[str, object], root: Path) -> str:
@@ -1072,7 +1083,62 @@ def plugin_readme(plugin: dict[str, object], root: Path) -> str:
     return "\n\n".join(parts) + "\n"
 
 
-def skill_readme(plugin: dict[str, object], skill: dict[str, str]) -> str:
+def skill_summaries(plugin_root: Path, skills: list[dict[str, str]]) -> dict[str, str]:
+    """Map each skill directory to its section of the plugin's skill-summaries.md.
+
+    Empty when the plugin has no such file.
+    """
+    source = plugin_root / "skill-summaries.md"
+    if not source.is_file():
+        return {}
+    parts = re.split(r"^## (.+)$", source.read_text(encoding="utf-8"), flags=re.MULTILINE)
+    sections = {name.strip(): text.strip() for name, text in zip(parts[1::2], parts[2::2])}
+    directories = [skill["dir"] for skill in skills]
+    for directory in directories:
+        if not sections.get(directory):
+            raise SystemExit(f"{source} has no text for skill `{directory}`")
+    for name in sections:
+        if name not in directories:
+            raise SystemExit(f"{source}: there is no skill named `{name}`")
+    return sections
+
+
+def summary_readme(plugin: dict[str, object], skill: dict[str, str], summary: str) -> str:
+    command = f"/{plugin['name']}:{skill['name']}"
+    if skill["user-invocable"] == "false":
+        use = (
+            "You do not run this skill yourself. The agent loads it when it fits "
+            "the work, or when you ask for it by name. It is not in the Claude "
+            "Code `/` menu."
+        )
+    elif skill["disable-model-invocation"] == "true":
+        use = f"You must start this skill yourself. In Claude Code, run `{command}`."
+    else:
+        use = (
+            "The agent starts this skill when it fits the work. In Claude Code, "
+            f"you can also run `{command}`."
+        )
+    return "\n\n".join([
+        SUMMARY_NOTE,
+        f"# {skill['name']}",
+        summary,
+        *requirements_section(skill),
+        f"## Use\n\n{use}",
+        f"## Install\n\nThis skill comes with the full `{plugin['name']}` plugin, "
+        "which also installs agents and hooks. See [Install](../../README.md#install).",
+        f"## Credits\n\nAuthor: {skill['author']}. The agent instructions are in "
+        "[SKILL.md](SKILL.md). [NOTICE.md](../../NOTICE.md) lists the sources and "
+        "licenses of the ported parts.",
+    ]) + "\n"
+
+
+def requirements_section(skill: dict[str, str]) -> list[str]:
+    return [f"## Requirements\n\n{skill['compatibility']}"] if skill["compatibility"] else []
+
+
+def skill_readme(plugin: dict[str, object], skill: dict[str, str], summary: str = "") -> str:
+    if summary:
+        return summary_readme(plugin, skill, summary)
     path = f"plugins/{plugin['name']}/skills/{skill['dir']}"
     return "\n\n".join([
         GENERATED_NOTE,
@@ -1081,7 +1147,7 @@ def skill_readme(plugin: dict[str, object], skill: dict[str, str]) -> str:
         f"Ships in the [`{plugin['name']}`](../../README.md) plugin of "
         f"[Uraxii/dotai]({REPOSITORY_URL}). The agent reads "
         "[SKILL.md](SKILL.md); this file is for people.",
-        *([f"## Requirements\n\n{skill['compatibility']}"] if skill["compatibility"] else []),
+        *requirements_section(skill),
         install_section(plugin),
         source_section(path),
     ]) + "\n"
@@ -1093,8 +1159,12 @@ def readme_files(root: Path) -> dict[Path, str]:
         plugin_root = Path("plugins") / str(plugin["name"])
         if plugin["name"] not in HAND_WRITTEN_READMES:
             files[plugin_root / "README.md"] = plugin_readme(plugin, root)
-        for skill in skills_of(plugin, root):
-            files[plugin_root / "skills" / skill["dir"] / "README.md"] = skill_readme(plugin, skill)
+        skills = skills_of(plugin, root)
+        summaries = skill_summaries(root / plugin_root, skills)
+        for skill in skills:
+            files[plugin_root / "skills" / skill["dir"] / "README.md"] = skill_readme(
+                plugin, skill, summaries.get(skill["dir"], "")
+            )
     return files
 
 
@@ -1138,8 +1208,6 @@ def wanted_files(root: Path) -> dict[Path, str]:
                 "version": version_of(plugin),
                 **plugin["devin_manifest"],
             }
-            if devin_path := plugin.get("devin_hook_path"):
-                devin["hooks"] = {"paths": [devin_path], "exclusive": True}
             files[plugin_root / ".devin-plugin/plugin.json"] = render(devin)
         if sources := plugin.get("devin_rule_sources"):
             sections = []

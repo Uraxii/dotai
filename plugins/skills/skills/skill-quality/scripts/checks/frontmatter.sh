@@ -1,5 +1,4 @@
 #!/bin/bash
-# Fails when SKILL.md, its name, or its description is missing.
 
 . "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
 

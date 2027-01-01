@@ -1,5 +1,3 @@
-"""What a check reads (Context), what it reports (Finding), and how it is
-registered (Check)."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
@@ -34,11 +32,10 @@ class Context:
     repo: Path | None
     facts: dict
     strict: bool
-    # The --type the user gave: "docs", "collection", or None to infer.
     project_type: str | None = None
 
     def is_docs_project(self) -> bool:
-        """A repo with no manifest is documentation: it installs nothing.
+        """A repo with no manifest is documentation.
         An explicit --type wins over that inference."""
         if self.project_type is not None:
             return self.project_type == "docs"

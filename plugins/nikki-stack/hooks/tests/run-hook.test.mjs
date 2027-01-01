@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { childEnv, outcome, PASS, PLUGIN_ROOT, runHook, runLogic, startLogic } from './hook-process.mjs';
+import { childEnv, outcome, PASS, PLUGIN_ROOT, runHook, runLogic, startLogic, temporaryDirectory } from './hook-process.mjs';
 
 const shellCallInputs = {
   claude: (command) => ({
@@ -66,7 +66,8 @@ const hardResetOutputs = {
 };
 
 function wiredHooks(harness) {
-  const wiring = JSON.parse(readFileSync(`${PLUGIN_ROOT}/hooks/${harness}-hooks.json`, 'utf8'));
+  const file = harness === 'devin' ? 'hooks.json' : `hooks/${harness}-hooks.json`;
+  const wiring = JSON.parse(readFileSync(`${PLUGIN_ROOT}/${file}`, 'utf8'));
   return harness === 'devin' ? wiring : wiring.hooks;
 }
 
@@ -113,6 +114,55 @@ for (const harness of ['claude', 'codex', 'copilot', 'devin']) {
   });
 }
 
+test('devin: the manifest names no hook file, so Devin loads the root hooks.json', () => {
+  const manifest = JSON.parse(readFileSync(`${PLUGIN_ROOT}/.devin-plugin/plugin.json`, 'utf8'));
+  assert.equal(manifest.hooks, undefined);
+  assert.equal(wiredCommands('devin', 'bash:destructive-command').length, 1);
+});
+
+function runWithoutSystemNode(command, env) {
+  return outcome(spawnSync('/bin/sh', ['-c', command], {
+    input: JSON.stringify(shellCallInputs.devin('git reset --hard')),
+    encoding: 'utf8',
+    cwd: childEnv().TMPDIR,
+    env: childEnv({ PATH: '/nonexistent', PLUGIN_ROOT, ...env }),
+  }));
+}
+
+for (const folder of ['.local/bin', '.local/share/mise/shims']) {
+  test(`devin: the wired command finds a Node that is only in ~/${folder}`, { skip: process.platform === 'win32' && 'needs a POSIX shell' }, (t) => {
+    const home = temporaryDirectory(t);
+    mkdirSync(`${home}/${folder}`, { recursive: true });
+    symlinkSync(process.execPath, `${home}/${folder}/node`);
+    const [command] = wiredCommands('devin', 'bash:destructive-command');
+    assert.deepEqual(runWithoutSystemNode(command, { HOME: home, TMPDIR: home }), { ...PASS, stdout: hardResetOutputs.devin });
+  });
+}
+
+test('devin: a Node on PATH wins over a broken Node in ~/.local/bin', { skip: process.platform === 'win32' && 'needs a POSIX shell' }, (t) => {
+  const home = temporaryDirectory(t);
+  mkdirSync(`${home}/.local/bin`, { recursive: true });
+  writeFileSync(`${home}/.local/bin/node`, '#!/bin/sh\nexit 1\n');
+  chmodSync(`${home}/.local/bin/node`, 0o755);
+  const directory = temporaryDirectory(t);
+  symlinkSync(process.execPath, `${directory}/node`);
+  const [command] = wiredCommands('devin', 'bash:destructive-command');
+  assert.deepEqual(runWithoutSystemNode(command, { PATH: directory, HOME: home, TMPDIR: home }), { ...PASS, stdout: hardResetOutputs.devin });
+});
+
+test('devin: with no Node, the wired command does not block and gives a notice', { skip: process.platform === 'win32' && 'needs a POSIX shell' }, (t) => {
+  const [command] = wiredCommands('devin', 'bash:destructive-command');
+  assert.deepEqual(runWithoutSystemNode(command, { HOME: temporaryDirectory(t) }), { ...PASS, stderr: 'nikki-stack: node not found\n' });
+});
+
+test('devin: with no HOME, the wired command adds nothing to PATH', { skip: process.platform === 'win32' && 'needs a POSIX shell' }, (t) => {
+  const directory = temporaryDirectory(t);
+  writeFileSync(`${directory}/node`, '#!/bin/sh\necho "$PATH"\n');
+  chmodSync(`${directory}/node`, 0o755);
+  const [command] = wiredCommands('devin', 'bash:destructive-command');
+  assert.deepEqual(runWithoutSystemNode(command, { PATH: directory }), { ...PASS, stdout: `${directory}\n` });
+});
+
 test('copilot: reads toolArgs that are a JSON string', () => {
   const input = shellCallInputs.copilot(DENIED_COMMAND);
   assert.equal(runHook('copilot', { ...input, toolArgs: JSON.stringify(input.toolArgs) }).stdout, denyOutputs.copilot);
@@ -145,21 +195,22 @@ test('a confirm request after the tool ran is an error, not an output', () => {
   });
 });
 
-const SHELL_HOOKS = ['bash:destructive-command', 'bash:skip-git-hooks', 'any:user-rules'];
+const SHELL_HOOKS = ['bash:destructive-command', 'bash:skip-git-hooks', 'any:user-rules', 'edit:code-quality'];
 const EDIT_HOOKS = ['edit:config-protection', 'edit:markdown-guidance', 'edit:compact-suggestion', 'any:user-rules'];
 const AFTER_TOOL = ['post-tool', '', 'tool:loop-and-scope'];
 const JOURNAL = ['post-tool', '', 'tool:run-journal'];
 const JOURNAL_FAILURE = ['post-tool-failure', '', 'tool:run-journal'];
 const USER_RULES = ['prompt', '', 'any:user-rules'];
-const CODE_QUALITY = {
-  sessionStart: ['session-start', '', 'edit:code-quality'],
-  afterTool: (tools) => ['post-tool', tools, 'edit:code-quality'],
-};
+const CODE_QUALITY = ['post-tool', '', 'edit:code-quality'];
+const CODE_QUALITY_FAILURE = ['post-tool-failure', '', 'edit:code-quality'];
+const CODE_QUALITY_START = ['session-start', '', 'edit:code-quality'];
+const WITH_FAILURE_EVENT = [AFTER_TOOL, JOURNAL, CODE_QUALITY, JOURNAL_FAILURE, CODE_QUALITY_FAILURE, USER_RULES, CODE_QUALITY_START];
+const WITH_NO_FAILURE_EVENT = [AFTER_TOOL, JOURNAL, CODE_QUALITY, USER_RULES, CODE_QUALITY_START];
 const wiredHookTable = {
-  claude: ['Bash|PowerShell', 'Write|Edit|MultiEdit|NotebookEdit', [AFTER_TOOL, JOURNAL, CODE_QUALITY.afterTool('Read|Write|Edit|MultiEdit|NotebookEdit'), JOURNAL_FAILURE, USER_RULES, CODE_QUALITY.sessionStart]],
-  codex: ['^Bash$', '^apply_patch$', [AFTER_TOOL, JOURNAL, CODE_QUALITY.afterTool('^apply_patch$'), USER_RULES, CODE_QUALITY.sessionStart]],
-  copilot: ['bash|powershell', 'create|edit|str_replace_editor|apply_patch', [AFTER_TOOL, JOURNAL, CODE_QUALITY.afterTool('view|create|edit|str_replace_editor|apply_patch'), JOURNAL_FAILURE, USER_RULES, CODE_QUALITY.sessionStart]],
-  devin: ['^(exec|shell_command)$', '^(write|edit|notebook_edit|apply_patch)$', [AFTER_TOOL, JOURNAL, CODE_QUALITY.afterTool('^(read|write|edit|notebook_edit|apply_patch)$'), USER_RULES, CODE_QUALITY.sessionStart]],
+  claude: ['Bash|PowerShell', 'Write|Edit|MultiEdit|NotebookEdit', WITH_FAILURE_EVENT],
+  codex: ['^Bash$', '^apply_patch$', WITH_NO_FAILURE_EVENT],
+  copilot: ['bash|powershell', 'create|edit|str_replace_editor|apply_patch', WITH_FAILURE_EVENT],
+  devin: ['^(exec|shell_command)$', '^(write|edit|notebook_edit|apply_patch)$', WITH_NO_FAILURE_EVENT],
 };
 for (const [harness, [shellTools, editTools, otherEvents]] of Object.entries(wiredHookTable)) {
   test(`${harness}: each hook is wired to its event and its tools`, () => {

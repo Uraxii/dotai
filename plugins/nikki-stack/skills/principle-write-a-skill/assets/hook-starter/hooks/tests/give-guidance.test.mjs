@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-// The state module reads the temporary directory when it loads.
 const stateDirectory = mkdtempSync(join(tmpdir(), 'give-guidance-test-'));
 for (const key of ['TMPDIR', 'TEMP', 'TMP']) process.env[key] = stateDirectory;
 const { PLUGIN_NAME } = await import('../plugin-name.mjs');
@@ -12,7 +11,6 @@ const { alwaysStop, askIfFails, correctNow, forgetAfterCompaction, giveOnce, sto
 
 let sessions = 0;
 const newSession = (values) => ({ sessionId: `session-${sessions += 1}`, agentId: null, ...values });
-// A file name of this length is too long, so the state write fails as on a disk that rejects it.
 const UNWRITABLE = 'x'.repeat(300);
 
 const rule = (id, body = `Text of ${id}.`, detectors = []) => ({ id, severity: 'warn', body, detectors });
@@ -58,12 +56,19 @@ test('correctNow gives one correction for each rule, with its places, each time'
   const places = Array.from({ length: 12 }, (_, line) => ({ rule: first, place: `a.py:${line + 1}` }));
   const result = correctNow('Head', [...places, places[0]]);
   assert.deepEqual(result, {
-    deny: 'Head\n\n[py.a] Do not.\nThe written code breaks this guideline. Correct it now, before other work. Places: 12. '
+    context: 'Head\n\n[py.a] Do not.\nThese lines break this guideline. Correct the ones that you wrote, and report the others. Places: 12. '
       + 'a.py:1, a.py:2, a.py:3, a.py:4, a.py:5, a.py:6, a.py:7, a.py:8, a.py:9, a.py:10',
     guidanceIds: ['py.a'],
   });
   assert.deepEqual(correctNow('Head', [...places, places[0]]), result);
   assert.equal(correctNow('Head', []), null);
+});
+
+test('correctNow blocks only when the author selects it', () => {
+  const hits = [{ rule: rule('py.a'), place: 'a.py:1' }];
+  const advice = correctNow('Head', hits);
+  const block = correctNow('Head', hits, undefined, { block: true });
+  assert.deepEqual(block, { deny: advice.context, guidanceIds: ['py.a'] });
 });
 
 test('correctNow adds the unsent notes, and leaves them unsent when there is no hit', () => {
@@ -72,7 +77,7 @@ test('correctNow adds the unsent notes, and leaves them unsent when there is no 
   const hits = [{ rule: rule('py.a'), place: 'a.py:1' }];
   assert.equal(correctNow('Head', [], notes), null);
   const withNote = correctNow('Head', hits, notes);
-  assert.match(withNote.deny, /Places: 1\. a\.py:1\n\n\[check-failed\.ruff\] ruff did not check a\.py\.$/);
+  assert.match(withNote.context, /Places: 1\. a\.py:1\n\n\[check-failed\.ruff\] ruff did not check a\.py\.$/);
   assert.deepEqual(withNote.guidanceIds, ['py.a', 'check-failed.ruff']);
   assert.deepEqual(correctNow('Head', hits, notes).guidanceIds, ['py.a']);
 });

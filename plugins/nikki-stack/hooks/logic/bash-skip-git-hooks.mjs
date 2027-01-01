@@ -3,7 +3,6 @@ import { gitCall, shellCommands } from '../shell-commands.mjs';
 export const profiles = ['minimal', 'standard', 'strict'];
 
 const COMMANDS_WITH_HOOKS = ['commit', 'push', 'merge', 'cherry-pick', 'rebase', 'am'];
-// The letters before `n` are the options of `git commit` that take no value, as in `-an`.
 const SHORT_NO_VERIFY = /^-[aeiopqsvz]*n/;
 
 function skipsHooks(words) {

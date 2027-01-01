@@ -57,7 +57,7 @@ and no second line. The text after the frontmatter goes to the agent.
 | `enabled` | Yes | `true` or `false` |
 | `detectors` | Yes. Empty only for `warn` | A list of `checker:code`, with commas |
 | `languages` | No | A list of `python`, `javascript`, and `typescript`. With no `languages`, the file applies to all files. A `block` file with `ruff` or `eslint` needs this key |
-| `paths`, `exclude` | No | Lists of globs from the root of the project. `*` also matches `/`. A glob can start at any directory |
+| `paths`, `exclude` | No | Lists of globs from the root of the project. `*` also matches `/`. A glob can start at any directory. A file outside the project is matched by its full path |
 | `pattern` | Only with `text:` | One JavaScript regular expression |
 
 For a different file type, use `paths`, for example `paths: *.tf`. You can also
@@ -81,7 +81,9 @@ place.
 | `opengrep` | The ID of the rule, with no dots | `opengrep/<code>.yaml` in the guidance folder |
 
 - One guidance file can list several detectors, but only one `text:` detector.
-- All checkers but `command` run only after an edit, and only for `block` files.
+- All checkers but `command` run only after an edit with a file tool, only for
+  `block` files, and only on a file of the project that is not in
+  `EXCLUDED_PATH`.
 - After an edit, a hit counts only if the agent wrote one of its lines. After a
   write of the full file, each hit counts.
 - `ruff` runs only on Python. `eslint` runs only on JavaScript and TypeScript.
@@ -119,8 +121,9 @@ Traps:
 - **Full words:** `print` also matches `blueprint`. Use `\bprint\b`. `\b` also
   matches next to `-` and `.`, so `\brm\b` matches `rm-old`.
 - **Ignored files:** `rg` does not search hidden files and files in
-  `.gitignore`. Use `-uu`, because the hook does check them. The hook ignores
-  only `EXCLUDED_PATH` in `guidance-files.mjs`, for example `node_modules/`.
+  `.gitignore`. Use `-uu`, because the hook does check them. The hook does not
+  check only the files of `EXCLUDED_PATH` in `guidance-files.mjs`, for example
+  `node_modules/`, and the files outside the project.
 - **Look-ahead:** `(?!x)` works in Node. In ripgrep it needs `rg -P`, and
   `grep -E` does not have it.
 - **`\d`:** `grep -E` does not have it. Write `[0-9]`.

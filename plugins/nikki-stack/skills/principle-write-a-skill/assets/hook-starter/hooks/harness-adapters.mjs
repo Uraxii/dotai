@@ -6,6 +6,7 @@ const NATIVE_EVENT_NAMES = {
   prompt: 'UserPromptSubmit',
   'pre-tool': 'PreToolUse',
   'post-tool': 'PostToolUse',
+  'post-tool-failure': 'PostToolUseFailure',
 };
 
 function requiredString(value, field) {
@@ -58,7 +59,6 @@ const copilotTools = {
   apply_patch: (patch) => edit(fileChangesInPatch(requiredString(patch, 'patch'))),
 };
 
-// Devin documents its tool names but not the fields of its file tools.
 const devinPath = (args) => args.file_path ?? args.path;
 const devinTools = {
   exec: shell,
@@ -138,10 +138,11 @@ function formatClaudeResult(type, result) {
   return { hookSpecificOutput: { hookEventName: NATIVE_EVENT_NAMES[type], ...decision } };
 }
 
-// Codex runs the tool after an "ask", and Devin documents no form to ask the user.
 const confirmAsDeny = (result) => (result.confirm
   ? { deny: `Blocked: ${result.confirm} Use a command that keeps the data. If this command is necessary, ask the user to run it.` }
   : result);
+
+const devinShellTools = { exec: shell, shell_command: shell };
 
 export const adapters = {
   claude: {
@@ -163,19 +164,16 @@ export const adapters = {
       toolName: input.toolName,
       toolArgs: copilotToolArgs(input),
     }),
-    // Copilot ignores the Claude Code form with no message, and the tool runs. It has no block after a tool call, so a deny is context.
     formatResult: (type, result) => (
       type === 'post-tool' ? { additionalContext: result.deny ?? result.context } : permission(result) ?? { additionalContext: result.context }
     ),
   },
   devin: {
-    // Devin reports a failed call as a normal result. With no tool reader, its kind is `other`, so no hook sees a read or an edit.
     readEvent: (type, input) => (
-      snakeCaseEventReader(input.tool_response?.success === false ? {} : devinTools, devinCwd)(type, input)
+      snakeCaseEventReader(input.tool_response?.success === false ? devinShellTools : devinTools, devinCwd)(type, input)
     ),
     formatResult: (type, result) => {
       const { deny, context } = confirmAsDeny(result);
-      // Devin documents no block after a tool call, so a deny is context.
       return deny && type !== 'post-tool' ? { decision: 'block', reason: deny } : claudeContext(type, deny ?? context);
     },
   },

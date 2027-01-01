@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""Lints a README.md against evidence-based structure and content rules.
-
-Usage:
+"""Usage:
     readme-lint.py README.md [--repo DIR] [--profile default|standard-readme]
                    [--type docs|collection] [--json] [--disable a,b]
 
@@ -21,19 +19,16 @@ import re
 import sys
 from pathlib import Path
 
-# python3 -I leaves the script's folder off sys.path; the modules live there.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from discover import discover  # noqa: E402
+from discover import discover
 
-from readme_lint import CHECK_IDS, lint, ref  # noqa: E402
-from readme_lint.finding import Level  # noqa: E402
+from readme_lint import CHECK_IDS, lint, ref
+from readme_lint.finding import Level
 
 PROFILES = ("default", "standard-readme")
 PROJECT_TYPES = ("docs", "collection")
 NOT_MARKDOWN = frozenset({".rst", ".adoc", ".asciidoc", ".txt", ".org"})
-# C0 and C1 controls: a README must not start a new line or a terminal
-# escape in the lint output.
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 
 
@@ -83,7 +78,7 @@ def main(argv: list[str]) -> int:
     args = parse_args(argv)
     try:
         return report(args)
-    except Exception as error:  # noqa: BLE001 - exit 1 means a FAIL finding
+    except Exception as error:
         print(f"readme-lint.py: internal error: {type(error).__name__}: "
               f"{error}", file=sys.stderr)
         return 2
@@ -116,7 +111,6 @@ def report(args: argparse.Namespace) -> int:
 
 
 if __name__ == "__main__":
-    # A legacy Windows code page cannot encode every README character.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main(sys.argv[1:]))

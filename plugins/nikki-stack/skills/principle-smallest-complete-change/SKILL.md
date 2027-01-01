@@ -4,7 +4,7 @@ description: "Apply when you build, change, or refactor code, choose a dependenc
 user-invocable: false
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   author: DietrichGebert, Michael Denyer
   homepage: https://github.com/Uraxii/dotai
 ---
@@ -39,7 +39,7 @@ Take the first option that fully works:
 - For a defect, grep every caller of the function you touch, then fix the root cause once in the shared code.
 - Code that you move or merge keeps its error handling and validation.
 - Between options of equal size, take the one that is correct on edge cases.
-- Mark a shortcut that has a known limit: `shortcut: <the limit>, <when to upgrade>`.
+- Report a shortcut that has a known limit in the "Decide or know" line of your report: the limit, and when to upgrade. Write no comment for it.
 - Write a script only for an edit that repeats in many places, or for work that a reviewer must run again. See `principle-build-the-lever`.
 
 **Never cut:** validation at trust boundaries, error handling that prevents data loss, security, accessibility, the calibration that real hardware needs, the tests of `principle-test-first`, and anything the user asked for.

@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""Flag Python comprehensions that should be explicit for loops.
-
-Usage: code_quality.py PATH
+"""Usage: code_quality.py PATH
 
 CQ001: comprehension with more than one for clause.
 CQ002: call that takes a call as argument inside a comprehension.
@@ -38,7 +36,6 @@ def has_call_argument(call: ast.Call) -> bool:
 
 
 def check_source(source: str, path: Path) -> list[Finding]:
-    """Return findings for one module; raise SyntaxError if unparseable."""
     findings = []
     nested_calls: set[ast.Call] = set()
     tree = ast.parse(source.removeprefix("\ufeff"), str(path))

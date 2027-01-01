@@ -1,8 +1,3 @@
-"""Tests for readme-lint.py, run as its users run it: a subprocess.
-
-Each directory in fixtures/bad is a repository whose README breaks exactly
-one check, named by the directory. Its expected.txt is the literal output.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -42,8 +37,6 @@ def lint_text(text: str, *args: str) -> subprocess.CompletedProcess[str]:
 
 def lint_repo(text: str, *args: str, files: dict[str, str] | None = None,
               readme: str = "README.md") -> subprocess.CompletedProcess[str]:
-    """Lints the README at readme in a folder named demo, with a LICENSE and
-    the given files, as a repository."""
     with tempfile.TemporaryDirectory() as workspace:
         folder = Path(workspace, "demo")
         written = {readme: text, "LICENSE": "MIT License\n",
@@ -55,7 +48,6 @@ def lint_repo(text: str, *args: str, files: dict[str, str] | None = None,
 
 
 def lint_case(name: str, *args: str) -> subprocess.CompletedProcess[str]:
-    """Lints a README copied from a review repro, in fixtures/cases."""
     return lint_text((TESTS / "fixtures" / "cases" / name).read_text(
         encoding="utf-8"), *args)
 
@@ -183,7 +175,6 @@ class ParsingTest(unittest.TestCase):
 
 
 def notes(body: str) -> str:
-    """The good library README with a Notes section before Contributing."""
     return LIBRARY.replace("## Contributing",
                            f"## Notes\n\n{body}\n\n## Contributing")
 
@@ -517,7 +508,6 @@ class HeldOutTest(unittest.TestCase):
                 name = name.split(" (")[0].strip()
                 if name == "none":
                     continue
-                # Slot 12 holds extra sections: unranked, except FAQ.
                 found = extras if number == "12" else ranked
                 found[name] = next((rank for rank, keys in SECTION_RANKS
                                     if slugify(name) in keys), None)

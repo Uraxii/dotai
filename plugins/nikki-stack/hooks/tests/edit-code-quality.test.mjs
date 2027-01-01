@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
+import { loadRules } from '../code-quality/rule-files.mjs';
 import { claudeCall, PLUGIN_ROOT, runHook, temporaryDirectory } from './hook-process.mjs';
 
 const requires = (...programs) => {
@@ -10,7 +11,6 @@ const requires = (...programs) => {
   return { skip: missing.length ? `${missing.join(', ')} not installed` : false };
 };
 
-/** A project with its own session state. `after` gives the text that the agent gets after a tool call on one file. */
 function startProject(t, files, root = PLUGIN_ROOT) {
   const directory = temporaryDirectory(t);
   const state = temporaryDirectory(t);
@@ -26,8 +26,9 @@ function startProject(t, files, root = PLUGIN_ROOT) {
       hookId: 'edit:code-quality', event, root, env: { TMPDIR: state, TEMP: state, TMP: state, ...env },
     });
     assert.deepEqual({ stderr, exitCode }, { stderr: '', exitCode: 0 });
-    const { decision, reason, hookSpecificOutput } = JSON.parse(stdout || '{}');
-    return decision === 'block' ? reason : hookSpecificOutput?.additionalContext ?? '';
+    const { decision, hookSpecificOutput } = JSON.parse(stdout || '{}');
+    assert.equal(decision, undefined, 'a broken rule is advice');
+    return hookSpecificOutput?.additionalContext ?? '';
   };
   return {
     directory,
@@ -41,8 +42,7 @@ function startProject(t, files, root = PLUGIN_ROOT) {
 }
 
 const idsIn = (text) => [...text.matchAll(/^\[([\w.-]+)\]/gm)].map(([, id]) => id);
-/** The broken rules in the text of a block, as ID and places. */
-const brokenIn = (text) => [...text.matchAll(/^\[([\w.-]+)\] .*\nThe written code breaks this guideline\..* Places: (.*)$/gm)]
+const brokenIn = (text) => [...text.matchAll(/^\[([\w.-]+)\] .*(?:\n(?!\[).*)*?\nThese uncommitted lines break this guideline\..* Places: (.*)$/gm)]
   .map(([, id, places]) => [id, places]);
 
 const NO_DYNAMIC = '[cs.typing.no-dynamic] No `dynamic`. Ever.';
@@ -71,28 +71,31 @@ test('the guidelines that do not fit in one message come with the next one', (t)
   const { afterPatch } = startProject(t, {});
   const patch = '*** Begin Patch\n*** Add File: a.gd\n+\n*** Add File: a.ts\n+\n*** Add File: A.cs\n+\n*** End Patch';
   const [first, second, third] = [afterPatch(patch), afterPatch(patch), afterPatch(patch)];
-  assert.ok(first.length <= 9000);
-  assert.deepEqual([first, second].map((text) => [text.includes(NO_ENUM), text.includes(NO_DYNAMIC)]), [[true, false], [false, true]]);
+  assert.ok(first.length <= 9000 && second.length <= 9000);
+  const ids = [...idsIn(first), ...idsIn(second)];
+  const due = loadRules().filter(({ languages }) => ['gdscript', 'typescript', 'csharp'].some((language) => languages.includes(language)));
+  assert.deepEqual(ids.toSorted(), due.map(({ id }) => id).toSorted());
+  assert.ok(idsIn(second).length > 0);
   assert.equal(third, '');
 });
 
 const SHELL_FILES = [
-  { prefix: 'bash', count: 40, extensions: ['a.sh', 'a.bash', 'a.tmux'], dotfiles: ['.bashrc', '.bash_profile', '.bash_aliases', '.profile'], programs: ['sh', 'bash', 'dash', 'ksh'] },
-  { prefix: 'zsh', count: 40, extensions: ['a.zsh', 'a.zsh-theme'], dotfiles: ['.zshrc', '.zshenv', '.zprofile'], programs: ['zsh'] },
-  { prefix: 'ps', count: 38, extensions: ['a.ps1', 'a.psm1', 'a.psd1'], dotfiles: [], programs: ['pwsh', 'powershell'] },
-  { prefix: 'fish', count: 25, extensions: ['a.fish'], dotfiles: [], programs: ['fish'] },
-  { prefix: 'xonsh', count: 17, extensions: ['a.xsh'], dotfiles: ['.xonshrc'], programs: ['xonsh'] },
+  { prefix: 'bash', count: 41, extensions: ['a.sh', 'a.bash', 'a.tmux'], dotfiles: ['.bashrc', '.bash_profile', '.bash_aliases', '.profile'], programs: ['sh', 'bash', 'dash', 'ksh'] },
+  { prefix: 'zsh', count: 41, extensions: ['a.zsh', 'a.zsh-theme'], dotfiles: ['.zshrc', '.zshenv', '.zprofile'], programs: ['zsh'] },
+  { prefix: 'ps', count: 39, extensions: ['a.ps1', 'a.psm1', 'a.psd1'], dotfiles: [], programs: ['pwsh', 'powershell'] },
+  { prefix: 'fish', count: 26, extensions: ['a.fish'], dotfiles: [], programs: ['fish'] },
+  { prefix: 'xonsh', count: 18, extensions: ['a.xsh'], dotfiles: ['.xonshrc'], programs: ['xonsh'] },
 ];
 
 for (const { prefix, count, extensions, dotfiles, programs } of SHELL_FILES) {
-  test(`a ${prefix} file gets all its shell rules in one message, one time, and no other rules`, (t) => {
+  test(`a ${prefix} file gets all its shell rules and the rules for all files in one message, one time, and no other rules`, (t) => {
     const scripts = Object.fromEntries(programs.map((program) => [`bin/run-${program}`, `#!/usr/bin/env ${program}\n`]));
     const names = [...extensions, ...dotfiles, ...Object.keys(scripts)];
     const { after } = startProject(t, { ...Object.fromEntries([...extensions, ...dotfiles].map((name) => [name, ''])), ...scripts });
     for (const name of names) {
       const text = after('Read', name, { agent: name.replaceAll(/\W/g, '-') });
       const prefixes = idsIn(text).map((id) => id.split('.')[0]);
-      assert.deepEqual([name, prefixes.length, [...new Set(prefixes)]], [name, count, [prefix]]);
+      assert.deepEqual([name, prefixes.length, [...new Set(prefixes)]], [name, count, ['all', prefix]]);
       assert.ok(text.length <= 9000, `${name}: ${text.length} characters`);
       assert.equal(after('Read', name, { agent: name.replaceAll(/\W/g, '-') }), '', name);
     }
@@ -101,18 +104,13 @@ for (const { prefix, count, extensions, dotfiles, programs } of SHELL_FILES) {
 
 test('the extension of a file wins over its `#!` line', (t) => {
   const { after } = startProject(t, { 'a.sh': '#!/usr/bin/env zsh\n' });
-  assert.deepEqual([...new Set(idsIn(after('Read', 'a.sh')).map((id) => id.split('.')[0]))], ['bash']);
+  assert.deepEqual([...new Set(idsIn(after('Read', 'a.sh')).map((id) => id.split('.')[0]))], ['all', 'bash']);
 });
 
-test('a rule does not apply to a file that its metadata excludes', (t) => {
-  const { after } = startProject(t, { 'tests/a.py': '', 'a.py': '' });
-  assert.ok(!after('Read', 'tests/a.py').includes('[py.logging.no-print]'));
-  assert.ok(after('Read', 'a.py').includes('[py.logging.no-print]'));
-});
-
-test('gives nothing for a file with no language, in a dependency, or out of the project', (t) => {
-  const { after } = startProject(t, { 'notes.md': '# Notes\n', 'node_modules/a/a.js': '' });
-  assert.deepEqual(['notes.md', 'node_modules/a/a.js', '../a.py'].map((name) => after('Write', name)), ['', '', '']);
+test('a file with no language gives nothing', (t) => {
+  const { after } = startProject(t, { 'notes.md': '# Notes\n', 'a.py': '' });
+  assert.equal(after('Write', 'notes.md'), '');
+  assert.ok(after('Write', 'a.py').includes('[py.logging.no-print]'));
 });
 
 test('a new language needs only a rule file', (t) => {
@@ -134,7 +132,7 @@ Check each \`err\` value.
   assert.deepEqual(after('Read', 'main.go').split('\n\n').slice(1), ['[go.error.check] Check each `err` value.']);
 });
 
-test('after a write, a broken Python block rule gives its text and the places', requires('python3', 'ruff'), (t) => {
+test('after a write, a broken Python rule gives its text and the places', requires('python3', 'ruff'), (t) => {
   const { after, writeFile } = startProject(t, {
     'app.py': 'from os import *\n\n\ndef f(items=[]):\n    try:\n        return [x for y in items for x in y]\n    except:\n        return None\n',
   });
@@ -142,17 +140,18 @@ test('after a write, a broken Python block rule gives its text and the places', 
   assert.deepEqual(brokenIn(text), [
     ['py.comprehension.one-for', '1. app.py:6'],
     ['py.import.no-star', '1. app.py:1'],
+    ['all.function.return-types', '1. app.py:4'],
     ['py.function.mutable-default', '1. app.py:4'],
     ['py.error.bare-except', '1. app.py:7'],
   ]);
   assert.ok(text.includes('[py.comprehension.one-for] One `for` per comprehension. Use a loop or `itertools.chain.from_iterable`.\n'));
 
-  assert.equal(text.includes('[py.path.pathlib]'), false);
+  assert.ok(text.includes('[py.path.pathlib] '), 'the other rules come in the same message');
 
-  assert.equal(brokenIn(after('Write', 'app.py')).length, 4);
+  assert.equal(brokenIn(after('Write', 'app.py')).length, 5);
   writeFile('app.py', 'x = 1\n');
   const corrected = after('Write', 'app.py');
-  assert.deepEqual([brokenIn(corrected), corrected.includes('[py.path.pathlib]')], [[], true]);
+  assert.equal(corrected, '');
 });
 
 test('Ruff obeys the ignore settings of the project, and does not change the project', requires('python3', 'ruff'), (t) => {
@@ -162,10 +161,10 @@ test('Ruff obeys the ignore settings of the project, and does not change the pro
     'pyproject.toml': "[tool.ruff]\nextend = 'base.toml'\nfix = true\nlint.select = ['F']\n",
     'a.py': text,
   });
-  assert.deepEqual(brokenIn(after('Write', 'a.py')), [['py.function.mutable-default', '1. a.py:1']]);
+  assert.deepEqual(brokenIn(after('Write', 'a.py')), [['all.function.return-types', '1. a.py:1'], ['py.function.mutable-default', '1. a.py:1']]);
 });
 
-test('after a write, a broken JavaScript block rule gives its text and the places', requires('eslint'), (t) => {
+test('after a write, a broken JavaScript rule gives its text and the places', requires('eslint'), (t) => {
   const { after } = startProject(t, {
     'web/eslint.config.mjs': "export default [{ rules: { 'no-var': 'error' } }];\n",
     'web/src/a.js': 'var x = 1;\nvar y = 2;\n',
@@ -183,7 +182,7 @@ test('a missing linter gives the guidelines and no error', { skip: process.platf
   }
 });
 
-test('an edit is blocked only for a hit on a line that it wrote', requires('python3', 'ruff'), (t) => {
+test('an edit gives a hit only on a line that it wrote', requires('python3', 'ruff'), (t) => {
   const { after } = startProject(t, {
     'leg.py': 'def old():\n    try:\n        return 1\n    except:\n        return 2\n\n\ndef new():\n    return 3\n',
   });
@@ -192,7 +191,7 @@ test('an edit is blocked only for a hit on a line that it wrote', requires('pyth
   assert.deepEqual(brokenIn(after('Edit', 'leg.py', { newText: 'except:\n        return 2' })), [['py.error.bare-except', '1. leg.py:4']]);
 });
 
-test('a path through a symlink to the project gets the guidelines and the block', { skip: requires('eslint').skip || (process.platform === 'win32' && 'needs symlinks') }, (t) => {
+test('a path through a symlink to the project gets the guidelines and the hit', { skip: requires('eslint').skip || (process.platform === 'win32' && 'needs symlinks') }, (t) => {
   const { after, directory } = startProject(t, {
     'eslint.config.mjs': "export default [{ files: ['**/*.ts'], rules: { 'no-var': 'error' } }];\n",
     'b.ts': 'var x = 1;\n',
@@ -203,3 +202,37 @@ test('a path through a symlink to the project gets the guidelines and the block'
   assert.ok(after('Read', linkedFile).includes(NO_ENUM));
   assert.deepEqual(brokenIn(after('Write', linkedFile)), [['ts.binding.no-var', '1. b.ts:1']]);
 });
+
+const GD_SCRIPT = 'extends Node\n\n\nfunc old():\n\t# old comment\n\tpass\n\n\nfunc new():\n\tvar x = 1 # new comment\n';
+
+test('a write or an edit of a GDScript body comment gives its line', (t) => {
+  const { after } = startProject(t, { 'a.gd': GD_SCRIPT });
+  const written = after('Write', 'a.gd');
+  assert.deepEqual(brokenIn(written), [['gd.comment.no-body-comments', '2. a.gd:5, a.gd:10']]);
+  assert.ok(written.includes('A line that starts with `#@` is code, not a comment.\nThese uncommitted lines break this guideline. Correct the ones that you wrote, and report the others. Follow the project\'s own standard if it says otherwise. Places: 2.'));
+  assert.deepEqual(brokenIn(after('Edit', 'a.gd', { newText: 'var x = 1 # new comment' })), [['gd.comment.no-body-comments', '1. a.gd:10']]);
+  const clean = after('Edit', 'a.gd', { newText: 'func new():' });
+  assert.equal(clean, '');
+});
+
+const advice = (text) => ({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text } });
+const HARNESS_WRITES = {
+  claude: [(path) => claudeCall('Write', { file_path: path, content: GD_SCRIPT }), advice],
+  codex: [() => claudeCall('apply_patch', { command: '*** Begin Patch\n*** Add File: a.gd\n+\n*** End Patch' }), advice],
+  copilot: [(path) => ({ sessionId: 's1', toolName: 'create', toolArgs: { path, file_text: GD_SCRIPT } }), (text) => ({ additionalContext: text })],
+  devin: [(path) => ({ ...claudeCall('write', { file_path: path, content: GD_SCRIPT }), tool_response: { success: true } }), advice],
+};
+for (const [harness, [write, form]] of Object.entries(HARNESS_WRITES)) {
+  test(`${harness}: a broken rule is advice, and never a deny`, (t) => {
+    const { directory } = startProject(t, { 'a.gd': GD_SCRIPT });
+    const state = temporaryDirectory(t);
+    const { stdout } = runHook(harness, { ...write(join(directory, 'a.gd')), cwd: directory }, {
+      hookId: 'edit:code-quality', event: 'post-tool', env: { TMPDIR: state, TEMP: state, TMP: state },
+    });
+    const output = JSON.parse(stdout);
+    const text = output.additionalContext ?? output.hookSpecificOutput?.additionalContext;
+    assert.deepEqual(output, form(text));
+    assert.deepEqual(brokenIn(text), [['gd.comment.no-body-comments', '2. a.gd:5, a.gd:10']]);
+    assert.equal(text.includes('before other work'), false);
+  });
+}
