@@ -1,6 +1,4 @@
 #!/bin/bash
-# Fails when the SKILL.md body is over 5,000 words. Warns when it is over
-# 500 lines.
 
 . "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
 

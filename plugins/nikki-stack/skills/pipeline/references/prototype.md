@@ -13,7 +13,7 @@ Throwaway code never goes into a commit of product code.
 
 ## Rules for the throwaway
 
-- Write the code in `prototype/` of the run directory. The brief names `prototype/` as a second place to write. Put it next to the real code only if the question needs the real page. Then the main session makes the worktree first. Use new files where possible, and start each file, or each block that you add to an existing file, with the comment `THROWAWAY PROTOTYPE: <run name>`.
+- Write the code in `prototype/` of the run directory. The brief names `prototype/` as a second place to write. Put it next to the real code only if the question needs the real page. Then the main session makes the worktree first. Use new files where possible, and start each file, or each block that you add to an existing file, with the comment `THROWAWAY PROTOTYPE: <run name>`. Only throwaway code can have this comment, and it goes away with the code.
 - Write no test, no abstraction, and no polish.
 - Use the lightest tools that show the answer. One command starts it.
 - With more than one variant, give each a label and put them behind one switch. Make them different in structure, not only in color or wording.

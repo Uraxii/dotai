@@ -27,7 +27,6 @@ function repository(t) {
   return root;
 }
 
-/** Asserts success with one line, and gives that line. */
 function path(result) {
   assert.equal(result.stderr, '');
   assert.equal(result.status, 0);

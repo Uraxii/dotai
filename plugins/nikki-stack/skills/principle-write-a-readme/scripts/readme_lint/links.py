@@ -1,4 +1,3 @@
-"""Checks on links: anchors, local files, the license, and where to get help."""
 from __future__ import annotations
 
 import os.path
@@ -81,9 +80,6 @@ def relative_link(ctx: Context) -> Iterator[Finding]:
 
 
 def _outside_or_exists(root: Path, path: Path) -> bool:
-    # GitHub resolves '../../issues' to repository pages outside the tree.
-    # os.path.exists, not Path.exists: before Python 3.14 a name too long for
-    # the OS raises from Path.exists.
     try:
         resolved = path.resolve()
     except (OSError, ValueError):
@@ -92,7 +88,6 @@ def _outside_or_exists(root: Path, path: Path) -> bool:
 
 
 def _link_to(ctx: Context, repo_path: str) -> str:
-    """A link target for a repo-relative path, relative to the README."""
     return PurePath(os.path.relpath(ctx.repo.resolve() / repo_path,
                                     ctx.readme.resolve().parent)).as_posix()
 

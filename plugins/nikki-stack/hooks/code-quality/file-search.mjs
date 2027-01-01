@@ -1,16 +1,13 @@
-// Lists the files that a glob or a search in a shell command can reach, without their names in the command.
 import { opendirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, parse, resolve } from 'node:path';
 import { shellCommands } from '../shell-commands.mjs';
 
-// shortcut: one command reaches only so many entries and levels; raise them if a file of a large tree is missed.
 const MAX_ENTRIES = 2000;
 const MAX_DEPTH = 8;
 const SKIPPED_DIRECTORIES = new Set(['.git', 'node_modules']);
 const GLOB = /[*?[]/;
 const GLOB_PARTS = /(\*+|\?|\[[!^]?[^\]]+\])/;
-// Each star can make a match try again, so a pattern with more of them matches nothing.
 const MAX_STARS = 4;
 const GLOB_WORD_END = /[\s'"`;|&()<>=]+/;
 const BRACE_GROUP = /\{([^{}]*)\}/g;
@@ -18,10 +15,8 @@ const MAX_BRACE_WORDS = 64;
 const SEARCH_PROGRAMS = new Set(['find', 'rg', 'rgrep']);
 const RECURSIVE_OPTION = /^(-[A-Za-z]*[rR]|--(dereference-)?recursive$|--directories=recurse$)/;
 const OPTION_BEFORE_RECURSE = /^(-[A-Za-z]*d|--directories)$/;
-// A loop that reads the names that another command lists.
 const LOOP_OVER_LIST = /\|\s*while\b[^;\n]*\bread\b|\bfor\s+\w+\s+in\s[^;\n]*(\$\(|`)/;
 
-/** Reads the entries one by one, so a large directory costs no more than the budget. */
 function entriesOf(directory, budget) {
   if (budget.left <= 0) return [];
   const entries = [];
@@ -36,13 +31,11 @@ function entriesOf(directory, budget) {
       entries.push(entry);
     }
   } catch {
-    // A directory that cannot be read has no entry.
   }
   handle?.closeSync();
   return entries;
 }
 
-/** The files and links below a directory, the nearest ones first. */
 function filesBelow(directory, budget) {
   const files = [];
   let level = [directory];
@@ -71,7 +64,6 @@ function matcherOf(segment) {
   if ((segment.match(/\*+/g)?.length ?? 0) > MAX_STARS) return () => false;
   try {
     const pattern = new RegExp(`^${segment.split(GLOB_PARTS).map(globPartSource).join('')}$`, 's');
-    // As in a shell, a star does not match the dot of a hidden file.
     return (name) => (!name.startsWith('.') || segment.startsWith('.')) && pattern.test(name);
   } catch {
     return () => false;
@@ -97,7 +89,6 @@ function expand(word, directory, budget) {
   return found;
 }
 
-/** `src/{a,b}*` gives `src/a*` and `src/b*`. A comma also ends a word. */
 function globWords(word) {
   let found = [word];
   for (const [group, list] of word.matchAll(BRACE_GROUP)) {
@@ -125,7 +116,6 @@ const isDirectory = (path) => {
   }
 };
 
-/** The directories that a search names. A search that names none reads the last directory of the command. */
 function searchedDirectories(command, directories) {
   const simple = shellCommands(command.replaceAll('`', ';'));
   if (!/\bxargs\b/.test(command) && !LOOP_OVER_LIST.test(command) && !simple.some(isSearch)) return [];
@@ -135,7 +125,6 @@ function searchedDirectories(command, directories) {
   return named.length ? named : [directories.at(-1)];
 }
 
-/** The paths that the globs of the commands match, and the files of the directories that they search. */
 export function reachedPaths(commands, directories) {
   const budget = { left: MAX_ENTRIES };
   const globs = new Set(commands.flatMap((command) => command.split(GLOB_WORD_END).flatMap(globWords)).filter((word) => GLOB.test(word)));

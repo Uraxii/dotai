@@ -1,4 +1,3 @@
-// Reads the simple commands from a shell command line. It is not a full shell parser.
 const HEREDOC = /<<-?\s*(['"]?)(\w+)\1(.*)\n[\s\S]*?^\s*\2\s*$/gm;
 const TOKEN = /(?<![^\s;&|()])#[^\n]*|((?:\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"|[^\s;&|()<>'"\\])+)|[<>]+&?|([\n;&|()])/g;
 const PREFIXES = new Set(['sudo', 'env', 'command', 'exec', 'nohup', 'time', 'timeout', 'xargs', 'if', 'then', 'else', 'do', 'while', '!', '{']);

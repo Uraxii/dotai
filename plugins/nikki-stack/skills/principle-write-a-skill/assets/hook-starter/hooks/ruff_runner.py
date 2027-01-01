@@ -16,10 +16,8 @@ import tomllib
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 
-# In the order that Ruff prefers them in one directory.
 CONFIG_NAMES = (".ruff.toml", "ruff.toml", "pyproject.toml")
 IGNORE_KEYS = ("ignore", "extend-ignore")
-# The code of a syntax error, which changed between Ruff versions.
 SYNTAX_ERROR_CODES = ("", "E999", "invalid-syntax")
 
 
@@ -34,7 +32,6 @@ def ruff_settings(config: Path) -> Mapping[str, object] | None:
 
 
 def config_chain(path: Path) -> Iterator[Mapping[str, object]]:
-    """Yield the settings nearest to the file, then each that they extend."""
     candidates = [
         directory / name for directory in path.parents for name in CONFIG_NAMES
     ]
@@ -69,7 +66,6 @@ def main(path: str, *selectors: str) -> None:
         process = subprocess.run(command, capture_output=True, check=False)
     except FileNotFoundError:
         sys.exit(127)
-    # A selector on the command line overrides an ignore in the config.
     ignored = ignored_prefixes(Path(path))
     for finding in json.loads(process.stdout):
         code = finding["code"] or ""

@@ -6,4 +6,4 @@ severity: warn
 enabled: true
 detectors: eslint:@typescript-eslint/no-explicit-any
 ---
-No `any` without a comment that justifies it (bare external data or generic constraints). Prefer `unknown` and validate at the boundary.
+No `any`. Use `unknown` and validate at the boundary. `any` may stay only in a generic constraint that `unknown` cannot express.

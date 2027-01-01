@@ -1,9 +1,4 @@
-"""A README parsed into the parts the checks read: headings, code blocks,
-links, and prose lines. Line numbers count from 1.
-
-shortcut: regex parsing of the shapes READMEs use, with no nested-container
-or lazy-continuation rules; move to a CommonMark parser if a check needs them.
-"""
+"""Line numbers count from 1."""
 from __future__ import annotations
 
 import re
@@ -12,12 +7,10 @@ from dataclasses import dataclass
 __all__ = ["BADGE", "Document", "Fence", "Heading", "Link", "parse",
            "plain_text", "slugify", "word_count"]
 
-# A backtick fence has no backtick in its info string (CommonMark 4.5).
 FENCE_OPEN = re.compile(r"^( *)(`{3,}(?=[^`]*$)|~{3,})\s*([^`\s]*)")
 FENCE_MAX_INDENT = 3
 ATX = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
 SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
-# A heading tag pair inside one paragraph: the match stops at a blank line.
 HTML_HEADING = re.compile(
     r"<h([1-6])\b[^>]*>((?:(?!\n[ \t]*\n).)*?)</h\1\s*>", re.I | re.S)
 HTML_ID = re.compile(r"<[a-z][^>]*\b(?:id|name)\s*=\s*[\"']([^\"']+)[\"']",
@@ -25,7 +18,6 @@ HTML_ID = re.compile(r"<[a-z][^>]*\b(?:id|name)\s*=\s*[\"']([^\"']+)[\"']",
 INLINE_CODE = re.compile(r"(`+)(.+?)\1", re.S)
 HTML_CODE = re.compile(r"<code\b[^>]*>(.*?)</code\s*>", re.I | re.S)
 BLANK_LINE = re.compile(r"(\n[ \t]*\n)")
-# A target can hold one level of balanced parentheses: docs/a_(b).md.
 INLINE_LINK = re.compile(
     r"(!?)\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\(\s*"
     r"<?((?:[^\s()<>]|\([^\s()<>]*\))*)>?"
@@ -40,7 +32,6 @@ COMMENT_OPEN, COMMENT_CLOSE = "<!--", "-->"
 INDENTED_CODE = re.compile(r"^(?: {4}|\t)\s*\S")
 LIST_ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:\s|$)")
 LIST_CONTENT = re.compile(r"^ *(?:[-*+]|\d{1,9}[.)])(?: +|$)")
-# Underscores inside a word, as in my_func, are text, not emphasis.
 EMPHASIS = re.compile(r"[*~]+|(?<!\w)_+|_+(?!\w)")
 WORD = re.compile(r"[^\W_][\w'’.-]*")
 SLUG_DROP = re.compile(r"[^\w\- ]")
@@ -116,8 +107,6 @@ def slugify(text: str) -> str:
 
 def plain_text(markdown: str) -> str:
     """Rendered text: images and tags dropped, links reduced to their text."""
-    # Code spans and <code> tags become \0N\0 markers, so emphasis, link,
-    # and tag rules skip them.
     spans: list[str] = []
 
     def hold(code: str) -> str:
@@ -202,8 +191,6 @@ def _fences(lines: tuple[str, ...]) -> tuple[tuple[Fence, ...], set[int]]:
 
 
 def _list_indent(line: str, current: int | None) -> int | None:
-    """The content indent of the list the line is in, or None outside lists.
-    A line at the left margin that is not a list item ends the list."""
     item = LIST_CONTENT.match(line)
     if item and (current is not None or LIST_ITEM.match(line)):
         return len(item.group(0))
@@ -213,7 +200,6 @@ def _list_indent(line: str, current: int | None) -> int | None:
 
 
 def _comment_lines(lines: tuple[str, ...], fenced: set[int]) -> set[int]:
-    """Lines of HTML comments that start a line."""
     hidden: set[int] = set()
     inside = False
     for number, line in enumerate(lines, 1):
@@ -247,11 +233,8 @@ def _headings(lines: tuple[str, ...],
 
 def _html_headings(lines: tuple[str, ...],
                    hidden: set[int]) -> list[tuple[int, str, int, int]]:
-    """<h1>..</h1> headings, which can span lines, at their first line."""
     text = "\n".join("" if n in hidden else line
                      for n, line in enumerate(lines, 1))
-    # Tags inside inline code are text: search a copy with code blanked.
-    # A code span can cross a line break, but not a blank line.
     searched = "".join(part if BLANK_LINE.fullmatch(part) else
                        _blank_code(part) for part in BLANK_LINE.split(text))
     html_block = _html_block_lines(lines, hidden)
@@ -267,15 +250,10 @@ def _html_headings(lines: tuple[str, ...],
 
 
 def _blank_code(text: str) -> str:
-    """The text with each inline code span blanked, at the same length and
-    with the same line breaks."""
     return INLINE_CODE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
 
 
 def _html_block_lines(lines: tuple[str, ...], skip: set[int]) -> set[int]:
-    """Lines inside an HTML block: one that opens with a tag at 0-3 spaces of
-    indent and runs to the next blank line. An indented tag line in it, as in
-    a centered <div> header, is HTML, not code."""
     inside: set[int] = set()
     is_open = False
     for number, line in enumerate(lines, 1):
@@ -314,7 +292,6 @@ def _with_slugs(found: list[tuple[int, str, int, int]]) -> list[Heading]:
 
 def _indented_code(lines: tuple[str, ...],
                    skip: set[int]) -> tuple[tuple[int, ...], set[int]]:
-    """Indented code blocks outside lists: their first lines, and all lines."""
     starts: list[int] = []
     covered: set[int] = set()
     in_list = in_code = False
@@ -366,7 +343,6 @@ def _line_links(number: int, line: str,
 
 def _markdown_links(number: int, text: str,
                     definitions: dict[str, str]) -> list[Link]:
-    """Inline and reference links, and the images nested in their text."""
     links: list[Link] = []
     for m in INLINE_LINK.finditer(text):
         links.append(Link(m.group(3), m.group(2), number,

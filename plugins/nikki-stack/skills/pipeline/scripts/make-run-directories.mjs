@@ -1,5 +1,3 @@
-// Usage: node make-run-directories.mjs run WORKFLOW SHORT_NAME | agent AGENT | worktree BRANCH [BASE]
-// Prints the full path of the directory that it made.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -7,11 +5,9 @@ import { join, resolve } from 'node:path';
 const USAGE = 'Usage: run <workflow> <short name> | agent <agent> | worktree <branch> [<base>]';
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' });
 
-// The worktree of a run is in the checkout that holds the record.
 const root = () => resolve(git('rev-parse', '--show-toplevel').trimEnd().replace(/\/\.ai\/worktrees\/[^/]+$/, ''));
 const pipelines = () => join(root(), '.ai', 'pipelines');
 
-// Names become parts of paths, and they can come from an agent.
 function checkName(name) {
   if (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) return name;
   throw new Error(`"${name}" is not a correct name. Use only a-z, 0-9, and single hyphens between them.`);
@@ -53,7 +49,6 @@ function makeAgentDirectory(agent) {
 }
 
 function makeWorktree(branch, base) {
-  // Git reads "-f" as an option, and "-" as the previous branch.
   if ([branch, base].some((value) => value?.startsWith('-'))) throw new Error('A branch or a base must not start with "-".');
   const directory = join(root(), '.ai', 'worktrees', activeRun());
   if (base === undefined) git('worktree', 'add', '--', directory, branch);
@@ -73,7 +68,6 @@ try {
   if (!command?.counts.includes(values.length)) throw new Error(USAGE);
   console.log(command.make(...values));
 } catch (error) {
-  // A failed Git command has the message of Git in stderr.
   console.error(error.stderr?.trim() || error.message);
   process.exitCode = 1;
 }

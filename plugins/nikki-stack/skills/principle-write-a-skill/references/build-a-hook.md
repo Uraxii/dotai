@@ -124,9 +124,19 @@ Each example has these parts:
   `hooks/<harness>-hooks.json`, and `hooks.json` at the plugin root for Devin
 - Its tests in `tests/example-hooks.test.mjs`
 
-Change each part that has a `CHANGE` comment, then remove the comment. The wiring
-and the guidance `.md` files have no such comment. All text after the frontmatter
-of a guidance file goes to the agent, so put no note for the author in it.
+Change these parts of the files that you keep:
+
+- **Each logic file:** the guidance folder in `DIRECTORY`, and the state name, to
+  the name of your hook. In `example-file-rules.mjs`, also `HEADER`.
+- **`example-guard-command.mjs`:** `PROGRAM`, and the two tables. Each code in a
+  table is in the `detectors` of a guidance file, as `command:<code>`.
+- **An opengrep `.yaml` file:** the rule. Its `id` is the code in `detectors` and
+  the name of the file, with no dots.
+- **`tests/example-hooks.test.mjs`:** the hook IDs, then the commands, files, and
+  guidance IDs of the tests.
+
+All text after the frontmatter of a guidance file goes to the agent, so put no
+note for the author in it.
 
 Remove what your hook does not use:
 

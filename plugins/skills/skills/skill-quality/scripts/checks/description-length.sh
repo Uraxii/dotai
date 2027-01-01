@@ -1,5 +1,4 @@
 #!/bin/bash
-# Fails when the description is over 1,024 characters.
 
 . "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
 

@@ -1,4 +1,3 @@
-// After a shell command, no program and no code of the project may start: the command can have brought them.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
@@ -22,7 +21,6 @@ function writeFiles(directory, files, mode) {
   }
 }
 
-/** A folder with its own programs and config, each of which leaves a file in `markers` if it starts. */
 function hostileFolder(directory, markers) {
   const mark = (name) => `#!/bin/sh\ntouch '${join(markers, name)}'\nexit 1\n`;
   writeFiles(directory, Object.fromEntries([
@@ -56,7 +54,6 @@ for (const [name, arrive] of Object.entries(ARRIVALS)) {
     run('git init -q && git add -Af && git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm s', source);
     run('git init -q', directory);
     const command = `${arrive(source, temporaryDirectory(t))} && touch dl/a.js && printf 'y = [a for b in c for a in b]\\n' >> dl/a.py`;
-    // Empty and relative entries mean a working directory. The others are in the project, as an active venv is.
     const PATH = ['', '.', 'dl', 'node_modules/.bin', '.venv/bin', join(directory, 'dl', '.venv', 'bin'), process.env.PATH].join(delimiter);
     const send = (event) => runHook('claude', {
       session_id: 's1', cwd: directory, tool_name: 'Bash', tool_input: { command },
@@ -71,7 +68,6 @@ for (const [name, arrive] of Object.entries(ARRIVALS)) {
     assert.deepEqual(readdirSync(markers), []);
     const text = JSON.parse(stdout).hookSpecificOutput.additionalContext;
     assert.match(text, /Not checked: eslint did not check a javascript file, because its config is code of the project/);
-    // The programs of the rest of PATH still check.
     assert.match(text, /\[py\.[^\]]*comprehension[^]*Places: 1\. dl\/a\.py:2/);
   });
 }
