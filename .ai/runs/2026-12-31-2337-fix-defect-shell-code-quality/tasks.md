@@ -47,7 +47,8 @@ Branch: claude/shell-code-quality-rules (local, from claude/devin-hook-path)
 - [x] Verify a third time, `failed: G1 to G3, all low. Waiting for the user`
 - [x] Build: G1, check the entire line of an edit
 - [ ] Open, accepted for now: G2 (`cat "my dir"/*`, a folder in a variable, backtick pwd) and G3 (`cp -r` with no Git)
+- [ ] Investigate why comments get through in nikki-stack and did not in pstack (lead: pstack/skills/no-comments and comment-sicko)
 - [ ] Remove the code comments that this change added (comments-to-remove.txt). The user: "WHY ARE THERE COMMENTS????? that was literally a code smell!!!!!"
-  - Check: no added comment is left that principle-code-quality does not permit; all tests pass
+  - Check: no comment is left; all tests pass
   - Way back: revert its commit
   - Blocked by: none. Release pull request 293 waits for it

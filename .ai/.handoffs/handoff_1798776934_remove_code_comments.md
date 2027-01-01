@@ -20,9 +20,23 @@ The present work: agents get and follow the code quality rules of `nikki-stack`,
 
 The user, on the code of 0.5.0: "WHY ARE THERE COMMENTS????? that was literally a code smell!!!!!"
 
-The user is right. The change that delivers the code quality rules breaks one of them. `skills/principle-code-quality/SKILL.md`, section "Comments", says: "Default is delete", and "Unsure which clause applies -> delete".
+Then, after the first version of this handoff: "NO COMMENTS PERIOD! pstack did not allow comments. Why are they getting through now? next session investigates."
 
-**Why it occurred:**
+The next session has two tasks: **find why comments get through** and **remove all of them**.
+
+The change that delivers the code quality rules breaks one of them. `skills/principle-code-quality/SKILL.md`, section "Comments", says: "Default is delete", and "Unsure which clause applies -> delete".
+
+### Investigate: why do comments get through now?
+
+Strong lead, from a text search only. It is not proved yet:
+
+- `pstack` has a separate step that removes comments. `plugins/pstack/skills/no-comments/SKILL.md` starts the agent `comment-sicko` (`plugins/pstack/skills/poteto-mode/references/agents/comment-sicko.md`), which did not write the code. `plugins/pstack/skills/poteto-mode/SKILL.md:41` and the playbooks `opening-a-pr.md:9` and `multi-phase-plan.md:62` run it before each review, and `/deslop` before each commit.
+- The same search in `plugins/nikki-stack` finds no such step, skill, or agent. Only the text on comments in `principle-code-quality/SKILL.md` came with the port.
+- The comparison with `pstack` in this run looked only at the skill `principle-code-quality`, its rule files, and its hook. So it missed `no-comments` and `deslop`.
+
+Find out: if the step was left out of the port on purpose or by mistake (`plugins/nikki-stack/NOTICE.md`, the Git log, older handoffs), what else `no-comments` and `deslop` did that is now missing, and why the text alone does not stop an agent. Then propose a correction to the user, and build nothing before the user approves. Options to compare: a comment step in the pipeline after each Build, done by a fresh agent, and a hook check for JavaScript, TypeScript, Python, C#, and shell.
+
+**Already known:**
 
 - The change added 168 comment lines: 141 in product code and 27 in tests. `hooks/logic/edit-code-quality.mjs` alone has 31 of them, and had 7 comment lines in total before.
 - Each `programmer` listed `principle-code-quality` as read, and still wrote comments.
@@ -34,7 +48,7 @@ The user is right. The change that delivers the code quality rules breaks one of
 
 1. Read pull request 293 (release, `develop` into `main`). It was open and not merged at 2027-01-01 04:15 UTC. Recommend to the user not to merge it before the correction. If it is merged, the correction becomes 0.5.1.
 2. Make a new branch from `origin/develop`. Remove the lines of `.ai/runs/2026-12-31-2337-fix-defect-shell-code-quality/comments-to-remove.txt` (file, line, text; the line numbers are of `develop` at `0c0fe10`). Also remove the comments after code on the same line. At least four exist: two in `gdscript-comments.mjs`, two in `shell-written-files.test.mjs`.
-3. Delete, do not shorten. Where the code is then not clear, rename or extract. Doc comments on internal functions are not a public API contract, so they go too. SKILL.md permits only its short list. Candidates to keep: the three `shortcut:` lines, and facts about an external program (Git, ESLint, Devin) that the code cannot show. Show the user each comment that stays, with its reason.
+3. The user decided: no comments, period. Delete each one, do not shorten it. This is stricter than the list in SKILL.md: doc comments, `shortcut:` lines, and facts about Git, ESLint, or Devin go too. Keep only lines that are not comments for a reader: `#!` lines, license headers that a license requires, and lines that a tool reads. Show the user each line that stays. Where the code is then not clear, rename or extract.
 4. Move no reason into a commit message or a new document only to keep it. A reason that protects behavior must have a test. Check that the security reasons (no program of the project after a shell command, no Git filter) have one: `shell-project-programs.test.mjs` and `shell-written-files.test.mjs`.
 5. Run the checks below, show the result, and ask before the commit and the push.
 
@@ -42,7 +56,8 @@ The user is right. The change that delivers the code quality rules breaks one of
 
 **Ask the user:**
 
-- Must comments that were there before this change go too? `comments-to-remove.txt` has only the added ones.
+- The list in SKILL.md permits some comments. Must the rule change to "no comments"? This is a rule text, so the user decides.
+- How far does the removal go? Recommended: all code of `plugins/nikki-stack`, also older comments, except `hooks/secretlint/`, which is code of others. `comments-to-remove.txt` has only the lines that this change added.
 - Add the general rule as a rule file, and a check that reports new comments in JavaScript, TypeScript, and Python as advice? Recommended: yes, because the text in SKILL.md did not work. Do not build it without an answer.
 
 ## Workstream status

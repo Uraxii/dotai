@@ -72,3 +72,5 @@ Pushed on 2027-01-01: claude/shell-code-quality-rules. The hook guide change is 
 Pull request 292 merged into develop by the user. Release pull request 293 (develop into main) is open.
 
 User, 2027-01-01, on the code of 0.5.0: "WHY ARE THERE COMMENTS????? that was literally a code smell!!!!!"
+
+User, 2027-01-01: "NO COMMENTS PERIOD! pstack did not allow comments. Why are they getting through now? next session investigates."
