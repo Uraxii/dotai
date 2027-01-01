@@ -1,8 +1,3 @@
-"""The generator's skill READMEs for a plugin that has a skill-summaries.md.
-
-Usage: python3 plugins/nikki-stack/hooks/tests/skill-summaries.test.py (Python 3.11+)
-"""
-
 import runpy
 import sys
 import tempfile
@@ -25,10 +20,6 @@ def expect_equal(name: str, expected: object, actual: object) -> None:
 
 
 def readmes(skills: dict[str, str], summaries: str | None, plugin: str = "nikki-stack") -> dict[str, str]:
-    """The skill READMEs of one plugin in a temporary root, by skill directory.
-
-    `skills` maps a skill directory to its extra frontmatter lines.
-    """
     with tempfile.TemporaryDirectory() as directory:
         plugin_root = Path(directory) / "plugins" / plugin
         for skill, extra in skills.items():
