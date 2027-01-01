@@ -85,7 +85,13 @@ function readTool(tools, name, args, cwd) {
   return { ...tool, name };
 }
 
-function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs, result = null }) {
+/** Each string in the output or the error of a tool call. Each harness has its own shape for them. */
+function textsIn(value) {
+  if (typeof value === 'string') return [value];
+  return value !== null && typeof value === 'object' ? Object.values(value).flatMap(textsIn) : [];
+}
+
+function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, transcriptPath, tools, toolName, toolArgs, output, result = null }) {
   if (!Object.hasOwn(NATIVE_EVENT_NAMES, type)) throw new Error(`unknown event ${type}`);
   const cwd = resolve(inputCwd ?? '');
   const hasTool = type !== 'session-start' && type !== 'prompt';
@@ -99,6 +105,7 @@ function normalEvent({ type, sessionId, agentId, source, cwd: inputCwd, prompt, 
     transcriptPath: transcriptPath ?? null,
     tool: hasTool ? readTool(tools, requiredString(toolName, 'tool name'), toolArgs ?? {}, cwd) : null,
     toolInput: toolArgs ?? null,
+    response: textsIn(output).join('\n') || null,
     result,
   };
 }
@@ -133,6 +140,7 @@ const snakeCaseEventReader = (tools, cwdOf, resultOf) => (type, input) => normal
   tools,
   toolName: input.tool_name,
   toolArgs: input.tool_input,
+  output: [input.tool_response, input.error],
   result: resultOf(type, input),
 });
 
@@ -184,6 +192,7 @@ export const adapters = {
       tools: copilotTools,
       toolName: input.toolName,
       toolArgs: copilotToolArgs(input),
+      output: [input.toolResult, input.error],
       result: copilotResult(type, input),
     }),
     // Copilot ignores the Claude Code form with no message, and the tool runs. It has no block after a tool call, so a deny is context.
@@ -192,7 +201,7 @@ export const adapters = {
     ),
   },
   devin: {
-    // Devin reports a failed call as a normal result. With no tool reader, its kind is `other`, so no hook sees a read or an edit.
+    // Devin reports a failed call as a normal result. With no tool reader, its kind is `other`, so no hook takes it for a done read or edit.
     readEvent: (type, input) => (
       snakeCaseEventReader(input.tool_response?.success === false ? {} : devinTools, devinCwd, devinResult)(type, input)
     ),

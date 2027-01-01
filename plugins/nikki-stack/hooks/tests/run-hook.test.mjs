@@ -197,21 +197,22 @@ test('a confirm request after the tool ran is an error, not an output', () => {
   });
 });
 
-const SHELL_HOOKS = ['bash:destructive-command', 'bash:skip-git-hooks', 'any:user-rules'];
+const SHELL_HOOKS = ['bash:destructive-command', 'bash:skip-git-hooks', 'any:user-rules', 'edit:code-quality'];
 const EDIT_HOOKS = ['edit:config-protection', 'edit:markdown-guidance', 'edit:compact-suggestion', 'any:user-rules'];
 const AFTER_TOOL = ['post-tool', '', 'tool:loop-and-scope'];
 const JOURNAL = ['post-tool', '', 'tool:run-journal'];
 const JOURNAL_FAILURE = ['post-tool-failure', '', 'tool:run-journal'];
 const USER_RULES = ['prompt', '', 'any:user-rules'];
-const CODE_QUALITY = {
-  sessionStart: ['session-start', '', 'edit:code-quality'],
-  afterTool: (tools) => ['post-tool', tools, 'edit:code-quality'],
-};
+const CODE_QUALITY = ['post-tool', '', 'edit:code-quality'];
+const CODE_QUALITY_FAILURE = ['post-tool-failure', '', 'edit:code-quality'];
+const CODE_QUALITY_START = ['session-start', '', 'edit:code-quality'];
+const WITH_FAILURE_EVENT = [AFTER_TOOL, JOURNAL, CODE_QUALITY, JOURNAL_FAILURE, CODE_QUALITY_FAILURE, USER_RULES, CODE_QUALITY_START];
+const WITH_NO_FAILURE_EVENT = [AFTER_TOOL, JOURNAL, CODE_QUALITY, USER_RULES, CODE_QUALITY_START];
 const wiredHookTable = {
-  claude: ['Bash|PowerShell', 'Write|Edit|MultiEdit|NotebookEdit', [AFTER_TOOL, JOURNAL, CODE_QUALITY.afterTool('Read|Write|Edit|MultiEdit|NotebookEdit'), JOURNAL_FAILURE, USER_RULES, CODE_QUALITY.sessionStart]],
-  codex: ['^Bash$', '^apply_patch$', [AFTER_TOOL, JOURNAL, CODE_QUALITY.afterTool('^apply_patch$'), USER_RULES, CODE_QUALITY.sessionStart]],
-  copilot: ['bash|powershell', 'create|edit|str_replace_editor|apply_patch', [AFTER_TOOL, JOURNAL, CODE_QUALITY.afterTool('view|create|edit|str_replace_editor|apply_patch'), JOURNAL_FAILURE, USER_RULES, CODE_QUALITY.sessionStart]],
-  devin: ['^(exec|shell_command)$', '^(write|edit|notebook_edit|apply_patch)$', [AFTER_TOOL, JOURNAL, CODE_QUALITY.afterTool('^(read|write|edit|notebook_edit|apply_patch)$'), USER_RULES, CODE_QUALITY.sessionStart]],
+  claude: ['Bash|PowerShell', 'Write|Edit|MultiEdit|NotebookEdit', WITH_FAILURE_EVENT],
+  codex: ['^Bash$', '^apply_patch$', WITH_NO_FAILURE_EVENT],
+  copilot: ['bash|powershell', 'create|edit|str_replace_editor|apply_patch', WITH_FAILURE_EVENT],
+  devin: ['^(exec|shell_command)$', '^(write|edit|notebook_edit|apply_patch)$', WITH_NO_FAILURE_EVENT],
 };
 for (const [harness, [shellTools, editTools, otherEvents]] of Object.entries(wiredHookTable)) {
   test(`${harness}: each hook is wired to its event and its tools`, () => {
