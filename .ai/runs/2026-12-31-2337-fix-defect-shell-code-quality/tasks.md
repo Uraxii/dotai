@@ -52,3 +52,7 @@ Branch: claude/shell-code-quality-rules (local, from claude/devin-hook-path)
   - Check: no comment is left; all tests pass
   - Way back: revert its commit
   - Blocked by: none. Release pull request 293 waits for it
+- [ ] Correct the failed GitHub job `checks`: the partial-edit test needs Ruff, which is not installed there
+  - Check: the Node tests pass with Ruff not on the PATH, and the job passes on GitHub
+  - Way back: revert its commit
+  - Blocked by: none

@@ -50,7 +50,8 @@ Find out: if the step was left out of the port on purpose or by mistake (`plugin
 2. Make a new branch from `origin/develop`. Remove the lines of `.ai/runs/2026-12-31-2337-fix-defect-shell-code-quality/comments-to-remove.txt` (file, line, text; the line numbers are of `develop` at `0c0fe10`). Also remove the comments after code on the same line. At least four exist: two in `gdscript-comments.mjs`, two in `shell-written-files.test.mjs`.
 3. The user decided: no comments, period. Delete each one, do not shorten it. This is stricter than the list in SKILL.md: doc comments, `shortcut:` lines, and facts about Git, ESLint, or Devin go too. Keep only lines that are not comments for a reader: `#!` lines, license headers that a license requires, and lines that a tool reads. Show the user each line that stays. Where the code is then not clear, rename or extract.
 4. Move no reason into a commit message or a new document only to keep it. A reason that protects behavior must have a test. Check that the security reasons (no program of the project after a shell command, no Git filter) have one: `shell-project-programs.test.mjs` and `shell-written-files.test.mjs`.
-5. Run the checks below, show the result, and ask before the commit and the push.
+5. Correct the failed GitHub job `checks`, see "Open items". Without it, the release stays red.
+6. Run the checks below, show the result, and ask before the commit and the push.
 
 **Checks:** `scripts/run-hook-tests.sh`, `scripts/lint-hook-references.sh`, `python3 scripts/generate-plugin-manifests.py --check`, and the Node tests of the hooks and of the hook starter (command in the SKILL.md of `principle-write-a-skill`). Before this work: 410 and 102 pass, 0 fail.
 
@@ -68,7 +69,7 @@ Find out: if the step was left out of the port on purpose or by mistake (`plugin
   - Hook guide and starter of `principle-write-a-skill` corrected.
   - Comparison with the `pstack` code quality skill.
   - Pull request 292 merged into `develop` by the user.
-- Current: release pull request 293 is open. The three start tests passed. The job `checks` was still running.
+- Current: release pull request 293 is open. The three start tests passed. The job `checks` failed on `develop` (`0c0fe10`) and on `c51331f`. It passed on `develop` before this work (`a1fd492`).
 - Remaining:
   - Remove the comments (this handoff), then the release.
   - Second live test in Devin Cloud: `.ai/runs/2026-12-31-1930-fix-defect-devin-hook-path/devin-live-test-2.md`. It names 0.4.1, so update it to the released version first. The user starts it. After it, remove the personal test copy of 0.4.1 in Devin.
@@ -90,6 +91,8 @@ All decisions: `.ai/runs/2026-12-31-2337-fix-defect-shell-code-quality/decisions
 
 ## Open items
 
+- **The GitHub job `checks` fails: 394 tests pass, 3 fail, 13 are skipped.** The test "an edit of a part of a line gives that line, and not a committed line with the same text" (`plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:353`) fails for `claude`, `copilot`, and `devin`. Its last line checks a Python file, which needs Ruff. Ruff is not installed on the GitHub machine, so the result there is an empty list. Other tests that need Ruff are skipped without it. Suggested correction: move the Python part to its own test that is skipped without Ruff, as in the other Ruff tests, and keep the GDScript part for each machine. Then run the tests one time with Ruff not on the `PATH`, to find other tests with this defect. Our local checks missed it because Ruff is installed there.
+- Ask the user if GitHub must install Ruff and ESLint. Now, 6 tests that need them never run there.
 - Real sessions of Codex, Copilot, and Devin were not tested. In Claude Code, only reads were tested, before the last two corrections.
 - The root disk has about 50 MB free. Use `/dev/shm` for temporary files.
 - The OX hook asks for its line of guideline names in one reply. Print it only in that reply, not in each message.
