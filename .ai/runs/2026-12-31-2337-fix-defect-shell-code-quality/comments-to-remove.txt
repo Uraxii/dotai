@@ -1,0 +1,168 @@
+plugins/nikki-stack/hooks/code-quality/file-search.mjs:1: // Lists the files that a glob or a search in a shell command can reach, without their names in the command.
+plugins/nikki-stack/hooks/code-quality/file-search.mjs:7: // shortcut: one command reaches only so many entries and levels; raise them if a file of a large tree is missed.
+plugins/nikki-stack/hooks/code-quality/file-search.mjs:13: // Each star can make a match try again, so a pattern with more of them matches nothing.
+plugins/nikki-stack/hooks/code-quality/file-search.mjs:21: // A loop that reads the names that another command lists.
+plugins/nikki-stack/hooks/code-quality/file-search.mjs:24: /** Reads the entries one by one, so a large directory costs no more than the budget. */
+plugins/nikki-stack/hooks/code-quality/file-search.mjs:39: // A directory that cannot be read has no entry.
+plugins/nikki-stack/hooks/code-quality/file-search.mjs:45: /** The files and links below a directory, the nearest ones first. */
+plugins/nikki-stack/hooks/code-quality/file-search.mjs:74: // As in a shell, a star does not match the dot of a hidden file.
+plugins/nikki-stack/hooks/code-quality/file-search.mjs:100: /** `src/{a,b}*` gives `src/a*` and `src/b*`. A comma also ends a word. */
+plugins/nikki-stack/hooks/code-quality/file-search.mjs:128: /** The directories that a search names. A search that names none reads the last directory of the command. */
+plugins/nikki-stack/hooks/code-quality/file-search.mjs:138: /** The paths that the globs of the commands match, and the files of the directories that they search. */
+plugins/nikki-stack/hooks/code-quality/gdscript-comments.mjs:1: // Finds the comments in GDScript function bodies.
+plugins/nikki-stack/hooks/code-quality/gdscript-comments.mjs:3: // A comment is in the pattern too, so a quote in a comment does not start a string.
+plugins/nikki-stack/hooks/code-quality/gdscript-comments.mjs:6: // A property accessor starts its line, or follows the `:` of the line of its `var`.
+plugins/nikki-stack/hooks/code-quality/gdscript-comments.mjs:9: // A `func` with its body on the line of its header.
+plugins/nikki-stack/hooks/code-quality/gdscript-comments.mjs:12: // A property accessor with its body on the line of its header.
+plugins/nikki-stack/hooks/code-quality/gdscript-comments.mjs:17: /** Removes the text of each string. The lines that a string spans become one continued line. */
+plugins/nikki-stack/hooks/code-quality/gdscript-comments.mjs:24: /** Gives the numbers, from 1, of the lines with a comment that is in a function body. */
+plugins/nikki-stack/hooks/code-quality/gdscript-comments.mjs:37: // Inside brackets, a lambda body has statements of its own.
+plugins/nikki-stack/hooks/code-quality/gdscript-comments.mjs:45: // Inside brackets, `get:` is a key of a dictionary.
+plugins/nikki-stack/hooks/code-quality/gdscript-comments.mjs:52: // The bodies that this line closed are gone. A body that is left goes on after the comments.
+plugins/nikki-stack/hooks/code-quality/python/ruff_runner.py:23: # The selectors that cover the codes of more than one linter.
+plugins/nikki-stack/hooks/code-quality/python/ruff_runner.py:77: # One code that Ruff does not know stops the run, so it gets `ALL`.
+plugins/nikki-stack/hooks/code-quality/rule-files.mjs:25: /** Gives each enabled rule as `{ id, languages, detectors, paths, exclude, body }`. */
+plugins/nikki-stack/hooks/code-quality/rule-files.mjs:40: /** The text of a file, or `''` for a file that cannot be read. */
+plugins/nikki-stack/hooks/code-quality/rule-files.mjs:49: /** A command can name any path, so only a regular file is read: a FIFO or a device would stop the hook. */
+plugins/nikki-stack/hooks/code-quality/rule-files.mjs:70: /** The language with the longest extension that the file name ends with. */
+plugins/nikki-stack/hooks/code-quality/rule-files.mjs:76: /** A name with no extension can have a `#!` line. */
+plugins/nikki-stack/hooks/code-quality/runners.mjs:1: // Runs the detectors that find a broken rule in a written file.
+plugins/nikki-stack/hooks/code-quality/runners.mjs:11: // The JSON of ESLint has the source of the file and each hit, so it is much longer than the file.
+plugins/nikki-stack/hooks/code-quality/runners.mjs:19: // Files that are not of the project's own code. A dependency can ship its own linter program there.
+plugins/nikki-stack/hooks/code-quality/runners.mjs:30: /** Only after an edit with a file tool can a program of the project start. */
+plugins/nikki-stack/hooks/code-quality/runners.mjs:44: /** Runs a script that prints one `PATH:LINE: CODE` line for each finding. Gives null when it did not run. */
+plugins/nikki-stack/hooks/code-quality/runners.mjs:52: /** A hit has each level that the project gives its rule. Gives null when ESLint did not check the file. */
+plugins/nikki-stack/hooks/code-quality/runners.mjs:55: // 1 says that ESLint found errors.
+plugins/nikki-stack/hooks/code-quality/runners.mjs:75: /** An ESLint config, or `eslint` in a package.json, from the file up to the top of its repository. */
+plugins/nikki-stack/hooks/code-quality/runners.mjs:96: // A linter starts a program, which can be one of the project. So it checks only a file in the root that
+plugins/nikki-stack/hooks/code-quality/runners.mjs:97: // is not in an excluded folder.
+plugins/nikki-stack/hooks/code-quality/runners.mjs:100: /** The size of the file in bytes, or null when there is no file to check. */
+plugins/nikki-stack/hooks/code-quality/runners.mjs:109: /** The rules of the file that the linter can check, by their code in that linter. */
+plugins/nikki-stack/hooks/code-quality/runners.mjs:117: /** Whether the linter has a rule to check in this file, and can start for it. */
+plugins/nikki-stack/hooks/code-quality/runners.mjs:123: /**
+plugins/nikki-stack/hooks/code-quality/runners.mjs:124: * Gives `hits`, as `{ rule, line, tool }`, and `missed`, as `{ tool, file, tooLarge, configIsCode }` for each
+plugins/nikki-stack/hooks/code-quality/runners.mjs:125: * check that did not run.
+plugins/nikki-stack/hooks/code-quality/runners.mjs:126: */
+plugins/nikki-stack/hooks/code-quality/runners.mjs:134: // The config of ESLint is code of the project.
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:1: // Finds the languages of the files that a tool call touched. It is a wide text search, not a shell parser:
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:2: // a language that the agent did not touch costs less than a touched one that is missed.
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:17: // The lines of `git diff` and `grep -rn` that name a file which the command does not name.
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:20: // `patch` names each file that it changes.
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:22: // `$PWD`, `${PWD}`, `$(pwd)`, and `~+`.
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:25: // shortcut: only so many files with no extension are read for a `#!` line; raise it if a script is missed.
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:33: /** Gives each string in a tool input as `[fieldName, text]`. The items of a list have the name of the list. */
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:40: /** The shell texts and the paths of a tool that no adapter reads. A prompt or other prose is not a path. */
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:53: /** The working directory, and each directory that a command goes to. */
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:63: /** The file that a link points to, or the path itself. */
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:93: // A shell joins the parts of `"a""b"`, so the words are also read with no quote and no backslash.
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:106: /**
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:107: * Takes the normal event of a tool call. Gives the languages that it touched, and for a tool that is not
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:108: * a file tool also the paths that its texts can name and the directories that they can be in.
+plugins/nikki-stack/hooks/code-quality/touched-files.mjs:109: */
+plugins/nikki-stack/hooks/code-quality/user-programs.mjs:1: // Starts a program of the user, and none of the project: a shell command can have just written those.
+plugins/nikki-stack/hooks/code-quality/user-programs.mjs:6: // A program can be looked up in its working directory, as can its version or config file by a shim.
+plugins/nikki-stack/hooks/code-quality/user-programs.mjs:14: /** An empty or a relative PATH entry means the working directory. */
+plugins/nikki-stack/hooks/code-quality/user-programs.mjs:20: /** The `cwd` and `env` of `spawnSync`, with only the entries of PATH that are not in the project. */
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:1: // Finds the files that a shell command wrote, and the lines of them that are not committed.
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:9: // A file system takes its times from a coarser clock, which can be some milliseconds behind.
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:11: // A repository can name programs for Git to start. These turn off the monitor, the hooks, and the pager.
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:16: // A partial clone can start a transport program to fetch a missing object, so no protocol is permitted.
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:19: // `-c` ends a name at `=`, and U+FFFD stands for bytes that cannot be given back to Git.
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:21: // A hook that the config names does not come from `core.hooksPath`.
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:26: /** A change time with no part of a second is from a file system that can keep only whole seconds. */
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:31: /** The output of Git, or null when it fails or the time is over. */
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:43: /**
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:44: * The options that turn off each filter that the config of a repository names, or null when one cannot
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:45: * be turned off. A filter name is data of the repository: it goes to Git as one argument, with no shell.
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:46: */
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:56: /**
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:57: * The top folder of the repository of a directory, but only for a repository of the project: its Git
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:58: * folder is in the project, as for a worktree, or the project is in it. Others can have any config.
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:59: */
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:72: /** A repository of the project as `{ top, run }`, where `run` starts Git with no program of the repository. */
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:79: /** The files that Git reports as changed, in the repositories of the directories. */
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:101: /** Of the named paths and the files that Git reports, gives the files that changed at or after `since`. */
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:107: /**
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:108: * The numbers of the lines of a file that are not committed. Null means all lines: the file is not
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:109: * tracked, or it has no usable repository. When the time is over, no line is known.
+plugins/nikki-stack/hooks/code-quality/written-files.mjs:110: */
+plugins/nikki-stack/hooks/harness-adapters.mjs:88: /** Each string in the output or the error of a tool call. Each harness has its own shape for them. */
+plugins/nikki-stack/hooks/harness-adapters.mjs:204: // Devin reports a failed call as a normal result. With no tool reader, its kind is `other`, so no hook takes it for a done read or edit.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:1: // Gives the guidelines of each language that a tool call touched, and reports the rules that a written file breaks.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:2: // Before a shell call, it records the start time, so that after the call it knows the files that the call wrote.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:16: // The part of a message for hits with the text of their rule, and for the shorter list of the others.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:20: // The time for Git, the linters, and the detectors together.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:22: // The rule IDs that the agent got, the languages with rules that did not fit, and the notes that it got.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:24: // A hit can be on a line of someone else, so the text is careful for each tool.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:37: /** A file outside the root has its full path as `relativePath`. */
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:51: /** The lines of the new text that the old text does not have as often. */
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:62: /** Where `part` starts in `text`, also where two places overlap. */
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:67: /**
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:68: * The numbers of the lines that one edit changed. At each place of its new text, the whole lines are
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:69: * compared with the same lines with the old text. Gives null when the content does not show a place.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:70: */
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:93: /** Of the hits in a file, those on lines that Git does not have. With no usable repository, all of them. */
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:98: // With no time left for Git, no line is known, so the checks did not finish.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:114: // An edit with no place in the file can have changed any line, and advice is better than a miss.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:132: /** Checks the uncommitted lines of the files that a shell command wrote. */
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:134: // Two paths can be the same file, through a symlink.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:141: /** Names the broken rules that have no room for their text, as far as the list has room. */
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:150: /** Gives one text for each broken rule, and one list for the rules that do not fit so. */
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:176: /** One note for each tool and reason that left a file unchecked. */
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:185: /** The touched file is not always known, so the text of a rule says which files it is for. */
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:192: /** Adds to the hit texts the new notes, and the unsent rules of the languages as far as they fit. */
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:215: /** Gives the message for one agent, and records what it sent. With no session ID there is no state. */
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:221: // Parallel calls of one agent must not send a rule two times, or drop the languages that wait.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:224: // With no lock, a repeat is better than a loss: send all, and leave the state to the holder.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:232: /** The name of the record of one call. The tool input is the same before and after the call. */
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:243: // The hook before a tool must not disturb the call. With no record, no file is checked.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:261: // With no session ID there is no state, so each touch sends.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:264: // A failed Devin call has the kind `other`, so the record, not the kind, says that it was a shell call.
+plugins/nikki-stack/hooks/logic/edit-code-quality.mjs:274: // Most calls touch no code. They do not pay for reading the rule files.
+plugins/nikki-stack/hooks/session-state.mjs:10: // Longer than a hook holds a lock, so only a process that died leaves a lock this old.
+plugins/nikki-stack/hooks/session-state.mjs:18: // shortcut: two waiters can both remove a stale lock, which at worst repeats a text one time.
+plugins/nikki-stack/hooks/session-state.mjs:21: // The holder removed it.
+plugins/nikki-stack/hooks/session-state.mjs:25: /** Creates the lock file. Gives false when it cannot, or when another process holds it too long. */
+plugins/nikki-stack/hooks/session-state.mjs:46: /** Gives the result of `work(locked)`. With `locked`, no other process with this lock runs its work now. */
+plugins/nikki-stack/hooks/session-state.mjs:70: /** Reads the value and removes it, so it is used one time. */
+plugins/nikki-stack/hooks/tests/advice-checks.test.mjs:17: /** A project with its own session state. Its PATH has Python and the given false programs, and no real linter. */
+plugins/nikki-stack/hooks/tests/edit-code-quality.test.mjs:46: /** The broken rules in the text of the advice, as ID and places. */
+plugins/nikki-stack/hooks/tests/gdscript-comments.test.mjs:27: // Each case has one body comment on its last line, so an empty result cannot pass.
+plugins/nikki-stack/hooks/tests/run-hook.test.mjs:69: // Devin reads the default hook file of the plugin, at its root.
+plugins/nikki-stack/hooks/tests/run-hook.test.mjs:124: // PATH has no folder of the test machine, so only the command can find a Node.
+plugins/nikki-stack/hooks/tests/shell-project-programs.test.mjs:1: // After a shell command, no program and no code of the project may start: the command can have brought them.
+plugins/nikki-stack/hooks/tests/shell-project-programs.test.mjs:25: /** A folder with its own programs and config, each of which leaves a file in `markers` if it starts. */
+plugins/nikki-stack/hooks/tests/shell-project-programs.test.mjs:59: // Empty and relative entries mean a working directory. The others are in the project, as an active venv is.
+plugins/nikki-stack/hooks/tests/shell-project-programs.test.mjs:74: // The programs of the rest of PATH still check.
+plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:16: // A script that writes a file that the command does not name.
+plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:32: /** A project with its own session state, in which `files` are committed. */
+plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:54: /** Runs the command between the two hooks, as a harness does. */
+plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:56: // The time of a file that was written before the call must be older than the start of the call.
+plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:174: // The input of each harness before a shell call, and after one that works or fails.
+plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:214: /** A project with code files that a command can reach in many ways. Each call gets its own agent. */
+plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:276: /** Starts the hook after a read, without a wait for it, as two tool calls at the same time do. */
+plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:318: /** Gives the advice after a file tool. */
+plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:336: // The input of each harness for an edit of a part of a file.
+plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:367: /** Writes `content`, as the edits left it, and gives the advice after the tool. */
+plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:457: /** A repository in `directory/nested` with one committed file, whose config can then name programs. */
+plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:465: // Git reads the content again only for a file whose times differ from the index.
+plugins/nikki-stack/hooks/tests/shell-written-files.test.mjs:481: // Git writes the index, and so runs the hook, when only the times of a file differ.
+plugins/nikki-stack/hooks/tests/touched-code-rules.test.mjs:8: /** A project with its own session state. `send` runs the hook, and gives the text that the agent gets. */
+plugins/nikki-stack/hooks/tests/touched-code-rules.test.mjs:41: // The input of each harness for a shell call that works, and for one that fails.
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/give-guidance.mjs:49: /**
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/give-guidance.mjs:50: * Gives the correction of `hits`, as advice. Select `block` only if the agent must not continue with such a line.
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/give-guidance.mjs:51: * `giveNotes` runs only with a hit, and its `giveOnce` result goes with the correction.
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/give-guidance.mjs:52: */
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/guidance-files.mjs:121: // Ends a word in a shell command. `*` ends one too, so the glob `*.py` gives the name `.py`.
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/guidance-files.mjs:124: /** The words of a shell command that have an extension. It is a text search, not a shell parser. */
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/guidance-files.mjs:139: // A file outside the project has its full path.
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/guidance-files.mjs:141: // Rules are for each file. A checker starts programs, so it gets only a file of the project.
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/guidance-files.mjs:150: /** Gives `{ givenPath, path, root, relativePath, checked, language, rules }` for each file that the call names. */
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/harness-adapters.mjs:147: // With only the shell tools, a failed read or edit has the kind `other`, so no hook takes it for a done one.
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/harness-adapters.mjs:176: // Devin reports a failed call as a normal result.
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/logic/example-file-rules.mjs:1: // Gives the rules of a file type with its first file, also one that a shell command names, and a correction when a
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/logic/example-file-rules.mjs:2: // written file breaks a `block` rule.
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/logic/example-file-rules.mjs:18: // Only a file tool that did not fail starts a checker. A shell command can bring a program or a config with it.
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/tests/example-hooks.test.mjs:205: // The correction is advice, not a block.
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/tests/example-hooks.test.mjs:242: // Codex does not tell a hook that a call failed, so its other shell test covers it.
+plugins/nikki-stack/skills/principle-write-a-skill/assets/hook-starter/hooks/tests/guidance-files.test.mjs:82: // A shell command names its files in words, in a glob with an extension, and in a heredoc target.

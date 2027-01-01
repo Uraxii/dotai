@@ -1,0 +1,53 @@
+Workflow: fix-defect
+Tier: standard
+Branch: claude/shell-code-quality-rules (local, from claude/devin-hook-path)
+
+- [x] Explore
+- [ ] Diagnose, `skip: the handoff and a reproduction on f2d7e22 show the cause`
+- [x] Challenge
+- [x] Criteria
+- [x] Design
+- [x] Challenge the design
+- [x] Approve the design
+- [x] Split
+- [x] Build: broken rules are advice, and the GDScript comment check
+  - Check: unit tests of the detector, and a `Write` of a `.gd` file with a body comment gives context with the line
+  - Way back: revert the task's files
+  - Blocked by: none
+- [x] Build: find touched languages in each tool call and send their rules, with the after-tool wiring of the four harnesses
+  - Check: a regression test through run-hook.mjs: `sed -i` on a `.gd` file gives the rules; it fails on f2d7e22
+  - Way back: as above
+  - Blocked by: the task before
+- [x] Build: find the files that a shell command wrote and check them, with the pre-tool record of the start time
+  - Check: `sed -i` that adds a body comment gives the line; a reviewer's `git diff` gives none
+  - Way back: as above
+  - Blocked by: the task before
+- [x] Build: text of SKILL.md, descriptions, versions
+  - Check: scripts/run-hook-tests.sh, generate-plugin-manifests.py --check, lint-hook-references.sh
+  - Way back: as above
+  - Blocked by: the task before
+- [x] Verify, `failed: defects A to E`
+- [ ] Review, `skip: the user said "no more reviews."`
+- [ ] Security review, `skip: the user said "no more security reviews. just fix this and continue."`
+- [x] Approve the commit, committed and pushed on claude/shell-code-quality-rules
+- [x] Separate change: correct the hook guide and the hook starter (hook-guide-gaps.md). Built on the local branch claude/hook-guide-shell-rules, waits for the approval of commit and push
+  - Check: node --test of the hook starter gives fail 0, scripts/lint-skills.sh
+  - Way back: revert its own commit
+  - Blocked by: Verify of the present build
+- [x] Compare the result with plugins/pstack/skills/principle-code-quality: skill text, rules, hook and detectors. A report to the user, no change.
+  - Check: each difference names a file in both plugins
+  - Blocked by: the last Build task
+- [x] Build again: correct the defects A to E of Verify 1 (09-verifier/output-verifier.md)
+- [x] Build: three parts from pstack (decisions.md, last section)
+  - Check: `print()` in a .py file gives advice; with no Ruff, one notice; a file over 1 MB is not checked
+  - Way back: revert the task's files
+  - Blocked by: the correction of the defects A to E
+- [x] Verify again, `failed: F1 to F4`
+- [x] Build again: correct F1 to F4 of Verify 2 (13-verifier/output-verifier.md)
+- [x] Verify a third time, `failed: G1 to G3, all low. Waiting for the user`
+- [x] Build: G1, check the entire line of an edit
+- [ ] Open, accepted for now: G2 (`cat "my dir"/*`, a folder in a variable, backtick pwd) and G3 (`cp -r` with no Git)
+- [ ] Remove the code comments that this change added (comments-to-remove.txt). The user: "WHY ARE THERE COMMENTS????? that was literally a code smell!!!!!"
+  - Check: no added comment is left that principle-code-quality does not permit; all tests pass
+  - Way back: revert its commit
+  - Blocked by: none. Release pull request 293 waits for it
