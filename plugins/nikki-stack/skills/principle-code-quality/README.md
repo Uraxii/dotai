@@ -4,9 +4,13 @@
 
 Coding rules for any language: size limits, types, comments, names, error handling, and common code smells. Your project's own standards and lint rules win over them.
 
-There are also [guidelines](guidelines/) for single languages. A hook gives them to the agent when it works on a file in that language. After each write, the hook also checks a few strict rules and tells the agent what to fix.
+There are also [guidelines](guidelines/) for single languages. A hook gives them to the agent one time, when it first touches a file in that language, also through the shell. After a write, the hook checks the rules that a tool can check, and gives advice. It blocks nothing.
 
-The strict rules cover Python, JavaScript, and TypeScript. The Python rules need Python 3.11 or later, and all but one also need Ruff. The one JavaScript and TypeScript rule, no `var`, needs ESLint and a config in your project that sets `no-var` to `error`. If a tool is missing, its rules are not checked, and you get no message.
+- **Python** checks need Python 3.11 or later, and Ruff.
+- **JavaScript and TypeScript** checks need ESLint and a config in your project. They find only the rules that your config turns on. They do not run after a shell command.
+- **GDScript** has one check, for comments in functions. It needs no other tool.
+
+If a check that applies does not run, the hook tells the agent.
 
 ## Use
 

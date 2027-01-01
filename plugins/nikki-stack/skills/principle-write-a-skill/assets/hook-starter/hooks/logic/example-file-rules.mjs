@@ -1,4 +1,5 @@
-// Gives the rules of a file type with its first file, and a correction when a written file breaks a `block` rule.
+// Gives the rules of a file type with its first file, also one that a shell command names, and a correction when a
+// written file breaks a `block` rule.
 import { fileURLToPath } from 'node:url';
 import { guidedFiles, loadRules } from '../guidance-files.mjs';
 import { checkFiles } from '../checkers.mjs';
@@ -14,8 +15,8 @@ const STATE = 'example-file-rules';
 export function run(event) {
   if (event.type === 'session-start') return forgetAfterCompaction(event, STATE);
   const files = guidedFiles(event, loadRules(DIRECTORY));
-  // A read has no file changes, so it starts no checker.
-  const { hits, failures } = checkFiles(files, event.tool.fileChanges);
+  // Only a file tool that did not fail starts a checker. A shell command can bring a program or a config with it.
+  const { hits, failures } = checkFiles(files, event.type === 'post-tool' ? event.tool.fileChanges : []);
   const correction = correctNow(HEADER, hits, () => giveOnce(event, STATE, '', failures));
   const warnRules = files.flatMap((file) => file.rules).filter(({ severity }) => severity === 'warn');
   return correction ?? giveOnce(event, STATE, HEADER, [...failures, ...warnRules]);

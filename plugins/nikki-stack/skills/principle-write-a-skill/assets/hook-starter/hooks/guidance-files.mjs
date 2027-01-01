@@ -1,6 +1,6 @@
 // Reads guidance files and the language table, and selects the rules for each file of a tool call.
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, extname, isAbsolute, join, relative } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { PLUGIN_NAME } from './plugin-name.mjs';
 
 // The languages that `languages:` can name. Add a line for a different file type, or select it with `paths:`.
@@ -118,24 +118,37 @@ function projectRootOf(cwd) {
   }
 }
 
-function pathsOf({ kind, path, fileChanges = [] }) {
+// Ends a word in a shell command. `*` ends one too, so the glob `*.py` gives the name `.py`.
+const WORD_END = /[\s'"`;|&()<>=,:{}[\]$*?]+/;
+
+/** The words of a shell command that have an extension. It is a text search, not a shell parser. */
+const fileNamesIn = (command) => command.split(WORD_END)
+  .map((word) => word.replace(/\.+$/, ''))
+  .filter((word) => /\.\w+$/.test(word));
+
+function pathsOf({ kind, path, command, fileChanges = [] }, cwd) {
   if (kind === 'read') return [path];
+  if (kind === 'shell') return [...new Set(fileNamesIn(command).map((name) => resolve(cwd, name)))];
   return [...new Set(fileChanges.filter(({ action }) => action !== 'delete').map((change) => change.path))];
 }
 
 function guidedFile(givenPath, root, rules) {
   const path = join(realDirectory(dirname(givenPath)), basename(givenPath));
-  const relativePath = relative(root, path).replaceAll('\\', '/');
-  if (isAbsolute(relativePath) || relativePath.startsWith('../') || EXCLUDED_PATH.test(relativePath)) return null;
+  const fromRoot = relative(root, path).replaceAll('\\', '/');
+  const inRoot = !isAbsolute(fromRoot) && !fromRoot.startsWith('../');
+  // A file outside the project has its full path.
+  const relativePath = inRoot ? fromRoot : path.replaceAll('\\', '/');
+  // Rules are for each file. A checker starts programs, so it gets only a file of the project.
+  const checked = inRoot && !EXCLUDED_PATH.test(relativePath);
   const language = languageOf(path);
   const fileRules = rules.filter((rule) => (
     (!rule.languages.length || rule.languages.includes(language)) && appliesToPath(rule, relativePath)
   ));
-  return { givenPath, path, root, relativePath, language, rules: fileRules };
+  return { givenPath, path, root, relativePath, checked, language, rules: fileRules };
 }
 
-/** Gives `{ givenPath, path, root, relativePath, language, rules }` for each file of the call that is in the project. */
+/** Gives `{ givenPath, path, root, relativePath, checked, language, rules }` for each file that the call names. */
 export function guidedFiles({ cwd, tool }, rules) {
   const root = realDirectory(projectRootOf(cwd));
-  return pathsOf(tool).map((path) => guidedFile(path, root, rules)).filter(Boolean);
+  return pathsOf(tool, cwd).map((path) => guidedFile(path, root, rules));
 }

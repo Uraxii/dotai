@@ -43,10 +43,10 @@ Devin CLI:
 devin plugins install Uraxii/dotai#plugins/nikki-stack
 ```
 
-Some checks need more tools, and do nothing without them:
+Some checks need more tools, and do not run without them:
 
 - Python code checks: Python 3.11 or later, and Ruff.
-- JavaScript and TypeScript code check: ESLint, with a config in your project that sets `no-var` to `error`.
+- JavaScript and TypeScript code checks: ESLint, with a config in your project. They find only the rules that your config turns on.
 - The README lint in `principle-write-a-readme`: Python 3.11 or later.
 
 ## Workflows
@@ -102,7 +102,7 @@ Codex and Copilot have no main agent, so load the `pipeline` skill there.
 | `edit:config-protection` | Blocks edits to existing lint and format configs. |
 | `edit:markdown-guidance` | Stops the first write to each Markdown file, and asks the agent if the file is necessary. |
 | `edit:compact-suggestion` | Suggests that you compact a large context. |
-| `edit:code-quality` | Gives the agent the [guidelines](skills/principle-code-quality/guidelines/) for the language it works in, and reports code that breaks one of the strict rules. |
+| `edit:code-quality` | Gives the agent the [guidelines](skills/principle-code-quality/guidelines/) for each language it touches, also through the shell. After a write, it gives advice on broken rules. It blocks nothing. |
 | `tool:loop-and-scope` | Warns after 5 identical tool calls in a row, or when a session changes more than 20 files. |
 | `tool:run-journal` | Logs tool calls to `tools.jsonl`. |
 

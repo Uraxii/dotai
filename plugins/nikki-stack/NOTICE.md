@@ -13,7 +13,7 @@ This plugin contains work that is ported from MIT-licensed sources.
 | `skills/handoff` | the `handoff` skill in [Uraxii/dotai `plugins/mpocock` @ 5a1d921](https://github.com/Uraxii/dotai/tree/5a1d921/plugins/mpocock/skills/handoff), rewritten from [mattpocock/skills @ abeeaf9](https://github.com/mattpocock/skills/tree/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/productivity/handoff) | (c) 2026 Matt Pocock | [MIT](LICENSE-mpocock) |
 | `skills/principle-smallest-complete-change`, `skills/principle-finding-needs-a-case`, `skills/principle-pushback-criteria` | [DietrichGebert/ponytail 5.4.0](https://github.com/DietrichGebert/ponytail) | (c) 2026 DietrichGebert | [MIT](LICENSE-ponytail) |
 
-The files are written again and are much smaller than the source, with these exceptions and those of the next three sections. In `hooks/code-quality/python/`, `code_quality.py` is a shorter copy. The files in `skills/principle-code-quality/guidelines/` are copies, with a metadata change in three: `py-comprehension-one-for.md` and `ts-enum-no-enum.md` have no `keywords`, and `cs-typing-no-dynamic.md` has the severity `warn`.
+The files are written again and are much smaller than the source, with these exceptions and those of the next three sections. In `hooks/code-quality/python/`, `code_quality.py` is a shorter copy. The files in `skills/principle-code-quality/guidelines/` are copies, with a metadata change in three: `py-comprehension-one-for.md` and `ts-enum-no-enum.md` have no `keywords`, and `cs-typing-no-dynamic.md` has the severity `warn`. `gd-comment-no-body-comments.md` has a detector, and its second line is new.
 
 ## Text from pstack
 

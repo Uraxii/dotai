@@ -18,6 +18,11 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude pre-tool any:user-rules",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude pre-tool edit:code-quality",
+            "timeout": 10
           }
         ]
       },
@@ -59,12 +64,7 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude post-tool tool:run-journal",
             "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Read|Write|Edit|MultiEdit|NotebookEdit",
-        "hooks": [
+          },
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude post-tool edit:code-quality",
@@ -79,6 +79,11 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude post-tool-failure tool:run-journal",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" claude post-tool-failure edit:code-quality",
             "timeout": 10
           }
         ]

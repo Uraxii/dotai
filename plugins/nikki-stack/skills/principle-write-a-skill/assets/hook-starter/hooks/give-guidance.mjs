@@ -46,14 +46,17 @@ export function forgetAfterCompaction(event, name) {
   return null;
 }
 
-/** Gives the correction of `hits`. `giveNotes` runs only with a hit, and its `giveOnce` result goes with the correction. */
-export function correctNow(header, hits, giveNotes = () => null) {
+/**
+ * Gives the correction of `hits`, as advice. Select `block` only if the agent must not continue with such a line.
+ * `giveNotes` runs only with a hit, and its `giveOnce` result goes with the correction.
+ */
+export function correctNow(header, hits, giveNotes = () => null, { block = false } = {}) {
   if (!hits.length) return null;
   const groups = [...Map.groupBy(hits, ({ rule }) => rule.id)];
   const texts = groups.map(([, ruleHits]) => {
     const places = [...new Set(ruleHits.map(({ place }) => place))];
     const shown = places.slice(0, MAX_PLACES_SHOWN).join(', ');
-    return `${guidanceText(ruleHits[0].rule)}\nThe written code breaks this guideline. Correct it now, before other work. Places: ${places.length}. ${shown}`;
+    return `${guidanceText(ruleHits[0].rule)}\nThese lines break this guideline. Correct the ones that you wrote, and report the others. Places: ${places.length}. ${shown}`;
   });
   let notes = null;
   try {
@@ -62,7 +65,7 @@ export function correctNow(header, hits, giveNotes = () => null) {
     process.stderr.write(`${PLUGIN_NAME}: cannot add the notes to the correction: ${error.message}\n`);
   }
   return {
-    deny: [header, ...texts, ...(notes ? [notes.context] : [])].join('\n\n'),
+    [block ? 'deny' : 'context']: [header, ...texts, ...(notes ? [notes.context] : [])].join('\n\n'),
     guidanceIds: [...groups.map(([id]) => id), ...(notes?.guidanceIds ?? [])],
   };
 }

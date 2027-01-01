@@ -473,11 +473,10 @@ PLUGINS: list[dict[str, object]] = [
     },
     {
         "name": "nikki-stack",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "hooks": ["claude", "codex", "copilot", "devin"],
         "agents": ["claude", "copilot", "devin", "codex"],
         "copilot_hook_path": "hooks/copilot-hooks.json",
-        "devin_hook_path": "hooks/devin-hooks.json",
         "devin_manifest": {
             "description": (
                 "Guard hooks, agents, and skills for a unified development "
@@ -526,13 +525,18 @@ PLUGINS: list[dict[str, object]] = [
             "agent writes its report in its own folder in the folder of the run, "
             "and code changes occur in a Git worktree. The README lint needs Python "
             "3.11 or later, and the skill lint needs bash. "
-            "The code-quality hook edit:code-quality gives the rules for "
-            "the file type that the agent works on, and tells the agent to "
-            "correct a written file that breaks one of 5 rules. It also gives "
+            "The code-quality hook edit:code-quality runs after each tool "
+            "call, also a shell command. It gives each agent the rules for each "
+            "language that the call touched, one time. In Copilot, it cannot "
+            "tell a subagent from the main agent. After a write, it gives "
+            "advice if the written code breaks a rule that it can check. It says when a check did not run. It does not "
+            "block. It also gives "
             "writing standards for scripts in Bash, sh, zsh, PowerShell, fish, "
-            "and xonsh. It needs Python and Ruff for the Python "
-            "rules, and ESLint with a project config for the JavaScript and "
-            "TypeScript rule. To turn a hook off, put its ID in "
+            "and xonsh. To check the Python rules it needs Python and Ruff, "
+            "and to check the JavaScript and TypeScript rules it needs ESLint "
+            "with a project config. After a shell command, it starts no program "
+            "of the project, so ESLint does not check then. To turn a hook "
+            "off, put its ID in "
             "NIKKI_STACK_DISABLED_HOOKS. Hooks need Node 22.18 or later on PATH. "
             "Plugin hooks can fail open in Devin, so a guard hook is advice "
             "there, not a guarantee."
@@ -729,7 +733,7 @@ def hook_wiring_paths(plugin: dict[str, object]) -> dict[str, Path]:
         if "copilot" in plugin.get("hooks", []):
             raise ValueError(f"{plugin['name']}: copilot and devin hooks both use hooks.json")
         del paths["copilot"]
-    paths["devin"] = Path(str(plugin.get("devin_hook_path", "hooks.json")))
+    paths["devin"] = Path("hooks.json")
     return paths
 
 
@@ -1204,8 +1208,6 @@ def wanted_files(root: Path) -> dict[Path, str]:
                 "version": version_of(plugin),
                 **plugin["devin_manifest"],
             }
-            if devin_path := plugin.get("devin_hook_path"):
-                devin["hooks"] = {"paths": [devin_path], "exclusive": True}
             files[plugin_root / ".devin-plugin/plugin.json"] = render(devin)
         if sources := plugin.get("devin_rule_sources"):
             sections = []

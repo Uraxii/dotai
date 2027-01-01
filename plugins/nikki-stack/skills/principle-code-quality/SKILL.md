@@ -4,7 +4,7 @@ description: "Load before writing or changing code in any language, and before r
 user-invocable: false
 paths: ["**/*.py", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.cs", "**/*.gd", "**/*.go", "**/*.rs", "**/*.java", "**/*.kt", "**/*.swift", "**/*.c", "**/*.h", "**/*.cpp", "**/*.hpp", "**/*.rb", "**/*.php", "**/*.lua", "**/*.sh", "**/*.ps1", "**/*.bash", "**/*.zsh", "**/*.fish", "**/*.xsh", "**/*.psm1", "**/*.psd1"]
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   author: Uraxii
   homepage: https://github.com/Uraxii/dotai
 ---
@@ -18,12 +18,28 @@ test patterns, and use the utilities already there.
 
 ## Guidelines and hooks
 
-Each checkable rule is one file in `guidelines/`, with its languages,
-severity and detectors. A hook sends a language's `warn` guidelines the first
-time you read or edit a file of that language. After each write, it runs the
-detectors of the `block` guidelines and sends the text and the place of each
-hit; fix it before other work, or follow the project's own standard if it says
-otherwise.
+Each checkable rule is one file in `guidelines/`. The file name starts with
+the language: `bash-`, `cs-`, `fish-`, `gd-`, `ps-` (PowerShell), `py-`, `ts-`
+(also JavaScript), `xonsh-`, `zsh-`. The `languages` line of each `all-` file
+names its languages.
+
+A hook runs after each tool call, also a shell command. It puts the rules of
+each language that the call touched into your context, one time. After a write,
+also with the shell, it checks the rules that a linter can check and gives
+advice: the broken rule and its lines. It says when a check did not run. Correct
+the lines that you wrote and report the others, or follow the project's own
+standard if it says otherwise.
+
+- **Write code:** create and change code files with the file tools (`Write`,
+  `Edit`, `apply_patch`, or the equivalent), not with `sed -i`, a heredoc, or a
+  script. Use the shell only if you have no file tool, or for the same edit in
+  many files.
+- **First file of a language:** before you create it, read the files of that
+  language in `guidelines/`, because the hook sends the rules only after the
+  first touch. In Copilot, a subagent always reads them before it starts,
+  because the hook cannot tell agents apart.
+- **Review code:** compare each changed line with these rules. Report each
+  broken rule as a finding.
 
 ## Hard limits
 
