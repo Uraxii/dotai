@@ -1,4 +1,3 @@
-// Reads the rule files of the user, .claude/hookify.<name>.local.md, in the ECC hookify format.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

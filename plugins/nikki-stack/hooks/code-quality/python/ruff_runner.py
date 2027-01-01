@@ -17,10 +17,8 @@ import tomllib
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 
-# In the order that Ruff prefers them in one directory.
 CONFIG_NAMES = (".ruff.toml", "ruff.toml", "pyproject.toml")
 IGNORE_KEYS = ("ignore", "extend-ignore")
-# The selectors that cover the codes of more than one linter.
 GROUP_SELECTORS = ("C", "PL", "T")
 
 
@@ -35,7 +33,6 @@ def ruff_settings(config: Path) -> Mapping[str, object] | None:
 
 
 def config_chain(path: Path) -> Iterator[Mapping[str, object]]:
-    """Yield the settings nearest to the file, then each that they extend."""
     candidates = [
         directory / name for directory in path.parents for name in CONFIG_NAMES
     ]
@@ -62,7 +59,6 @@ def ignored_selectors(path: Path) -> list[str]:
 
 
 def is_ignored(code: str, selector: str) -> bool:
-    """`E` ignores E722, and not ERA001, which is of a different linter."""
     if selector == "ALL":
         return True
     linter = code.rstrip(string.digits)
@@ -74,13 +70,11 @@ def main(path: str, *selectors: str) -> None:
     process = subprocess.run(
         [
             "ruff", "check", "--no-fix", "--no-cache", "--force-exclude",
-            # One code that Ruff does not know stops the run, so it gets `ALL`.
             "--extend-select", "ALL", "--output-format", "json",
             path,
         ],
         capture_output=True, check=False,
     )
-    # A selector on the command line overrides an ignore in the config.
     ignored = ignored_selectors(Path(path))
     for finding in json.loads(process.stdout):
         code = finding["code"] or ""

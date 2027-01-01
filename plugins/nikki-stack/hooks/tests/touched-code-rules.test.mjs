@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import { loadRules } from '../code-quality/rule-files.mjs';
 import { PLUGIN_ROOT, runHook, temporaryDirectory } from './hook-process.mjs';
 
-/** A project with its own session state. `send` runs the hook, and gives the text that the agent gets. */
 function startProject(t, files = {}, root = PLUGIN_ROOT) {
   const directory = temporaryDirectory(t);
   const state = temporaryDirectory(t);
@@ -38,7 +37,6 @@ const gotGd = (text) => assert.deepEqual(idsIn(text).toSorted(), GD_RULES);
 const BASH_INPUT = { command: "sed -i 's/speed = 1/speed = 2/' player.gd" };
 const EXIT_0 = '\n<shellId: 0 completed with exit code 0>';
 const EXIT_1 = '\n<shellId: 0 completed with exit code 1>';
-// The input of each harness for a shell call that works, and for one that fails.
 const SHELL_CALLS = {
   claude: {
     ok: [{ session_id: 's1', hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: BASH_INPUT, tool_response: { stdout: '', stderr: '', interrupted: false } }],

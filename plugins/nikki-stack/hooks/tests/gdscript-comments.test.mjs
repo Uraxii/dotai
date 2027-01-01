@@ -18,15 +18,15 @@ const FOUND = [
   ['a comment at the `func` level in the middle of a method', script('class B:', '\tfunc a():', '\t\tvar x = 1', '\t# one', '\t\treturn x'), [4]],
   ['a dedented comment before a line that continues', script('func a():', '\tvar x = [', '# one', '\t\t1]'), [3]],
   ['a trailing comment on a one-line `func`', script('func a(): pass # one', 'static func b(x := 1) -> int: return x # two', 'func c(', '\t\tx): return x # three'), [1, 2, 4]],
+  ['a `# TODO` in a body', script('func a():', '\t# TODO: write this', '\tpass'), [2]],
   ['CRLF line ends', 'func a():\r\n\t# one\r\n\tpass\r\n', [2]],
 ];
 for (const [name, text, lines] of FOUND) {
   test(`finds ${name}`, () => assert.deepEqual(bodyCommentLines(text), lines));
 }
 
-// Each case has one body comment on its last line, so an empty result cannot pass.
 const PERMITTED = [
-  ['a `#@` line and a `# TODO`', ['func a():', '\t#@warning_ignore', '\t# TODO: write this', '\tpass']],
+  ['a `#@` line', ['func a():', '\t#@warning_ignore', '\tpass']],
   ['a # in a string', ['func a():', '\tvar color = "#fff"', "\tvar other = '\\'#'", '\tpass']],
   ['a # in a triple-quoted string', ['func a():', '\tvar s = """', '\t# text', '\t"""', "\tvar t = '''#'''"]],
   ['a signature comment', ['func a( # first', '\t\tvalue, # second', '\t\tother): # third', '\tpass']],

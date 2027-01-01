@@ -4,7 +4,7 @@ description: "Apply when you review a change. Reviews code for quality, security
 user-invocable: false
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   author: Affaan Mustafa
   homepage: https://github.com/Uraxii/dotai
   source:
@@ -17,7 +17,9 @@ metadata:
 
 ## Review Process
 
-When invoked:
+**A second round:** when the brief gives the findings of the previous round and the correction diff, check only that each finding is fixed and that the correction is correct, including what it broke. Use the checklists below on the correction only. Report no new issue in other code, also not a critical one.
+
+In a first round:
 
 1. **Gather context** — Run `git diff --staged` and `git diff` to see all changes. If no diff, check recent commits with `git log --oneline -5`.
 2. **Understand scope** — Identify which files changed, what feature/fix they relate to, and how they connect.
@@ -50,6 +52,10 @@ Before writing a finding, answer all four questions. If any answer is "no" or
 4. **Is the severity defensible?** A missing JSDoc is never HIGH. A single
    `any` in a test fixture is never CRITICAL. Severity inflation erodes trust
    faster than missed findings.
+
+### A New Comment Is Blocking
+
+Report each comment that the diff adds and that "Comments" in `principle-code-quality` does not permit. This includes a docstring that fails its test. The severity is CRITICAL, and the fix is to delete the comment, or to rename, extract, type, or test. The line and the broken rule are the full proof. The filters, the gate, and the nit-pick test in this skill do not drop this finding. Put all such lines in one finding.
 
 ### HIGH / CRITICAL Require Proof
 
@@ -118,8 +124,8 @@ specific to this codebase:
 - **"N+1 query"** on fixed-cardinality loops, such as iterating a four-element
   enum, or on paths already using `DataLoader` or batching.
 - **"Missing await"** on fire-and-forget calls that are intentionally detached,
-  such as logging, metrics, or background queue pushes. Check for a comment or
-  `void` prefix before flagging.
+  such as logging, metrics, or background queue pushes. Check for a `void`
+  prefix before flagging.
 - **"Should use TypeScript"** or **"Should have types"** in a JavaScript-only
   file. Match the project's existing language; do not suggest a stack change.
 - **"Hardcoded value"** for values in test fixtures, example code, or

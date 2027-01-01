@@ -1,6 +1,4 @@
 #!/bin/bash
-# Warns when a reference has more than 100 lines and no table of
-# contents near the top.
 
 . "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
 

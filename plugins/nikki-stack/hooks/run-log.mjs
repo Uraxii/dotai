@@ -1,14 +1,11 @@
-// Writes tool calls and guidance to tools.jsonl of the active run, or of the temporary directory when no run is usable.
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { stateDirectory } from './session-state.mjs';
 
 const LOG_NAME = 'tools.jsonl';
-// The form that make-run-directories.mjs accepts, so a name cannot point to a different folder.
 const RUN_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MAX_NAME_FILE_BYTES = 256;
 
-// Windows has no O_NOFOLLOW or O_NONBLOCK. A FIFO or a link must not block or redirect an open.
 const { O_APPEND, O_CREAT, O_NOFOLLOW = 0, O_NONBLOCK = 0, O_RDONLY, O_WRONLY } = constants;
 
 function statOf(path) {
@@ -19,7 +16,6 @@ function statOf(path) {
   }
 }
 
-// A different user can make these first in a shared directory, to collect the log.
 const isOwn = (stats) => !process.getuid || stats.uid === process.getuid();
 
 function ownStatOf(path) {

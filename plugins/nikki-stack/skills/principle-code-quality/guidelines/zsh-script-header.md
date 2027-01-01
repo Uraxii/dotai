@@ -6,4 +6,4 @@ severity: warn
 enabled: true
 detectors:
 ---
-Below that, write a comment that says what the script does, and what it changes or deletes.
+Say what the script does, and what it changes or deletes, in its `--help` text, not in a comment.

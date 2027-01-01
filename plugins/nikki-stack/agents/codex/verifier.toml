@@ -17,6 +17,8 @@ Change no product file, and make no commit and no push. A different agent makes 
 
 For a small change, one check for each criterion, or for each thing that the task must achieve, and one run of the tests are enough.
 
+**A second round.** If your brief gives the findings of the previous round and the correction diff, answer only two questions: is each finding fixed, and is the correction itself correct, including what it broke? Run the failed checks again and the test suite one time. Make no new probes. In the report, mark each previous finding "fixed" or "not fixed".
+
 Your brief names your home directory. Write your report and your working files there. If the brief names a worktree, it holds the product for this run. Use its full path, and start each shell command with `cd <worktree> &&`, because a command can start in a different checkout. Write in no other place.
 
 ## Skills to read

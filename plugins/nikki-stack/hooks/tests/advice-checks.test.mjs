@@ -14,7 +14,6 @@ const OVER_1_MB = 1024 * 1024 + 1;
 const ruffFinds = (...findings) => `printf '%s' '${JSON.stringify(findings.map(([code, row]) => ({ code, location: { row } })))}'`;
 const eslintFinds = (...messages) => `printf '%s' '${JSON.stringify([{ messages }])}'`;
 
-/** A project with its own session state. Its PATH has Python and the given false programs, and no real linter. */
 function startProject(t, files, programs = {}, root = PLUGIN_ROOT) {
   const directory = temporaryDirectory(t);
   const state = temporaryDirectory(t);

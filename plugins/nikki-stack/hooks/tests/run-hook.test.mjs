@@ -66,7 +66,6 @@ const hardResetOutputs = {
 };
 
 function wiredHooks(harness) {
-  // Devin reads the default hook file of the plugin, at its root.
   const file = harness === 'devin' ? 'hooks.json' : `hooks/${harness}-hooks.json`;
   const wiring = JSON.parse(readFileSync(`${PLUGIN_ROOT}/${file}`, 'utf8'));
   return harness === 'devin' ? wiring : wiring.hooks;
@@ -121,7 +120,6 @@ test('devin: the manifest names no hook file, so Devin loads the root hooks.json
   assert.equal(wiredCommands('devin', 'bash:destructive-command').length, 1);
 });
 
-// PATH has no folder of the test machine, so only the command can find a Node.
 function runWithoutSystemNode(command, env) {
   return outcome(spawnSync('/bin/sh', ['-c', command], {
     input: JSON.stringify(shellCallInputs.devin('git reset --hard')),

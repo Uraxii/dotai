@@ -1,9 +1,7 @@
-// Reads guidance files and the language table, and selects the rules for each file of a tool call.
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { PLUGIN_NAME } from './plugin-name.mjs';
 
-// The languages that `languages:` can name. Add a line for a different file type, or select it with `paths:`.
 export const EXTENSIONS_BY_LANGUAGE = {
   python: ['.py', '.pyi', '.pyw'],
   javascript: ['.js', '.cjs', '.mjs', '.jsx'],
@@ -13,7 +11,6 @@ const SHEBANG_LANGUAGES = { python: 'python', node: 'javascript' };
 
 const EXCLUDED_PATH = /(^|\/)(\.git|node_modules|\.venv|venv|site-packages|__pycache__)\/|^(dist|build|vendor)\/|\.min\.js$/;
 
-/** A path comes from an agent, so a message must not print its control characters. */
 export const escapeControlCharacters = (text) => text
   .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (character) => `\\u{${character.codePointAt(0).toString(16)}}`);
 
@@ -86,7 +83,6 @@ function shebangLanguage(content) {
   return SHEBANG_LANGUAGES[basename(program).replace(/[\d.]+$/, '')] ?? null;
 }
 
-/** The language with the longest extension that the file name ends with. A name with no extension can have a `#!` line. */
 export function languageOf(path) {
   const name = basename(path).toLowerCase();
   const [longest] = Object.entries(EXTENSIONS_BY_LANGUAGE)
@@ -98,7 +94,6 @@ export function languageOf(path) {
 
 const escapeRegExp = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 
-/** Matches as Python fnmatch does for `*`, which also matches `/`. The glob can start at any directory. */
 function globMatches(relativePath, glob) {
   return new RegExp(`^(.*/)?${glob.split('*').map(escapeRegExp).join('.*')}$`, 's').test(relativePath);
 }
@@ -118,10 +113,8 @@ function projectRootOf(cwd) {
   }
 }
 
-// Ends a word in a shell command. `*` ends one too, so the glob `*.py` gives the name `.py`.
 const WORD_END = /[\s'"`;|&()<>=,:{}[\]$*?]+/;
 
-/** The words of a shell command that have an extension. It is a text search, not a shell parser. */
 const fileNamesIn = (command) => command.split(WORD_END)
   .map((word) => word.replace(/\.+$/, ''))
   .filter((word) => /\.\w+$/.test(word));
@@ -136,9 +129,7 @@ function guidedFile(givenPath, root, rules) {
   const path = join(realDirectory(dirname(givenPath)), basename(givenPath));
   const fromRoot = relative(root, path).replaceAll('\\', '/');
   const inRoot = !isAbsolute(fromRoot) && !fromRoot.startsWith('../');
-  // A file outside the project has its full path.
   const relativePath = inRoot ? fromRoot : path.replaceAll('\\', '/');
-  // Rules are for each file. A checker starts programs, so it gets only a file of the project.
   const checked = inRoot && !EXCLUDED_PATH.test(relativePath);
   const language = languageOf(path);
   const fileRules = rules.filter((rule) => (

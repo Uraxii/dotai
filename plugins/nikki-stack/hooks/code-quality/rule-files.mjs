@@ -1,4 +1,3 @@
-// Reads the rule files in skills/principle-code-quality/guidelines and the language table.
 import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 
@@ -46,7 +45,6 @@ export function readText(path) {
   }
 }
 
-/** A command can name any path, so only a regular file is read: a FIFO or a device would stop the hook. */
 function startOfFile(path) {
   let descriptor = null;
   try {
@@ -67,20 +65,17 @@ export function shebangLanguage(content) {
   return SHEBANG_LANGUAGES[basename(program).replace(/[\d.]+$/, '')] ?? null;
 }
 
-/** The language with the longest extension that the file name ends with. */
 export function languageOfName(path) {
   const name = basename(path).toLowerCase();
   return LONGEST_EXTENSIONS_FIRST.find(([, extension]) => name.endsWith(extension))?.[0] ?? null;
 }
 
-/** A name with no extension can have a `#!` line. */
 export function languageOf(path) {
   return languageOfName(path) ?? (extname(path) ? null : shebangLanguage(startOfFile(path)));
 }
 
 const escapeRegExp = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 
-/** Matches as Python fnmatch does for `*`, which also matches `/`. The glob can start at any directory. */
 function globMatches(relativePath, glob) {
   return new RegExp(`^(.*/)?${glob.split('*').map(escapeRegExp).join('.*')}$`, 's').test(relativePath);
 }

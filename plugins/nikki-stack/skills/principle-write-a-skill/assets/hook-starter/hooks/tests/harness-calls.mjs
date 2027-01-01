@@ -1,4 +1,3 @@
-// Makes the input of a tool call as each harness sends it, and reads the output of a hook.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

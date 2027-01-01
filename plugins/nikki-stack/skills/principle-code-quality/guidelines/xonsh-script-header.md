@@ -6,4 +6,4 @@ severity: warn
 enabled: true
 detectors:
 ---
-Start with a docstring that says what the script does, and what it changes or deletes.
+Say what the script does, and what it changes or deletes, in the `description` of `argparse`, not in a comment.

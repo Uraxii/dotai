@@ -8,7 +8,6 @@ const input = (harness, cwd) => (harness === 'copilot'
   ? { sessionId: 's1', cwd, toolName: 'bash', toolArgs: { command: 'SECRET COMMAND' } }
   : { session_id: 's1', agent_id: 'a1', cwd, tool_name: harness === 'devin' ? 'exec' : 'Bash', tool_input: { command: 'SECRET COMMAND' } });
 
-/** The `blocked` values of the lines that one hook result gives. */
 function blockedOf(t, harness, runFunction, event = 'pre-tool') {
   const directory = temporaryDirectory(t);
   const env = { TMPDIR: directory, TEMP: directory, TMP: directory };

@@ -1,5 +1,4 @@
 #!/bin/bash
-# Warns on lines in SKILL.md or a reference that may hold a fact that decays.
 
 . "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
 

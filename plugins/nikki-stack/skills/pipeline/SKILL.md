@@ -3,7 +3,7 @@ name: pipeline
 description: "Entry point for all work in a repository. Use when a request starts: a defect report, or a request to build, change, fix, refactor, investigate, speed up, prototype, or plan something, to write a skill, to open a pull request, or to resume work. Does a one-line change directly. For other work, selects a workflow, shows the plan, waits for the user to confirm, and gives each step to an agent."
 license: MIT
 metadata:
-  version: 2.1.1
+  version: 2.2.0
   author: Uraxii, Affaan Mustafa
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/affaan-m/everything-claude-code/tree/88e768f/skills/orch-pipeline
@@ -143,8 +143,15 @@ Apply feedback to this run by `principle-feedback-stays-in-the-conversation`.
 
 A step fails when a check fails, when a review has a blocking finding, or when the step does not give its result. First sort a review finding by `principle-finding-needs-a-case`.
 
-1. Go back to the step that the workflow names, and give it the feedback. If the workflow names none, run the same step again. Then run the steps after it again.
+1. Go back to the step that the workflow names, and give it the feedback. If the workflow names none, run the same step again. Then run the steps after it again, by "A second round" below.
 2. After 3 failures of the same step, stop. Tell the user what failed and what was tried, and ask how to continue.
+
+**A second round.** A Verify, Review, Security review, or Challenge that runs again after a correction answers only two questions: is each finding of the previous round fixed, and is the correction itself correct, including what it broke? It looks for no new issues in other code. Put only these two inputs in the brief, after the usual lines:
+
+- **The findings** of the previous round: the path of that report, and which findings went back for correction.
+- **The correction diff.** In the worktree, run `GIT_INDEX_FILE=<run directory>/index git add -A && GIT_INDEX_FILE=<run directory>/index git write-tree` before the correction and again after it, with the full path of the run directory. It makes no commit and stages nothing in the worktree, and it prints an ID of all the files that Git does not ignore, also the new ones. Save the output of `git diff <first ID> <second ID>` in the run directory, and give its path. For a design, save the `diff` of the two design reports.
+
+A step that did not run before gets the full change.
 
 A diagnosis without a cause is a failure of Diagnose. Run it again with the causes that are already ruled out. No correction starts from a guess.
 

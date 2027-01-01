@@ -13,7 +13,6 @@ const posix = { skip: process.platform === 'win32' && 'needs a POSIX shell' };
 
 const CLEAN = 'func f():\n\tvar speed = 1\n';
 const ADD_COMMENT = "sed -i 's/speed = 1/speed = 1 # fast/' player.gd";
-// A script that writes a file that the command does not name.
 const GENERATE = "printf 'func g():\\n\\t# made\\n\\tpass\\n' > made.gd\n";
 
 function git(directory, ...args) {
@@ -29,7 +28,6 @@ function writeFiles(directory, files) {
   }
 }
 
-/** A project with its own session state, in which `files` are committed. */
 function startProject(t, files = { 'player.gd': CLEAN }, { repository = true } = {}) {
   const directory = temporaryDirectory(t);
   const state = temporaryDirectory(t);
@@ -51,9 +49,7 @@ function startProject(t, files = { 'player.gd': CLEAN }, { repository = true } =
     session_id: 's1', agent_id: agent, tool_name: 'Bash', tool_input: { command, description: 'x' }, tool_response: response,
   }, event);
   const execute = (command) => spawnSync('sh', ['-c', command], { cwd: directory, encoding: 'utf8' }).stdout;
-  /** Runs the command between the two hooks, as a harness does. */
   const shell = async (command, options = {}) => {
-    // The time of a file that was written before the call must be older than the start of the call.
     await sleep(50);
     assert.equal(claude(command, 'pre-tool', options), '');
     const stdout = execute(command);
@@ -171,7 +167,6 @@ test('parallel calls keep their own records, and a record is used one time', pos
 const INPUT = { command: ADD_COMMENT };
 const snakeCase = (toolName, extra) => ({ session_id: 's1', tool_name: toolName, tool_input: INPUT, ...extra });
 const copilot = (extra) => ({ sessionId: 's1', toolName: 'bash', toolArgs: JSON.stringify(INPUT), ...extra });
-// The input of each harness before a shell call, and after one that works or fails.
 const HARNESS_CALLS = {
   'claude works': ['claude', snakeCase('Bash'), snakeCase('Bash', { tool_response: { stdout: '' } })],
   'claude fails': ['claude', snakeCase('Bash'), snakeCase('Bash', { error: 'Exit code 1' }), 'post-tool-failure'],
@@ -201,8 +196,8 @@ test('before a tool, the hook says nothing when it cannot keep the record', (t) 
 
 test('a file time that is a little or a whole second early still counts', () => {
   assert.deepEqual([
-    writtenSince(999_995.5, 1_000_000), // the coarse clock of a file system
-    writtenSince(1_000_000, 1_000_700), // a file system that keeps whole seconds
+    writtenSince(999_995.5, 1_000_000),
+    writtenSince(1_000_000, 1_000_700),
     writtenSince(999_900.5, 1_000_000),
     writtenSince(999_000, 1_000_700),
   ], [true, true, false, false]);
@@ -211,7 +206,6 @@ test('a file time that is a little or a whole second early still counts', () => 
 const COMMENTED = 'func f():\n\t# old\n\tvar speed = 1\n';
 const SCRIPT = '#!/usr/bin/env python3\nprint(1)\n';
 
-/** A project with code files that a command can reach in many ways. Each call gets its own agent. */
 function startTree(t, options) {
   const project = startProject(t, {
     '.gitignore': 'gen/\n', 'player.gd': CLEAN, 'src/enemy.gd': CLEAN, 'gen/made.gd': CLEAN, 'bin/run': SCRIPT,
@@ -273,7 +267,6 @@ test('a walk skips `node_modules` and `.git`, and stops at its depth', posix, as
   assert.doesNotMatch(text, /^\[(ts|cs)\./m);
 });
 
-/** Starts the hook after a read, without a wait for it, as two tool calls at the same time do. */
 function readInParallel({ directory, state }, name) {
   const child = spawn(process.execPath, [join(PLUGIN_ROOT, 'hooks', 'run-hook.mjs'), 'claude', 'post-tool', 'edit:code-quality'], {
     env: childEnv({ TMPDIR: state, TEMP: state, TMP: state }),
@@ -315,7 +308,6 @@ test('a lock of a dead process is removed, and a lock that stays held does not s
   gotRules(claude('cat player.gd'));
 });
 
-/** Gives the advice after a file tool. */
 function afterTool(project, tool, input) {
   return project.send('claude', { session_id: 's1', tool_name: tool, tool_input: input }, 'post-tool');
 }
@@ -333,7 +325,6 @@ for (const repository of [true, false]) {
   });
 }
 
-// The input of each harness for an edit of a part of a file.
 const PARTIAL_EDITS = {
   claude: (path, [oldText, newText]) => ({
     session_id: 's1', tool_name: 'Edit', tool_input: { file_path: path, old_string: oldText, new_string: newText },
@@ -364,7 +355,6 @@ for (const [harness, input] of Object.entries(PARTIAL_EDITS)) {
 
 const SPEEDS = 'func f():\n\tvar a = 1\n\tvar b = 2\n\tvar c = 1\n';
 
-/** Writes `content`, as the edits left it, and gives the advice after the tool. */
 function adviceAfterEdits(t, tool, editInput, content, { repository = true } = {}) {
   const project = startProject(t, { 'player.gd': SPEEDS }, { repository });
   const path = join(project.directory, 'player.gd');
@@ -454,7 +444,6 @@ test('a dictionary or an enum with `get` and `set` keys is not an accessor', (t)
   assert.deepEqual(brokenIn(afterTool(project, 'Write', { file_path: path, content })), ['1. a.gd:8']);
 });
 
-/** A repository in `directory/nested` with one committed file, whose config can then name programs. */
 function nestedRepository(directory, attributesFile = '.gitattributes') {
   const nested = join(directory, 'nested');
   writeFiles(nested, { 'm.gd': CLEAN });
@@ -462,7 +451,6 @@ function nestedRepository(directory, attributesFile = '.gitattributes') {
   writeFiles(nested, { [attributesFile]: '*.gd filter=p\n' });
   git(nested, 'add', '-A');
   git(nested, 'commit', '-q', '-m', 'start');
-  // Git reads the content again only for a file whose times differ from the index.
   utimesSync(join(nested, 'm.gd'), 0, 0);
   return nested;
 }
@@ -478,7 +466,6 @@ const CONFIGS = {
   },
   'info/attributes': setCleanFilter,
   'post-index-change hook': (nested, program) => {
-    // Git writes the index, and so runs the hook, when only the times of a file differ.
     writeFiles(nested, { 'other.txt': 'x\n' });
     git(nested, 'add', '-A');
     git(nested, 'commit', '-q', '-m', 'other');

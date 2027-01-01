@@ -1,4 +1,3 @@
-"""Checks on images, badges, and navigation in long files."""
 from __future__ import annotations
 
 import re
@@ -61,8 +60,6 @@ def badge_count(ctx: Context) -> Iterator[Finding]:
 
 
 def _install_first_lines(ctx: Context) -> set[int]:
-    """The first content line of each Install section: a package badge
-    there shows the version the command installs."""
     firsts: set[int] = set()
     for heading in ctx.doc.headings:
         if heading.level > 1 and section_key(heading) in INSTALL_KEYS:
@@ -84,7 +81,6 @@ def badge_place(ctx: Context) -> Iterator[Finding]:
 
 
 def _toc_anchors(ctx: Context) -> tuple[int, set[str]] | None:
-    """The TOC's first line and the anchors it links, if the file has one."""
     for heading in ctx.doc.h2s():
         if section_key(heading) in TOC_KEYS:
             end = ctx.doc.section_end(heading)
@@ -138,8 +134,6 @@ def toc(ctx: Context) -> Iterator[Finding]:
 
 
 def _web_prefix(url: str) -> str:
-    """host/path of a URL or an scp-style git remote, lowercased, without the
-    scheme, the user, or a .git suffix. "" for a URL urlsplit rejects."""
     scp = SCP_REMOTE.match(url)
     if scp:
         host, path = scp.group(1), scp.group(2)
@@ -154,8 +148,6 @@ def _web_prefix(url: str) -> str:
 
 
 def _own_prefixes(ctx: Context) -> list[str]:
-    """Where the project's own docs live online: its repository and the host
-    of its homepage."""
     prefixes = []
     for key in ("repository", "homepage"):
         value = facts_value(ctx, key)

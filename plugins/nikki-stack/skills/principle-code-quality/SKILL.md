@@ -4,7 +4,7 @@ description: "Load before writing or changing code in any language, and before r
 user-invocable: false
 paths: ["**/*.py", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.cs", "**/*.gd", "**/*.go", "**/*.rs", "**/*.java", "**/*.kt", "**/*.swift", "**/*.c", "**/*.h", "**/*.cpp", "**/*.hpp", "**/*.rb", "**/*.php", "**/*.lua", "**/*.sh", "**/*.ps1", "**/*.bash", "**/*.zsh", "**/*.fish", "**/*.xsh", "**/*.psm1", "**/*.psd1"]
 metadata:
-  version: 1.2.0
+  version: 1.3.0
   author: Uraxii
   homepage: https://github.com/Uraxii/dotai
 ---
@@ -46,7 +46,7 @@ standard if it says otherwise.
 - Function <=40 LoC. File <=600 LoC, one cohesive responsibility.
 - Test, generated, and vendored files may exceed the ceiling when their size is justified by their role.
 - Line <=80 chars (<=100 when readability win).
-- Explicit return types. Function contracts stated.
+- Explicit return types. Function contracts stated in names and types.
 - No bare catch/except. Handle errors explicit, per surrounding context.
 - Provide user-friendly error messages in UI-facing code.
 - NEVER hardcode secrets in source code. ALWAYS use environment variables or a secret manager.
@@ -112,27 +112,51 @@ handlers.
   codebase and cannot ask. She find what her task touches by guessing where it
   ought to live. Guess miss -> the layout is wrong, not the reader.
 
-**Comments.** Default is delete. A comment survives only on this list:
+**Comments.** Write none: not in code, tests, scripts, or config. Only these stay:
 
-- License or legal header.
-- Doc comment defining a public API contract.
-- Issue or RFC link for a constraint code cannot express.
-- Behaviour forced by an external dependency, platform, vendor, or protocol
-  we cannot reshape, verified on a live path today (read the named
-  symbol before judging, never from the comment's own claim).
-- Style-only suppression (`prettier-ignore`, a pedantic lint rule).
-- A `shortcut:` comment that names a limit.
+- `#!` line.
+- License header that a license require.
+- Line that a tool read, with no prose: `# fmt: off`, `// prettier-ignore`.
+- Docstring that pass the test below.
 
-Everything else goes: narration, banners, commented-out code, restated code,
-change history, workaround apologies. Surprise in OUR code is not a keep:
-rename, extract, type, or restructure the symbol until the prose is
-unneeded, then delete it. Constraint comment ("do not remove", "ask X first",
-"too risky", "fine for now") is an unenforced rule: encode as type, runtime
-check, test, or lint, then delete. Correctness or safety suppression
-(`eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `noqa`) dies and the
-guilty symbol gets fixed, never silenced. Long justification is a confession,
-not a keep; never shorten it into a tidier alibi. Unsure which clause
-applies -> delete.
+No exception for a "why", a link, a TODO, or a known limit. Limit go in the
+"Decide or know" line of your report. Help text that the program print
+(`--help`, PowerShell `Get-Help`) is output, not comment.
+
+Comment feel needed -> do this instead:
+
+- Surprise in our code: rename, extract, type, or test.
+- Constraint ("do not remove", "ask X first"): encode as type, runtime check,
+  test, or lint.
+- Correctness or safety suppression (`eslint-disable`, `@ts-ignore`,
+  `@ts-expect-error`, `noqa`) dies. Fix the guilty symbol, never silence it.
+
+**Docstrings.** Default is none. Write one only when all four answers are yes:
+
+1. Is it the documentation form of the language? Python docstring, JSDoc, C#
+   XML doc, GDScript `##`. Bash, zsh, and fish have none, so they get none.
+2. Is it on a function, class, or module that code in a different file use?
+3. Does each sentence tell the caller a fact that name, signature, and types do
+   not show? Only these count: unit or format, error raised, side effect,
+   ordering or ownership duty, meaning of a special return value.
+4. Is a better name or type unable to say it? If able, do that.
+
+Never in a docstring: name or types again, how the body work, why it was
+written that way, history, limit of the implementation.
+
+Good, each sentence is a fact for the caller:
+
+```python
+def read_frame(timeout_sec: float) -> bytes:
+    """Return b"" at end of stream. Raise TimeoutError when no frame comes."""
+```
+
+Bad, it says the name again, then how the body work:
+
+```python
+def read_frame(timeout_sec: float) -> bytes:
+    """Read a frame. Loops because the socket splits the data."""
+```
 
 ## Subtract first
 
