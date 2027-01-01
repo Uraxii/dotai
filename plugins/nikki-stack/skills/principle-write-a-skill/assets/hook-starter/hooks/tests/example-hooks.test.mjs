@@ -1,4 +1,3 @@
-// Starts each example hook as each harness does, with the command of its wiring file.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -6,7 +5,6 @@ import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 import { harnessCall, PLUGIN_ROOT, readOutcome, temporaryDirectory } from './harness-calls.mjs';
 
-// CHANGE: the hook IDs, then the commands, files, and guidance IDs of the tests below.
 const GUARD = 'example:guard-command';
 const STOP_EDIT = 'example:stop-edit';
 const FILE_RULES = 'example:file-rules';
@@ -18,15 +16,12 @@ const NATIVE_EVENTS = {
   'post-tool': ['PostToolUse', 'postToolUse'],
   'post-tool-failure': ['PostToolUseFailure', 'postToolUseFailure'],
 };
-// Codex and Devin cannot ask the user, so the question is a stop.
 const ASK = { claude: 'ask', codex: 'deny', copilot: 'ask', devin: 'deny' };
 const hasOpengrep = spawnSync('opengrep', ['--version']).status === 0;
-// A plugin can take only some of the examples. The tests of the others are skipped.
 const needs = (hookId) => ({
   skip: !existsSync(`${PLUGIN_ROOT}/hooks/logic/${hookId.replace(':', '-')}.mjs`) && `no logic file for ${hookId}`,
 });
 
-/** The one wired command of a hook for an event, with its matcher. */
 function wiringOf(root, harness, event, hookId) {
   const wiringFile = harness === 'devin' ? 'hooks.json' : `hooks/${harness}-hooks.json`;
   const file = JSON.parse(readFileSync(`${root}/${wiringFile}`, 'utf8'));
@@ -40,7 +35,6 @@ function wiringOf(root, harness, event, hookId) {
   return found[0];
 }
 
-/** A project, a new session, and a function that sends a tool call to a hook as a harness does. */
 function startSession(t, harness, { root = PLUGIN_ROOT, path = process.env.PATH } = {}) {
   const project = temporaryDirectory(t);
   const state = temporaryDirectory(t);
@@ -58,7 +52,6 @@ function startSession(t, harness, { root = PLUGIN_ROOT, path = process.env.PATH 
       env: { PATH: path, TMPDIR: state, [rootVariable]: root },
     });
     assert.equal(result.status, 0, result.stderr);
-    // The IDs are for a log. No harness gets them.
     assert.doesNotMatch(result.stdout, /guidanceIds/);
     return { ...readOutcome(result.stdout), stderr: result.stderr };
   };
@@ -189,7 +182,6 @@ for (const harness of HARNESSES) {
     test('a file gets its rule one time, and again after a compaction', needs(FILE_RULES), (t) => {
       const session = startSession(t, harness);
       const written = session.writeFile('app.py', 'x = 1\n');
-      // Codex does not report reads.
       const action = harness === 'codex' ? written : { kind: 'read', path: written.path };
       const first = session.call('post-tool', FILE_RULES, action);
       assert.equal(first.decision, 'context');
@@ -202,7 +194,6 @@ for (const harness of HARNESSES) {
     test('a written file that breaks a rule gets the correction', needs(FILE_RULES), (t) => {
       const session = startSession(t, harness);
       const { decision, text } = session.call('post-tool', FILE_RULES, session.writeFile('app.py', 'x = 1\nbreakpoint()\n'));
-      // The correction is advice, not a block.
       assert.equal(decision, 'context');
       assert.match(text, /\[example\.python\.no-breakpoint\][^]*Correct the ones that you wrote, and report the others[^]*app\.py:2/);
     });
@@ -239,7 +230,6 @@ for (const harness of HARNESSES) {
       }
     });
 
-    // Codex does not tell a hook that a call failed, so its other shell test covers it.
     test('a failed shell command also gets the rule', { skip: needs(FILE_RULES).skip || (harness === 'codex' && 'Codex does not report a failure') }, (t) => {
       const session = startSession(t, harness);
       const failure = { claude: { error: 'exit code 1' }, copilot: { error: { message: 'failed' } }, devin: { tool_response: { success: false } } };
@@ -266,7 +256,6 @@ for (const harness of HARNESSES) {
   });
 }
 
-// Only Codex, Copilot, and Devin send a patch of many files.
 test('a missing checker gives a note also for a patch of 110 files', { skip: posix.skip || needs(FILE_RULES).skip }, (t) => {
   const bin = temporaryDirectory(t);
   symlinkSync(process.execPath, join(bin, 'node'));

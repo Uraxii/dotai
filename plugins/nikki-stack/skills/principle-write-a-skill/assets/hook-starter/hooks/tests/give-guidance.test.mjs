@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-// The state module reads the temporary directory when it loads.
 const stateDirectory = mkdtempSync(join(tmpdir(), 'give-guidance-test-'));
 for (const key of ['TMPDIR', 'TEMP', 'TMP']) process.env[key] = stateDirectory;
 const { PLUGIN_NAME } = await import('../plugin-name.mjs');
@@ -12,7 +11,6 @@ const { alwaysStop, askIfFails, correctNow, forgetAfterCompaction, giveOnce, sto
 
 let sessions = 0;
 const newSession = (values) => ({ sessionId: `session-${sessions += 1}`, agentId: null, ...values });
-// A file name of this length is too long, so the state write fails as on a disk that rejects it.
 const UNWRITABLE = 'x'.repeat(300);
 
 const rule = (id, body = `Text of ${id}.`, detectors = []) => ({ id, severity: 'warn', body, detectors });

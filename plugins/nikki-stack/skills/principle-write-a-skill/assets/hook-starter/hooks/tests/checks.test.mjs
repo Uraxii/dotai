@@ -11,15 +11,12 @@ const { PATH } = process.env;
 const posix = { skip: process.platform === 'win32' && 'the fake programs need a #! line' };
 const installed = (program) => ({ skip: spawnSync(program, ['--version']).status !== 0 && `${program} not installed` });
 
-// Recorded from ShellCheck 0.9.0 with `--format json1`. The key `fix` is cut.
 const SHELLCHECK_HIT = '{"comments":[{"file":"a.sh","line":3,"endLine":3,"column":6,"endColumn":11,"level":"info","code":2086,"message":"Double quote to prevent globbing and word splitting."}]}';
 const SHELLCHECK_ZSH = '{"comments":[{"file":"z","line":1,"endLine":1,"column":1,"endColumn":1,"level":"error","code":1071,"message":"ShellCheck only supports sh/bash/dash/ksh scripts. Sorry!","fix":null}]}';
 const SHELLCHECK_PARSE = '{"comments":[{"file":"s.sh","line":2,"endLine":2,"column":1,"endColumn":1,"level":"error","code":1073,"message":"Couldn\'t parse this if expression. Fix to allow more checks.","fix":null},{"file":"s.sh","line":2,"endLine":2,"column":8,"endColumn":8,"level":"error","code":1072,"message":"Unexpected keyword/token. Fix any mentioned problems and try again.","fix":null}]}';
-// Recorded from Semgrep 1.190.0, which has the options and the rule form of Opengrep. The key `time` is cut.
 const OPENGREP_HIT = '{"version":"1.190.0","results":[{"check_id":"tmp.rules.opengrep.request-without-timeout","path":"a.py","start":{"line":2,"col":1,"offset":16},"end":{"line":5,"col":2,"offset":65},"extra":{"message":"request without timeout","severity":"ERROR"}}],"errors":[],"paths":{"scanned":["a.py"]}}';
 const OPENGREP_BAD_RULE = '{"version":"1.190.0","results":[],"errors":[{"code":7,"level":"error","type":"SemgrepError","message":"invalid configuration file found (1 configs were invalid)"}],"paths":{"scanned":[]}}';
 
-// Recorded from Semgrep 1.190.0 on a file with a syntax error. The keys `time` and `spans` are cut.
 const OPENGREP_PART_READ = '{"version":"1.190.0","results":[{"check_id":"tmp.rules.opengrep.request-without-timeout","path":"a.py","start":{"line":2,"col":1,"offset":16},"end":{"line":5,"col":2,"offset":65},"extra":{"message":"request without timeout","severity":"ERROR"}}],"errors":[{"code":3,"level":"warn","type":["PartialParsing",[{"path":"a.py","start":{"line":6,"col":1,"offset":0},"end":{"line":6,"col":6,"offset":5}}]],"message":"Syntax error","path":"a.py"}],"paths":{"scanned":["a.py"]}}';
 
 const RULE_WITHOUT_TIMEOUT = `rules:
@@ -34,7 +31,6 @@ const RULE_WITHOUT_TIMEOUT = `rules:
 const PYTHON_CALL = 'import requests\nrequests.get(\n    "http://x",\n    verify=False,\n)\n';
 const SHELL_SCRIPT = '#!/bin/sh\nname=$1\necho $name\n';
 
-/** A project and a guidance directory. `check` gives the result of `checkFiles` for the named files. */
 function startProject(t, files, detectorsById, keys = '') {
   const root = temporaryDirectory(t);
   const directory = temporaryDirectory(t);
@@ -51,7 +47,6 @@ function startProject(t, files, detectorsById, keys = '') {
     const { hits, failures } = checkFiles(guided, fileChanges);
     return { hits: hits.map(({ rule, place }) => `${rule.id} ${place}`), failures };
   };
-  // The ID of a note for a file ends in a hash of its text. Only `noteIds` shows it.
   const check = (...args) => {
     const { hits, failures } = checkWithIds(...args);
     return { hits, failures: failures.map((note) => ({ ...note, id: note.id.replace(/\.[0-9a-f]{8}$/, '') })) };
@@ -60,7 +55,6 @@ function startProject(t, files, detectorsById, keys = '') {
   return { root, directory, check, noteIds };
 }
 
-/** Puts only the given programs on PATH for this test. Each fake writes its arguments, prints `output`, and exits. */
 function fakePath(t, programs = {}) {
   const bin = temporaryDirectory(t);
   for (const [name, { output = '', status = 0, body = '' }] of Object.entries(programs)) {

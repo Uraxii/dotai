@@ -1,4 +1,3 @@
-"""Checks on the title, the intro before the first H2, and the H2 sections."""
 from __future__ import annotations
 
 import re
@@ -25,14 +24,11 @@ TITLE_ALIAS = re.compile(r"\(([^()]+)\)\s*$")
 INSTALL_KEYS = frozenset({"install", "installation", "installing", "setup",
                           "getting-started", "quick-start", "quickstart"})
 API_KEYS = frozenset({"api", "api-reference", "reference", "cli-reference"})
-# Canonical H2 order (Standard Readme, L20, and references/section-order.md).
-# Unlisted sections are unranked.
 SECTION_RANKS: tuple[tuple[str, frozenset[str]], ...] = (
     ("Table of contents", frozenset({"table-of-contents", "contents", "toc"})),
     ("Background", frozenset({"background", "about", "motivation", "why",
                               "features", "overview", "introduction",
                               "demo", "screenshots"})),
-    # A Requirements section ranks with Install but does not replace it.
     ("Install", INSTALL_KEYS | {"requirements"}),
     ("Usage", frozenset({"usage", "example", "examples", "how-to-use"})),
     ("FAQ", frozenset({"faq"})),
@@ -47,7 +43,6 @@ SECTION_RANKS: tuple[tuple[str, frozenset[str]], ...] = (
                                 "development"})),
     ("License", frozenset({"license", "licence", "licensing"})),
 )
-# Standard Readme puts Security right after the TOC; most READMEs do not.
 STRICT_SECURITY = ("Security", frozenset({"security"}))
 
 
@@ -67,8 +62,6 @@ def is_license(heading: Heading) -> bool:
 
 
 def intro_blocks(ctx: Context) -> list[IntroBlock]:
-    """Blocks of text between the H1 and the first H2, in order. Blocks with
-    no text (badges, images, bare tags, link definitions) are left out."""
     h1s = [h.line for h in ctx.doc.headings if h.level == H1]
     start = h1s[0] + 1 if h1s else 1
     lines = ctx.doc.prose_between(start, ctx.doc.first_h2_line() - 1)
@@ -106,8 +99,6 @@ def tagline(ctx: Context) -> IntroBlock | None:
 
 
 def title(ctx: Context) -> Heading | None:
-    """The H1, or else a title block: an image with alt text, not a badge,
-    before the first heading. The alt text is the title."""
     h1s = [h for h in ctx.doc.headings if h.level == H1]
     if h1s:
         return h1s[0]
@@ -145,7 +136,6 @@ def title_name(ctx: Context) -> Iterator[Finding]:
     name = facts_value(ctx, "name")
     if heading is None or not isinstance(name, str):
         return
-    # A nested README is titled after its own folder, not the repository.
     names = {_squash(name), _squash(name.rsplit("/", 1)[-1]),
              _squash(ctx.repo.resolve().name),
              _squash(ctx.readme.resolve().parent.name)}
@@ -174,7 +164,6 @@ def tagline_present(ctx: Context) -> Iterator[Finding]:
 
 
 def tagline_length(ctx: Context) -> Iterator[Finding]:
-    """Default: the first sentence. Strict: the whole first paragraph."""
     found = tagline(ctx)
     if not found:
         return
@@ -214,7 +203,6 @@ def tagline_echo(ctx: Context) -> Iterator[Finding]:
 
 
 def _starts_at_h3(ctx: Context) -> Heading | None:
-    """The first H3, when the file has H3s but no H2."""
     if ctx.doc.h2s():
         return None
     return next((h for h in ctx.doc.headings if h.level == H3), None)

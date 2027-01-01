@@ -1,7 +1,4 @@
 #!/bin/bash
-# Fails when no link from SKILL.md, or from a linked reference that is
-# not a README.md, reaches a reference file. License and notice files are
-# for people, not the agent, so nothing has to link them.
 
 . "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
 

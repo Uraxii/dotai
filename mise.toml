@@ -5,6 +5,8 @@ python = "3.12.12"
 node = "24.22.2"
 jq = "1.8.1"
 "aqua:rhysd/actionlint" = "1.7.11"
+ruff = "0.16.9"
+"npm:eslint" = "10.16.0"
 
 [tasks.test]
 description = "Run plugin hook tests and Shunt evals"

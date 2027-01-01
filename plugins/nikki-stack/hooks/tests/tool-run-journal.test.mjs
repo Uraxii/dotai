@@ -28,7 +28,6 @@ function lines(directory) {
 const call = (cwd, name, input, more) => ({ session_id: 's1', cwd, tool_name: name, tool_input: input, ...more });
 const journal = (temporary, event = 'post-tool') => hookRunner('tool:run-journal', temporary, event);
 
-/** The targets that the journal keeps for these calls of one harness. */
 function targetsOf(t, calls, harness = 'claude', event = 'post-tool') {
   const directory = temporaryDirectory(t);
   for (const [name, input, more] of calls) {
@@ -103,7 +102,6 @@ test('a failed Devin call keeps its command or its path, but no patch', (t) => {
   ], 'devin'), ['npm test', '/w/a', null, null]);
 });
 
-/** Asserts the target of each command of a list of `[command, target]`. */
 function assertTargets(t, cases) {
   const targets = targetsOf(t, cases.map(([command]) => ['Bash', { command }]));
   assert.deepEqual(targets, cases.map(([, target]) => target));
@@ -170,7 +168,6 @@ test('does not read an option of the next command', (t) => {
   ]);
 });
 
-// The tokens are joined at run time, so that secret scanning does not take them for real ones.
 const JWT = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxIn0', 'c2lnbmF0dXJl'].join('.');
 const GOOGLE_KEY = ['AIza', 'SyD4f8Kq2Lm9Pz1Xc7Vb3Nh6Jg5Tr0Ws2Ye'].join('');
 const GITHUB_TOKEN = ['ghp', '_', 'q7R2mX9kL4vB8nT1wZ6pC3sD5fG0hJ2aY4eU'].join('');
@@ -299,7 +296,6 @@ test('no pattern is slow on a hostile command', { timeout: 60_000 }, (t) => {
   assert.equal(lines(join(directory, 'nikki-stack')).length, parts.length);
 });
 
-/** Runs one call in `project`, and tells if its line went to the run folder or to the temporary folder. */
 function placeOf(t, project) {
   const temporary = temporaryDirectory(t);
   assert.deepEqual(journal(temporary)(call(project, 'Bash', { command: 'ls' })), PASS);

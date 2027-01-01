@@ -3,7 +3,6 @@ import { readState, writeState } from '../session-state.mjs';
 
 export const profiles = ['standard', 'strict'];
 
-// Files that a workflow tells the agent to write.
 const EXCLUDED_PATHS = [
   /\/\.ai\/pipelines\/[^/]+\/(request|decisions|tasks)\.md$/,
   /\/\.ai\/pipelines\/[^/]+\/[^/]+\/output-[^/]+\.md$/,
@@ -22,7 +21,6 @@ function needsGuidance({ action, path }) {
   return action !== 'delete' && /\.(md|markdown)$/i.test(slashPath) && !EXCLUDED_PATHS.some((excluded) => excluded.test(slashPath));
 }
 
-// One state for each file, so that two writes at the same time do not lose a record.
 const stateName = (path) => `markdown-${createHash('sha256').update(path).digest('hex').slice(0, 16)}`;
 
 export function run({ sessionId, tool }) {
@@ -30,7 +28,6 @@ export function run({ sessionId, tool }) {
     .map(({ path }) => stateName(path))
     .filter((name) => !readState(sessionId, name, false));
   if (!newStates.length) return null;
-  // If this fails, the runner gives a notice and the write passes.
   for (const name of newStates) writeState(sessionId, name, true);
   return { deny: GUIDANCE };
 }

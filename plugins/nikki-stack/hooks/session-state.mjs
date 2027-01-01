@@ -1,4 +1,3 @@
-// Keeps a JSON value for one hook in one session, in the temporary directory of the system.
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +6,6 @@ export const stateDirectory = join(tmpdir(), 'nikki-stack');
 const statePath = (sessionId, name) => join(stateDirectory, `${sessionId}-${name}.json`.replace(/[^\w.-]/g, '_'));
 
 const LOCK_WAIT_MS = 1000;
-// Longer than a hook holds a lock, so only a process that died leaves a lock this old.
 const STALE_LOCK_MS = 2000;
 const LOCK_RETRY_MS = 5;
 
@@ -15,14 +13,11 @@ const sleep = (milliseconds) => Atomics.wait(new Int32Array(new SharedArrayBuffe
 
 function removeStaleLock(lock) {
   try {
-    // shortcut: two waiters can both remove a stale lock, which at worst repeats a text one time.
     if (Date.now() - statSync(lock).mtimeMs > STALE_LOCK_MS) rmSync(lock, { force: true });
   } catch {
-    // The holder removed it.
   }
 }
 
-/** Creates the lock file. Gives false when it cannot, or when another process holds it too long. */
 function takeLock(lock) {
   try {
     mkdirSync(stateDirectory, { recursive: true });
@@ -67,7 +62,7 @@ export function writeState(sessionId, name, value) {
   writeFileSync(statePath(sessionId, name), JSON.stringify(value));
 }
 
-/** Reads the value and removes it, so it is used one time. */
+/** Reads the value and removes it. */
 export function takeState(sessionId, name, initialValue) {
   const value = readState(sessionId, name, initialValue);
   rmSync(statePath(sessionId, name), { force: true });

@@ -1,5 +1,4 @@
 #!/bin/bash
-# Warns when the description does not say when to use the skill.
 
 . "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
 

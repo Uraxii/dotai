@@ -1,4 +1,3 @@
-"""README lint checks. One module per check group; lint() runs them all."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -13,7 +12,6 @@ CHECKS: tuple[Check, ...] = (structure.CHECKS + content.CHECKS
                              + links.CHECKS + visuals.CHECKS)
 CHECK_IDS = frozenset(check.id for check in CHECKS)
 
-# Each reference file has a heading named after each of its check ids.
 REFERENCE_FILES = {
     "section-order.md": (
         "one-h1", "title-name", "tagline", "tagline-length", "tagline-quote",

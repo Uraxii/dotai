@@ -6,7 +6,7 @@ description: >-
 user-invocable: false
 compatibility: The lint scripts need bash.
 metadata:
-  version: 1.6.0
+  version: 1.6.1
   author: Uraxii
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/Uraxii/dotai/tree/f19323e/plugins/skills/skills/skill-quality

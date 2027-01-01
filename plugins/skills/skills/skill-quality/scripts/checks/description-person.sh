@@ -1,5 +1,4 @@
 #!/bin/bash
-# Warns when the description is not third person.
 
 . "${BASH_SOURCE[0]%/*}/../lib.sh" "$@"
 

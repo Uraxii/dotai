@@ -1,5 +1,3 @@
-// Finds the languages of the files that a tool call touched. It is a wide text search, not a shell parser:
-// a language that the agent did not touch costs less than a touched one that is missed.
 import { lstatSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { extname, resolve } from 'node:path';
@@ -14,15 +12,11 @@ const WORD_END = /(?:[\s'"`;|&()<>=,:{}[\]$*?]|\\[ntr])+/;
 const SHEBANG = /#![^\S\n]*[^'"`\\\n;|&<>]+/g;
 const DIRECTORY_CHANGE = /(?:\b(?:cd|pushd|Set-Location)|\s-C)\s+(?:(?:--|-Path|-LiteralPath)\s+)?("[^"\n]*"|'[^'\n]*'|[^\s;&|()<>]+)/g;
 const PATCH_HEADER = /^\*\*\* (?:\w+ File|Move to): (.+)$/gm;
-// The lines of `git diff` and `grep -rn` that name a file which the command does not name.
 const DIFF_LINE = /^\+\+\+ [a-z]\/([^\t\r\n]+)/gm;
 const MATCH_LINE = /^((?:[A-Za-z]:)?[^:\r\n]+):/gm;
-// `patch` names each file that it changes.
 const PATCHED_LINE = /^(?:patching|checking) file '?([^'\r\n]+?)'?(?: \(.*\))?$/gm;
-// `$PWD`, `${PWD}`, `$(pwd)`, and `~+`.
 const WORKING_DIRECTORY = /\$PWD\b|\$\{PWD\}|\$\(\s*pwd(?:\s+-[LP])?\s*\)|~\+(?![\w-])/g;
 const QUOTES_AND_ESCAPES = /["'\\]/g;
-// shortcut: only so many files with no extension are read for a `#!` line; raise it if a script is missed.
 const MAX_LOOKUPS = 200;
 
 const words = (text) => text.replace(BRACE_EXTENSIONS, (match, list) => ` .${list.split(',').join(' .')} `)
@@ -30,14 +24,12 @@ const words = (text) => text.replace(BRACE_EXTENSIONS, (match, list) => ` .${lis
 
 const captures = (text, pattern) => [...text.matchAll(pattern)].map(([, capture]) => capture);
 
-/** Gives each string in a tool input as `[fieldName, text]`. The items of a list have the name of the list. */
 function stringFields(value, name = '') {
   if (typeof value === 'string') return [[name, value]];
   if (value === null || typeof value !== 'object') return [];
   return Object.entries(value).flatMap(([key, item]) => stringFields(item, Array.isArray(value) ? name : key));
 }
 
-/** The shell texts and the paths of a tool that no adapter reads. A prompt or other prose is not a path. */
 function textsOfOtherTool(toolInput) {
   const fields = stringFields(toolInput);
   const others = fields.filter(([name]) => !SHELL_TEXT_FIELD.test(name));
@@ -50,7 +42,6 @@ function textsOfOtherTool(toolInput) {
   };
 }
 
-/** The working directory, and each directory that a command goes to. */
 function directoriesOf(commands, cwd) {
   const directories = [cwd];
   for (const target of commands.flatMap((command) => captures(command, DIRECTORY_CHANGE))) {
@@ -60,7 +51,6 @@ function directoriesOf(commands, cwd) {
   return [...new Set(directories)];
 }
 
-/** The file that a link points to, or the path itself. */
 function linkTarget(path) {
   try {
     return lstatSync(path).isSymbolicLink() ? realpathSync(path) : path;
@@ -90,7 +80,6 @@ function languagesOfFiles(paths) {
 function searchTexts({ tool, toolInput, response, cwd }) {
   const texts = tool.kind === 'shell' ? { commands: [tool.command], paths: [] } : textsOfOtherTool(toolInput);
   const commands = texts.commands.map((command) => command.replace(WORKING_DIRECTORY, '.'));
-  // A shell joins the parts of `"a""b"`, so the words are also read with no quote and no backslash.
   const readings = [...commands, ...commands.map((command) => command.replace(QUOTES_AND_ESCAPES, ''))];
   const result = response ?? '';
   const resultNames = [DIFF_LINE, MATCH_LINE, PATCHED_LINE].flatMap((pattern) => captures(result, pattern));

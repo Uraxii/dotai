@@ -15,6 +15,8 @@ Your brief names a workflow and a step. Read `<skills directory>/pipeline/refere
 
 Your brief gives you the idea, how the code works now, and the decisions that the user made.
 
+**A second round.** If your brief gives the findings of the previous round and the diff of the design, answer only two questions: is each finding fixed, and is the correction itself correct, including what it broke? Look for no new issues in the rest of the design, also if a skill tells you to. In the report, mark each previous finding "fixed" or "not fixed".
+
 Change no product file, and make no commit and no push.
 
 Your brief names your home directory. Write your report and your working files there. If the brief names a worktree, it holds the product for this run. Use its full path, and start each shell command with `cd <worktree> &&`, because a command can start in a different checkout. Write in no other place.

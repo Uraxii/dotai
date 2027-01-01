@@ -11,7 +11,6 @@ const requires = (...programs) => {
   return { skip: missing.length ? `${missing.join(', ')} not installed` : false };
 };
 
-/** A project with its own session state. `after` gives the text that the agent gets after a tool call on one file. */
 function startProject(t, files, root = PLUGIN_ROOT) {
   const directory = temporaryDirectory(t);
   const state = temporaryDirectory(t);
@@ -43,7 +42,6 @@ function startProject(t, files, root = PLUGIN_ROOT) {
 }
 
 const idsIn = (text) => [...text.matchAll(/^\[([\w.-]+)\]/gm)].map(([, id]) => id);
-/** The broken rules in the text of the advice, as ID and places. */
 const brokenIn = (text) => [...text.matchAll(/^\[([\w.-]+)\] .*(?:\n(?!\[).*)*?\nThese uncommitted lines break this guideline\..* Places: (.*)$/gm)]
   .map(([, id, places]) => [id, places]);
 
@@ -82,22 +80,22 @@ test('the guidelines that do not fit in one message come with the next one', (t)
 });
 
 const SHELL_FILES = [
-  { prefix: 'bash', count: 40, extensions: ['a.sh', 'a.bash', 'a.tmux'], dotfiles: ['.bashrc', '.bash_profile', '.bash_aliases', '.profile'], programs: ['sh', 'bash', 'dash', 'ksh'] },
-  { prefix: 'zsh', count: 40, extensions: ['a.zsh', 'a.zsh-theme'], dotfiles: ['.zshrc', '.zshenv', '.zprofile'], programs: ['zsh'] },
-  { prefix: 'ps', count: 38, extensions: ['a.ps1', 'a.psm1', 'a.psd1'], dotfiles: [], programs: ['pwsh', 'powershell'] },
-  { prefix: 'fish', count: 25, extensions: ['a.fish'], dotfiles: [], programs: ['fish'] },
-  { prefix: 'xonsh', count: 17, extensions: ['a.xsh'], dotfiles: ['.xonshrc'], programs: ['xonsh'] },
+  { prefix: 'bash', count: 41, extensions: ['a.sh', 'a.bash', 'a.tmux'], dotfiles: ['.bashrc', '.bash_profile', '.bash_aliases', '.profile'], programs: ['sh', 'bash', 'dash', 'ksh'] },
+  { prefix: 'zsh', count: 41, extensions: ['a.zsh', 'a.zsh-theme'], dotfiles: ['.zshrc', '.zshenv', '.zprofile'], programs: ['zsh'] },
+  { prefix: 'ps', count: 39, extensions: ['a.ps1', 'a.psm1', 'a.psd1'], dotfiles: [], programs: ['pwsh', 'powershell'] },
+  { prefix: 'fish', count: 26, extensions: ['a.fish'], dotfiles: [], programs: ['fish'] },
+  { prefix: 'xonsh', count: 18, extensions: ['a.xsh'], dotfiles: ['.xonshrc'], programs: ['xonsh'] },
 ];
 
 for (const { prefix, count, extensions, dotfiles, programs } of SHELL_FILES) {
-  test(`a ${prefix} file gets all its shell rules in one message, one time, and no other rules`, (t) => {
+  test(`a ${prefix} file gets all its shell rules and the rules for all files in one message, one time, and no other rules`, (t) => {
     const scripts = Object.fromEntries(programs.map((program) => [`bin/run-${program}`, `#!/usr/bin/env ${program}\n`]));
     const names = [...extensions, ...dotfiles, ...Object.keys(scripts)];
     const { after } = startProject(t, { ...Object.fromEntries([...extensions, ...dotfiles].map((name) => [name, ''])), ...scripts });
     for (const name of names) {
       const text = after('Read', name, { agent: name.replaceAll(/\W/g, '-') });
       const prefixes = idsIn(text).map((id) => id.split('.')[0]);
-      assert.deepEqual([name, prefixes.length, [...new Set(prefixes)]], [name, count, [prefix]]);
+      assert.deepEqual([name, prefixes.length, [...new Set(prefixes)]], [name, count, ['all', prefix]]);
       assert.ok(text.length <= 9000, `${name}: ${text.length} characters`);
       assert.equal(after('Read', name, { agent: name.replaceAll(/\W/g, '-') }), '', name);
     }
@@ -106,7 +104,7 @@ for (const { prefix, count, extensions, dotfiles, programs } of SHELL_FILES) {
 
 test('the extension of a file wins over its `#!` line', (t) => {
   const { after } = startProject(t, { 'a.sh': '#!/usr/bin/env zsh\n' });
-  assert.deepEqual([...new Set(idsIn(after('Read', 'a.sh')).map((id) => id.split('.')[0]))], ['bash']);
+  assert.deepEqual([...new Set(idsIn(after('Read', 'a.sh')).map((id) => id.split('.')[0]))], ['all', 'bash']);
 });
 
 test('a file with no language gives nothing', (t) => {

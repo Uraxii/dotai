@@ -8,7 +8,7 @@ user-invocable: false
 compatibility: The scripts need Python 3.11 or later (standard library only) and git.
 argument-hint: "[path to repo or README]"
 metadata:
-  version: "1.0.0"
+  version: 1.0.1
   author: Uraxii
   homepage: https://github.com/Uraxii/dotai
   source: https://github.com/Uraxii/dotai/tree/1b09b2e/plugins/readme/skills/write-readme
